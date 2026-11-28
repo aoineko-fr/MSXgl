@@ -76,7 +76,7 @@ module.exports.compile = function (file, size, seg)
 			AddOpt += ` --max-allocs-per-node ${MaxAllocs}`;
 		// set AddOpt=!AddOpt! --constseg RODATA
 
-		let SDCCParam = `-c -mz80 -DTARGET=TARGET_${Target} -DROM_SIZE=${ROMSize} -DMSX_VERSION=MSX_${Machine} -I${ProjDir} -I${LibDir}src -I${LibDir}content -I${ToolsDir} ${AddOpt} ${file} -o ${OutDir}`;
+		let SDCCParam = `-c -mz80 -DTARGET=TARGET_${Target} -DROM_SIZE=${ROMSize} -DMSX_VERSION=MSX_${Machine} -I"${ProjDir}" -I"${LibDir}src" -I"${LibDir}content" -I"${ToolsDir}" ${AddOpt} "${file}" -o "${OutDir}"`;
 
 		util.print(`Compiling ${file} using SDCC C compiler...`, PrintHighlight);
 		let err = util.execSync(`"${Compiler}" ${SDCCParam}`);
@@ -100,7 +100,7 @@ module.exports.compile = function (file, size, seg)
 	//*************************************************************************
 	else if ((fileExt == ".s") || (fileExt == ".asm"))
 	{
-		let ASMParam = `-o -l -s -I${ProjDir} -I${OutDir} -I${LibDir}src ${file}`;
+		let ASMParam = `-o -l -s -I"${ProjDir}" -I"${OutDir}" -I"${LibDir}src" "${file}"`;
 
 		util.print(`Compiling ${file} using SDASZ80 ASM compiler...`, PrintHighlight);
 

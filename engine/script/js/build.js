@@ -499,7 +499,10 @@ if (DoCompile)
 			case "ROM_NEO16":		pageStartAddr = "0x30100"; break;
 			case "ROM_YAMANOOTO":	pageStartAddr = "0x40100"; break;
 			case "ROM_ASCII16X":	pageStartAddr = "0x20100"; break;
-			default: util.print(`Unknow mapper: ${Mapper}`, PrintError);
+			case "ROM_POPOLON":		pageStartAddr = "0x40100"; break;
+			default:
+				util.print(`RAMISR_SEGMENT0 is not supported with ${Mapper} mapper!`, PrintError);
+				process.exit(1);
 			}
 
 			for (let e = 0; e < segExtList.length; e++) // Parse all supported extension
@@ -563,8 +566,8 @@ if (DoCompile)
 		if (fs.existsSync(`${OutDir}${ProjName}.lib`))
 			util.delFile(`${OutDir}${ProjName}.lib`);
 
-		let libStr = RelList.join(" ");
-		let SDARParam = `-rc ${OutDir}${ProjName}.lib ${libStr}`
+		let libStr = util.quoteList(RelList);
+		let SDARParam = `-rc "${OutDir}${ProjName}.lib" ${libStr}`
 		let err = util.execSync(`"${MakeLib}" ${SDARParam}`);
 		if (err)
 		{
@@ -607,16 +610,8 @@ if (DoMake)
 		util.print(`» Force RAM address to ${util.getHex(ForceRamAddr)}h`);
 		RamAddr = ForceRamAddr;
 	}
-	if (InstallRAMISR == "RAMISR_PAGE3")
-	{
-		if (RamAddr == 0xC000)
-			RamAddr += 0x01C4;
-		else
-		{
-			util.print(`RAMISR_PAGE3 option only works with RAM address 0xC000! (RamAddr=0x${util.getHex(RamAddr)})`, PrintError);
-			process.exit(1);
-		}			
-	}
+	if (InstallRAMISR == "RAMISR_PAGE3") // RAM address validity is checked in check_config.js
+		RamAddr += 0x01C4;
 
 	//=========================================================================
 	// Generate Library
@@ -628,8 +623,8 @@ if (DoMake)
 		if (fs.existsSync(`${OutDir}msxgl.lib`))
 			util.delFile(`${OutDir}msxgl.lib`);
 
-		let libStr = LibList.join(" ");
-		let SDARParam = `-rc ${OutDir}msxgl.lib ${libStr}`
+		let libStr = util.quoteList(LibList);
+		let SDARParam = `-rc "${OutDir}msxgl.lib" ${libStr}`
 		let err = util.execSync(`"${MakeLib}" ${SDARParam}`);
 		if (err)
 		{
@@ -649,8 +644,8 @@ if (DoMake)
 		if (fs.existsSync(`${OutDir}mapper.lib`))
 			util.delFile(`${OutDir}mapper.lib`);
 
-		let mapStr = MapList.join(" ");
-		let SDARParam = `-rc ${OutDir}mapper.lib ${mapStr}`
+		let mapStr = util.quoteList(MapList);
+		let SDARParam = `-rc "${OutDir}mapper.lib" ${mapStr}`
 		let err = util.execSync(`"${MakeLib}" ${SDARParam}`);
 		if (err)
 		{
@@ -683,7 +678,7 @@ if (DoMake)
 	objList.push(...AddLibs, ...RelList);
 
 	// Build command line
-	let SDCCParam = `-mz80 --vc --no-std-crt0 -L${SDCCPath}lib/z80 --code-loc 0x${util.getHex(CodeAddr)} --data-loc 0x${util.getHex(RamAddr)} ${LinkOpt} ${MapperBanks} ${objList.join(" ")} -o ${OutDir}${ProjName}.ihx`;
+	let SDCCParam = `-mz80 --vc --no-std-crt0 -L"${SDCCPath}lib/z80" --code-loc 0x${util.getHex(CodeAddr)} --data-loc 0x${util.getHex(RamAddr)} ${LinkOpt} ${MapperBanks} ${util.quoteList(objList)} -o "${OutDir}${ProjName}.ihx"`;
 	let err = util.execSync(`"${Linker}" ${SDCCParam}`);
 	if (err)
 	{
@@ -716,7 +711,7 @@ if (DoPackage)
 	//=========================================================================
 	// MSXhex
 	//=========================================================================
-	H2BParam = `${OutDir}${ProjName}.ihx -e ${Ext} -s 0x${util.getHex(StartAddr)}`;
+	H2BParam = `"${OutDir}${ProjName}.ihx" -e ${Ext} -s 0x${util.getHex(StartAddr)}`;
 	if ((Ext === "rom") && (MapperSize))
 		H2BParam += ` -l ${MapperSize} -b ${SegSize}`;
 	else
@@ -731,7 +726,7 @@ if (DoPackage)
 			hexFile += ` -r ${raw.offset} ${raw.file}`;
 
 		fs.writeFileSync(`${OutDir}msxhex.txt`, hexFile);
-		H2BParam += ` -f ${OutDir}msxhex.txt`;
+		H2BParam += ` -f "${OutDir}msxhex.txt"`;
 	}
 	
 	// Execute MSXhex
@@ -1126,7 +1121,7 @@ const buildElapsTime = Date.now() - buildStartTime;
 util.print('\nTotal build time: ' + util.getTimeString(buildElapsTime), PrintDetail);
 
 //-- Execute MAP file analyzer
-if (Analyzer)
+if (Analyzer && (Target !== "LIB") && fs.existsSync(`${OutDir}${ProjName}.map`))
 {
 	util.print(`Analyzing ${OutDir}${ProjName}.map...`, PrintHighlight);
 	analyzer.exec(`${OutDir}${ProjName}.map`, false, AnalyzerOutput, AnalyzerSort, AnalyzerReport, AnalyzerCSV, AnalyzerSeparator);

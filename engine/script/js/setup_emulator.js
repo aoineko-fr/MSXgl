@@ -107,13 +107,13 @@ if (EmulatorName === "OPENMSX") {
 	if (Ext === "bin")
 	{
 		if (Target === "BIN_TAPE")
-			EmulatorArgs += ` -command "cassetteplayer insert ${ProjDir}emul/cas/${ProjName}.cas"`;
+			EmulatorArgs += ` -command "cassetteplayer insert {${ProjDir}emul/cas/${ProjName}.cas}"`;
 		else
-			EmulatorArgs += ` -diska ${ProjDir}emul/bin`;
+			EmulatorArgs += ` -diska "${ProjDir}emul/bin"`;
 	}
 	if (Ext === "rom")
 	{ 
-		EmulatorArgs += ` -cart ${ProjDir}emul/rom/${ProjName}.rom`;
+		EmulatorArgs += ` -cart "${ProjDir}emul/rom/${ProjName}.rom"`;
 		switch (Mapper)
 		{
 			case "ROM_ASCII8":		EmulatorArgs += " -romtype ASCII8"; break;
@@ -127,16 +127,16 @@ if (EmulatorName === "OPENMSX") {
 			case "ROM_POPOLON":		break;
 		}
 		if (Emul2ndCart !== "")
-			EmulatorArgs += ` -cartb ${Emul2ndCart}`;
+			EmulatorArgs += ` -cartb "${Emul2ndCart}"`;
 		if (ROMDelayBoot)
-			EmulatorArgs += ` -ext msxdos2 -diska ${ProjDir}emul/dsk/tmp`;
+			EmulatorArgs += ` -ext msxdos2 -diska "${ProjDir}emul/dsk/tmp"`;
 	}
 	if (Ext === "com")
 	{ 
 		if (Target === "DOS2")
-			EmulatorArgs += ` -ext msxdos2 -diska ${ProjDir}emul/dsk/${Target}_${ProjName}.dsk`;
+			EmulatorArgs += ` -ext msxdos2 -diska "${ProjDir}emul/dsk/${Target}_${ProjName}.dsk"`;
 		else
-			EmulatorArgs += ` -diska ${ProjDir}emul/dsk/${Target}_${ProjName}.dsk`;
+			EmulatorArgs += ` -diska "${ProjDir}emul/dsk/${Target}_${ProjName}.dsk"`;
 	}
 	// if (Target === "DOS1" {
 		// EmulatorArgs += ` -exta slotexpander -ext Panasonic_FS-FD1A -ext ram64k -diska ${ProjDir}emul/dos${DOS}`;
@@ -145,7 +145,7 @@ if (EmulatorName === "OPENMSX") {
 	// }
 	// if (Ext === "com") { EmulatorArgs += ` -diska ${ProjDir}emul/dos${DOS} -ext msxdos2`; }
 	// if (Ext === "bin") { EmulatorArgs += ` -ext ide -hda ${ProjDir}emul/dsk/${ProjName}.dsk`; }
-	// if (Ext === "rom") { EmulatorArgs += ` -cart ${ProjDir}emul/rom/${ProjName}.rom`; }
+	// if (Ext === "rom") { EmulatorArgs += ` -cart "${ProjDir}emul/rom/${ProjName}.rom"`; }
 	// if (Ext === "com") { EmulatorArgs += ` -ext ide -hda ${ProjDir}emul/dsk/${ProjName}.dsk -ext msxdos2`; }
 
 	//---- Emulator extensions ----
@@ -239,14 +239,14 @@ else if (EmulatorName === "EMULICIOUS") {
 	// if (EmulKanji)     {}
 
 	//---- Add launch program ----
-	if (Ext === "rom") { EmulatorArgs += ` ${ProjDir}emul/rom/${ProjName}.rom`; }
+	if (Ext === "rom") { EmulatorArgs += ` "${ProjDir}emul/rom/${ProjName}.rom"`; }
 	else 
 	{
 		util.print("Emulicious only support ROM format natively");
 		if (Target === "BIN_TAPE")
-			EmulatorArgs += ` ${ProjDir}emul/cas/${ProjName}.cas"`;
+			EmulatorArgs += ` "${ProjDir}emul/cas/${ProjName}.cas"`;
 		else
-			EmulatorArgs += ` ${ProjDir}emul/dsk/${Target}_${ProjName}.dsk`;
+			EmulatorArgs += ` "${ProjDir}emul/dsk/${Target}_${ProjName}.dsk"`;
 	}
 }
 
@@ -291,17 +291,17 @@ else if (EmulatorName === "FMSX") {
 	if (Ext === "bin")
 	{
 		if (Target === "BIN_TAPE")
-			EmulatorArgs += ` -tape ${ProjDir}emul/cas/${ProjName}.cas"`;
+			EmulatorArgs += ` -tape "${ProjDir}emul/cas/${ProjName}.cas"`;
 		else
-			EmulatorArgs += ` -diska ${ProjDir}/emul/dsk/${ProjName}.dsk`;
+			EmulatorArgs += ` -diska "${ProjDir}emul/dsk/${ProjName}.dsk"`;
 	}
 	if (Ext === "rom")
 	{
-		EmulatorArgs += ` ${ProjDir}/emul/rom/${ProjName}.rom`;
+		EmulatorArgs += ` "${ProjDir}emul/rom/${ProjName}.rom"`;
 		if (Emul2ndCart !== "")
-			EmulatorArgs += ` ${Emul2ndCart}`;
+			EmulatorArgs += ` "${Emul2ndCart}"`;
 	}
-	if (Ext === "com") { EmulatorArgs += ` -diska ${ProjDir}/emul/dsk/${ProjName}.dsk` }
+	if (Ext === "com") { EmulatorArgs += ` -diska "${ProjDir}emul/dsk/${ProjName}.dsk"` }
 }
 
 //*****************************************************************************
@@ -375,12 +375,12 @@ else if (EmulatorName === "MSXEC") {
 	if (Ext === "bin")
 	{
 		if (Target === "BIN_TAPE")
-			EmulatorArgs += ` ${ProjDir}emul/cas/${ProjName}.cas"`;
+			EmulatorArgs += ` "${ProjDir}emul/cas/${ProjName}.cas"`;
 		else
-			EmulatorArgs += ` -x ${ProjDir}/emul/dsk/${ProjName}.dsk`;
+			EmulatorArgs += ` -x "${ProjDir}emul/dsk/${ProjName}.dsk"`;
 	}
-	else if (Ext === "rom") { EmulatorArgs += ` ${ProjDir}/emul/rom/${ProjName}.rom` }
-	else if (Ext === "com") { EmulatorArgs += ` -x ${ProjDir}/emul/dsk/${ProjName}.dsk` }
+	else if (Ext === "rom") { EmulatorArgs += ` "${ProjDir}emul/rom/${ProjName}.rom"` }
+	else if (Ext === "com") { EmulatorArgs += ` -x "${ProjDir}emul/dsk/${ProjName}.dsk"` }
 }
 
 //*****************************************************************************
@@ -427,12 +427,12 @@ else if (EmulatorName === "BLUEMSX") {
 	if (Ext === "bin")
 	{
 		if (Target === "BIN_TAPE")
-			EmulatorArgs += ` /cas ${ProjDir}emul/cas/${ProjName}.cas"`;
+			EmulatorArgs += ` /cas "${ProjDir}emul/cas/${ProjName}.cas"`;
 		else
-			EmulatorArgs += ` /diskA ${ProjDir}emul/dsk/${ProjName}.dsk`;
+			EmulatorArgs += ` /diskA "${ProjDir}emul/dsk/${ProjName}.dsk"`;
 	}
-	if (Ext === "rom") { EmulatorArgs += ` /rom1 ${ProjDir}emul/rom/${ProjName}.rom`; }
-	if (Ext === "com") { EmulatorArgs += ` /diskA ${ProjDir}emul/dsk/${ProjName}.dsk`; }
+	if (Ext === "rom") { EmulatorArgs += ` /rom1 "${ProjDir}emul/rom/${ProjName}.rom"`; }
+	if (Ext === "com") { EmulatorArgs += ` /diskA "${ProjDir}emul/dsk/${ProjName}.dsk"`; }
 }
 
 //*****************************************************************************
@@ -448,7 +448,7 @@ else if (EmulatorName === "MEISEI") {
 
 	//---- Add launch program ----
 	if (Ext === "rom") { 
-		EmulatorArgs += ` ${ProjDir}/emul/rom/${ProjName}.rom`;
+		EmulatorArgs += ` "${ProjDir}emul/rom/${ProjName}.rom"`;
 	} else {
 		util.print("Mesei only support ROM format", PrintError);
 		process.exit(540);
@@ -468,9 +468,9 @@ else if (EmulatorName === "MSX") {
 	if (EmulTurbo)		{ util.print("EmulTurbo can't be use with RuMSX", PrintWarning); }
 
 	//---- Add launch program ----
-	if (Ext === "bin") { EmulatorArgs += ` -dirAsDisk -disk ${ProjDir}/emul/bin`; }
-	if (Ext === "rom") { EmulatorArgs += ` -rom "${ProjDir}/emul/rom/${ProjName}.rom"`; }
-	if (Ext === "com") { EmulatorArgs += ` -dirAsDisk -disk ${ProjDir}/emul/dos${DOS}`; }
+	if (Ext === "bin") { EmulatorArgs += ` -dirAsDisk -disk "${ProjDir}emul/bin"`; }
+	if (Ext === "rom") { EmulatorArgs += ` -rom "${ProjDir}emul/rom/${ProjName}.rom"`; }
+	if (Ext === "com") { EmulatorArgs += ` -dirAsDisk -disk "${ProjDir}emul/dos${DOS}"`; }
 }
 
 //*****************************************************************************

@@ -19,7 +19,7 @@ if (Ext === "rom")
 	fs.cpSync(`${ToolsDir}build/standalone/Emulicious`, packageDir, { recursive: true });
 
 	// Include ROM to the JAR
-	util.execSync(`${ToolsDir}build/7zip/7za a ${packageDir}Emulicious.jar ${ProjDir}emul/rom/${ProjName}.${Ext}`);
+	util.execSync(`"${ToolsDir}build/7zip/7za" a "${packageDir}Emulicious.jar" "${ProjDir}emul/rom/${ProjName}.${Ext}"`);
 
 	// Generate start script
 	let batTxt = `start Emulicious -set System=MSX -set Update=0 -set MSXSCCCartridgeEnabled=true -set IntegerScaling=true -set MSXRAMBankShift=6 -set MSXPAR=1.1428572`;

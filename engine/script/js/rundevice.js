@@ -92,7 +92,7 @@ else if (RunDevice === "PICOVERSE 2040")
 			validTarget = true;
 			util.print(`Generate UF2 file (${destFileName})`, PrintDetail);
 			fs.copyFileSync(`${OutDir}${ProjName}.rom`, `${OutDir}${ProjName}.${tag}.rom`);
-			util.execSync(`${ToolsDir}/build/PicoVerse/2040/loadrom.exe -o ${OutDir}${destFileName} ${OutDir}${ProjName}.${tag}.rom`);
+			util.execSync(`"${ToolsDir}build/PicoVerse/2040/loadrom.exe" -o "${OutDir}${destFileName}" "${OutDir}${ProjName}.${tag}.rom"`);
 			if (RunDeviceOpt && fs.existsSync(RunDeviceOpt))
 			{
 				util.print(`Install ${destFileName} on PicoVerse 2040 cartridge (${RunDeviceOpt})`, PrintDetail);
