@@ -167,7 +167,7 @@ module.exports.copyFile = function (src, dst)
 	}
 	catch (error)
 	{
-		exitCode = error.status;
+		exitCode = 1;
 		console.log(error.message);
 		// module.exports.print(error.message, PrintError);
 	}
@@ -210,7 +210,7 @@ module.exports.createCAS = function (binFile, casFile)
 	// Write binary data
 	fs.writeSync(fd, Uint8Array.from(casHeader));
 	const data = fs.readFileSync(binFile);
-	const data2 = Buffer.allocUnsafe(data.length);
+	const data2 = Buffer.allocUnsafe(data.length - 1);
 	data.copy(data2, 0, 1);
 	fs.writeSync(fd, data2);
 	// Close file

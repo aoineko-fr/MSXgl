@@ -109,7 +109,9 @@ Machine = "1";
 //   - ROM_YAMANOOTO    .rom    Yamanooto: 8 KB segments for a total up to 8 MB
 //   - ROM_ASCII16X     .rom    ASCII16-X: 16 KB segments for a total up to 64 MB
 //   - ROM_POPOLON      .rom    Popolon SCC (Game/Developer edition): 8 KB segments for a total up to 16 MB
-//   - RAW              .bin    Raw binary code and data to be compiled at a given address
+//   - DOS2_MAPPER      .rom    MSX-DOS 2 launcher to RAM mapper (program starting at 4000h)
+//   - RAW              .bin    Raw binary code and data to be compiled at a given address (alias: DRIVER). Requires ForceCodeAddr
+//   - SLL              .sll    Static Linked Library to be loaded at a given address. Requires ForceCodeAddr
 //   - LIB              .lib    C library to be included in other project
 Target = "ROM_32K";
 

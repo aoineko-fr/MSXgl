@@ -17,7 +17,7 @@ const util = require("./util.js");
 // INITIALIZATION
 //-----------------------------------------------------------------------------
 
-const EmulatorName = path.parse(Emulator).name.toUpperCase();
+var EmulatorName = path.parse(Emulator).name.toUpperCase();
 const EmulatorPath = path.parse(Emulator).dir;
 util.print(`Starting ${EmulatorName} emulator...`, PrintHighlight);
 
@@ -44,6 +44,7 @@ util.print(`- EmulPortB: ${EmulPortB}`, PrintDetail);
 
 EmulatorArgs = EmulExtraParam;
 
+// Alias
 if (EmulatorName === "MSXW") { EmulatorName = "MSX"; }
 
 //*****************************************************************************

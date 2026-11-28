@@ -12,23 +12,6 @@ const fs = require('fs');
 //-- MSXgl JS libraries
 const util = require("./util.js"); 
 
-//-- Validate enum
-Machine        = Machine.toUpperCase();
-Target         = Target.toUpperCase();
-ROMSkipBootKey = ROMSkipBootKey.toUpperCase();
-if (util.isString(InstallRAMISR)) InstallRAMISR = InstallRAMISR.toUpperCase();
-CustomISR      = CustomISR.toUpperCase();
-DiskSize       = DiskSize.toUpperCase();
-AsmOptim       = AsmOptim.toUpperCase();
-Optim          = Optim.toUpperCase();
-if (util.isString(CompileComplexity)) CompileComplexity = CompileComplexity.toUpperCase();
-AnalyzerOutput = AnalyzerOutput.toUpperCase();
-AnalyzerReport = AnalyzerReport.toUpperCase();
-AnalyzerSort   = AnalyzerSort.toUpperCase();
-EmulPortA      = EmulPortA.toUpperCase();
-EmulPortB      = EmulPortB.toUpperCase();
-RunDevice      = RunDevice.toUpperCase();
-
 //***************************************************************************
 // CHECK BASE PARAMETERS
 //***************************************************************************
@@ -55,7 +38,7 @@ if (!ProjSegments)
 }
 	
 // Build library
-if (!BuildLibrary && !fs.existsSync(`${OutDir}msxgl.lib`))
+if (!BuildLibrary && LibModules.length && !fs.existsSync(`${OutDir}msxgl.lib`))
 {
 	util.print(`BuildLibrary is false but ${OutDir}msxgl.lib not found!`, PrintWarning);
 	util.print("BuildLibrary will be activated");
@@ -67,25 +50,25 @@ if (!BuildLibrary && !fs.existsSync(`${OutDir}msxgl.lib`))
 //***************************************************************************
 
 // Check binary tools
-if (!fs.existsSync(Compiler) && ( (process.platform === "win32") && !fs.existsSync(`${Compiler}.exe`)))
+if (!fs.existsSync(Compiler) && !((process.platform === "win32") && fs.existsSync(`${Compiler}.exe`)))
 {
 	util.print(`Invalid path to C Compiler ${Compiler}`, PrintError);
 	process.exit(30);
 }
 
-if (!fs.existsSync(Assembler) && ( (process.platform === "win32") && !fs.existsSync(`${Assembler}.exe`)))
+if (!fs.existsSync(Assembler) && !((process.platform === "win32") && fs.existsSync(`${Assembler}.exe`)))
 {
 	util.print(`Invalid path to Assembler ${Assembler}`, PrintError);
 	process.exit(35);
 }
 
-if (!fs.existsSync(Linker) && ( (process.platform === "win32") && !fs.existsSync(`${Linker}.exe`)))
+if (!fs.existsSync(Linker) && !((process.platform === "win32") && fs.existsSync(`${Linker}.exe`)))
 {
 	util.print(`Invalid path to Linker ${Linker}`, PrintError);
 	process.exit(40);
 }
 
-if (!fs.existsSync(Hex2Bin) && ( (process.platform === "win32") && !fs.existsSync(`${Hex2Bin}.exe`)))
+if (!fs.existsSync(Hex2Bin) && !((process.platform === "win32") && fs.existsSync(`${Hex2Bin}.exe`)))
 {
 	util.print(`Invalid path to Packager ${Hex2Bin}`, PrintError);
 	process.exit(50);
@@ -117,6 +100,36 @@ if ((Target === "LIB") && (DoMake || DoPackage || DoRun))
 	util.print("C library projects are incompatible with Make, Package and Run steps!", PrintWarning);
 	util.print("Those steps will be desactivated");
 	DoMake = DoPackage = DoRun = false;
+}
+
+// Driver and static linked library
+if (((Target === "RAW") || (Target === "SLL")) && DoRun)
+{
+	util.print(`${Target} projects can't be run directly!`, PrintWarning);
+	util.print("Run step will be desactivated");
+	DoRun = false;
+}
+
+//***************************************************************************
+// CHECK OPTIONS COMBINATION
+//***************************************************************************
+
+// Targets that require an explicit code address
+if (((Target === "RAW") || (Target === "SLL") || (Target === "BIN_USR")) && !ForceCodeAddr)
+{
+	util.print(`${Target} target requires ForceCodeAddr to be defined!`, PrintError);
+	process.exit(60);
+}
+
+// RAM ISR in page 3
+if (InstallRAMISR === "RAMISR_PAGE3")
+{
+	let ramAddr = ForceRamAddr ? ForceRamAddr : RamAddr;
+	if (ramAddr != 0xC000)
+	{
+		util.print(`RAMISR_PAGE3 option only works with RAM address 0xC000! (RamAddr=0x${util.getHex(ramAddr)})`, PrintError);
+		process.exit(61);
+	}
 }
 	
 // Emulator specific tools

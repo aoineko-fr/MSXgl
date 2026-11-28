@@ -35,9 +35,23 @@ if (Target === "RAW")
 }
 
 //-----------------------------------------------------------------------------
+else if (Target === "SLL")
+{
+	Ext = "sll";
+	Crt0 = null;
+	StartAddr = ForceCodeAddr;
+	CodeAddr = ForceCodeAddr;
+	RamAddr = ForceRamAddr;
+	FillSize = 0;
+
+	TargetDesc = "Static Linked Library (.sll)";
+}
+
+//-----------------------------------------------------------------------------
 else if (Target === "LIB")
 {
 	Ext = "lib";
+	Crt0 = null;
 
 	TargetDesc = "C library (.lib)";
 }

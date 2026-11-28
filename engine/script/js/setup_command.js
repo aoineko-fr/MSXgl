@@ -136,6 +136,7 @@ for (let i = 0; i < CommandArgs.length; i++)
 		util.print(" none                	Disable all steps");
 		util.print(" define=<name>[:value]  Define a compilation symbol (can be used multiple times)");
 		util.print(" help                   Display this command-line arguments list");
+		process.exit(0);
 	}
 	else
 	{
