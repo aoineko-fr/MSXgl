@@ -27,7 +27,7 @@
 // DEFINES
 //=============================================================================
 
-#define MSXHEX_VERSION	"1.0.0"
+#define MSXHEX_VERSION	"1.1.0"
 #define INVALID_ADDR	0xFFFF
 
 // Record structure
@@ -141,6 +141,7 @@ std::string          g_OutputFile;
 std::string          g_OutputExt;
 u8                   g_Log = Log_Verbose;
 bool                 g_Check = false;
+bool                 g_SegStrict = false;
 u32                  g_StartAddress = 0;
 u32                  g_DataSize = 0;
 u32                  g_BankSize = 0;
@@ -275,19 +276,39 @@ bool WriteBytesAtAddress(u32 addr, const std::vector<u8>& data)
 	// Check banked data segment
 	u16 segNum = (addr >> 16);
 	u16 segAddr = (addr & 0xFFFF);
-	if (((u16)g_SegmentInfo.size() > segNum) && (g_SegmentInfo[segNum].Base != INVALID_ADDR)) // Use provided segment base address...
+	if ((u16)g_SegmentInfo.size() < segNum + 1)
+		g_SegmentInfo.resize(segNum + 1);
+
+	// If no base address was provided for this segment, guess it from the first record (aligned on bank size).
+	// Data beyond the bank size then continue linearly into the following segments (like the main program does from segment 0).
+	if ((g_BankSize != 0) && (segNum > 0) && (g_SegmentInfo[segNum].Base == INVALID_ADDR))
 	{
-		addr = g_StartAddress + (segNum * g_BankSize) + (u16)addr - g_SegmentInfo[segNum].Base;
+		g_SegmentInfo[segNum].Base = (u16)(segAddr & ~(g_BankSize - 1));
+		if (g_Log & Log_Records)
+			printf("Log: Segment %i base address guessed to %04Xh\n", segNum, g_SegmentInfo[segNum].Base);
 	}
-	else if ((g_BankSize != 0) && (segNum > 0)) // ...or try to guess it
-	{	
-		u16 segOffset = (u16)(addr & (g_BankSize - 1));
-		addr = g_StartAddress + (segNum * g_BankSize) + segOffset;
+	if (g_SegmentInfo[segNum].Base != INVALID_ADDR)
+	{
+		if (segAddr < g_SegmentInfo[segNum].Base)
+		{
+			printf("Error: Segment %i data at address %04Xh is below segment base address %04Xh!\n", segNum, segAddr, g_SegmentInfo[segNum].Base);
+			return false;
+		}
+		addr = g_StartAddress + (segNum * g_BankSize) + segAddr - g_SegmentInfo[segNum].Base;
+	}
+
+	// Strict segment check: data of a banked segment must not exceed the bank size
+	if (g_SegStrict && (g_BankSize != 0) && (segNum > 0) && (std::find(g_SegException.begin(), g_SegException.end(), segNum) == g_SegException.end()))
+	{
+		u32 segEnd = (u32)segAddr + (u32)data.size() - g_SegmentInfo[segNum].Base; // Offset of the last byte + 1 from the segment base
+		if (segEnd > g_BankSize)
+		{
+			printf("Error: Segment %i data exceed defined bank size (%i)! (Addr=%04Xh)\n", segNum, g_BankSize, segAddr + (u16)data.size() - 1);
+			return false;
+		}
 	}
 
 	// Update segment info
-	if ((u16)g_SegmentInfo.size() < segNum + 1)
-		g_SegmentInfo.resize(segNum + 1);
 	g_SegmentInfo[segNum].Size += (u16)data.size();
 	if (segAddr < g_SegmentInfo[segNum].Lower)
 		g_SegmentInfo[segNum].Lower = segAddr;
@@ -504,9 +525,12 @@ void PrintHelp()
 	printf(" --check                 Validate each record using checksum\n");
 	printf(" --log                   Log each record\n");
 	printf(" --segcheck              Check if segment size does not exceed the bank size\n");
+	printf(" --segstrict             Error if a banked segment (other than 0) exceed the bank size\n");
+	printf("                         By default, data continue into the following segments\n");
 	printf(" --segexcept <num>       Don't report oversize for this segment (can be use more than once)\n");
 	printf(" --segaddr <seg> <addr>  Base address of the given segment (can be use more than once)\n");
-	printf("                         If no base address is supplied, autodetection is used.\n");
+	printf("                         If no base address is supplied, autodetection is used\n");
+	printf("                         (first record address aligned on the bank size).\n");
 	printf(" -help                   Display this help\n");
 	printf("\n");
 	printf(" All integers can be decimal or hexadecimal starting with '0x'.\n");
@@ -620,6 +644,11 @@ int main(int argc, const char* argv[])
 		else if (MSX::StdStrEqual(params[i], "--segcheck"))
 		{
 			g_Log |= Log_Segments;
+		}
+		// Activate strict segment size check (error)
+		else if (MSX::StdStrEqual(params[i], "--segstrict"))
+		{
+			g_SegStrict = true;
 		}
 		// Activate record logging
 		else if (MSX::StdStrEqual(params[i], "--segexcept"))

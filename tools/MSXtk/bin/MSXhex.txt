@@ -1,4 +1,4 @@
-MSXhex 1.0.0 - Convert Intel HEX file to binary
+MSXhex 1.1.0 - Convert Intel HEX file to binary
 --------------------------------------------------------------------------------
 Usage: msxhex <inputfile> [options]
 
@@ -14,9 +14,12 @@ Options:
  --check                 Validate each record using checksum
  --log                   Log each record
  --segcheck              Check if segment size does not exceed the bank size
+ --segstrict             Error if a banked segment (other than 0) exceed the bank size
+                         By default, data continue into the following segments
  --segexcept <num>       Don't report oversize for this segment (can be use more than once)
  --segaddr <seg> <addr>  Base address of the given segment (can be use more than once)
-                         If no base address is supplied, autodetection is used.
+                         If no base address is supplied, autodetection is used
+                         (first record address aligned on the bank size).
  -help                   Display this help
 
  All integers can be decimal or hexadecimal starting with '0x'.

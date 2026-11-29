@@ -10,7 +10,7 @@ copy out\MSXbin.exe bin\MSXbin.exe
 
 echo ----------------------------------------------------------------------
 echo Building MSXzip...
-g++ -o out\MSXzip -Isrc -Wall -std=c++17 src\MSXzip.cpp src\ayVGM.cpp src\RLEp.cpp
+g++ -o out\MSXzip -Isrc -Wall -std=c++17 src\MSXzip.cpp src\lVGM.cpp src\RLEp.cpp
 copy out\MSXzip.exe bin\MSXzip.exe
 
 REM echo Building MSXmath...
