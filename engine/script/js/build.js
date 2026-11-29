@@ -13,6 +13,7 @@ const path = require('path');
 //-- MSXgl JS libraries
 const util = require("./util.js"); 
 const compiler = require("./compiler.js"); 
+const dependency = require("./dependency.js");
 const localizer = require("./localizer.js");
 const analyzer = require("./analyzer.js");
 
@@ -263,7 +264,14 @@ if (DoCompile)
 		util.print("----------------------------------------", PrintDetail);
 		util.print(conf, PrintDetail);
 		util.print("----------------------------------------", PrintDetail);
-		fs.writeFileSync(`${OutDir}crt0_config.asm`, conf);
+		// The config file only depends on build parameters (its content is used as parameters signature)
+		if (CompileSkipOld && dependency.isUpToDate(`${OutDir}crt0_config.asm`, dependency.getFile("crt0_config.asm"), JSON.stringify(conf)))
+			util.print("Skip writing crt0 config file (up to date)", PrintWarning);
+		else
+		{
+			fs.writeFileSync(`${OutDir}crt0_config.asm`, conf);
+			dependency.write(dependency.getFile("crt0_config.asm"), JSON.stringify(conf), "crt0_config.asm", []);
+		}
 	}
 
 	//=========================================================================
@@ -291,6 +299,10 @@ if (DoCompile)
 	if (RawFiles.length)
 	{
 		util.print("Generate raw files definitions...", PrintHighlight);
+
+		// Raw files offsets are always computed (needed by the package step); only the header writing can be skipped
+		const rawDefParam = JSON.stringify({ RawFiles, ROMWithISR, SegSize });
+		const rawDefSkip = CompileSkipOld && dependency.isUpToDate(`${ProjName}_rawdef.h`, dependency.getFile(`${ProjName}_rawdef.h`), rawDefParam);
 
 		let rawPages = [];
 		let rawSegments = [];
@@ -338,17 +350,28 @@ if (DoCompile)
 			rawDefTxt += `#define ${name}_ABS \t0x${util.getHex(raw.offset)}\n`; 
 			rawDefTxt += `#define ${name}_SIZE\t0x${util.getHex(stats.size)}\n`;
 		}
-		fs.writeFileSync(`${ProjName}_rawdef.h`, rawDefTxt);
+		if (rawDefSkip)
+			util.print("Skip writing raw files definitions (up to date)", PrintWarning);
+		else
+		{
+			fs.writeFileSync(`${ProjName}_rawdef.h`, rawDefTxt);
+			dependency.write(dependency.getFile(`${ProjName}_rawdef.h`), rawDefParam, `${ProjName}_rawdef.h`, RawFiles.map(r => r.file));
+		}
 		util.print("Success", PrintSuccess);
 	}
 	
 	//=========================================================================
 	// GENERATE LOCALIZATION FILE
 	//=========================================================================
-	if (LocFiles.length)
+	// Skip generation if localization files, localizer scripts and parameters did not change
+	const locParam = JSON.stringify({ LocFiles, LocStruct, LocSplitDef });
+	if (LocFiles.length && CompileSkipOld && dependency.isUpToDate(LocOutput, dependency.getFile(LocOutput), locParam))
+		util.print(`Skip generating '${LocOutput}' localization file (up to date)`, PrintWarning);
+	else if (LocFiles.length)
 	{
 		util.print(`Generating '${LocOutput}' localization file...`, PrintHighlight);
 		localizer.generate(LocFiles, LocOutput, LocStruct, LocSplitDef, Verbose);
+		dependency.write(dependency.getFile(LocOutput), locParam, LocOutput, [ ...LocFiles, `${__dirname}/localizer.js`, ...fs.readdirSync(`${__dirname}/localize`).map(f => `${__dirname}/localize/${f}`) ]);
 		util.print("Success", PrintSuccess);
 	}
 

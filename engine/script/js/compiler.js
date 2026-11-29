@@ -9,9 +9,11 @@
 //-- Node.js libraries
 const fs = require('fs');
 const path = require('path');
+const cp = require('child_process');
 
 //-- MSXgl JS libraries
 const util = require("./util.js"); 
+const deps = require("./dependency.js"); 
 
 // %~1 - expands %1 //oving any surrounding quotes (")
 // %~f1 - expands %1 to a fully qualified path name
@@ -24,29 +26,34 @@ const util = require("./util.js");
 // %~t1 - expands %1 to date/time of file
 // %~z1 - expands %1 to size of file
 
+// Get the list of files included by an assembler source (recursive '.include "file"' parsing)
+function getAsmDependencies(file, incDirs, list = [])
+{
+	if (list.includes(file))
+		return list;
+	list.push(file);
+	const reg = /^\s*\.include\s+"([^"]+)"/gmi;
+	const data = fs.readFileSync(file, 'utf8');
+	let res;
+	while ((res = reg.exec(data)) !== null)
+	{
+		// Search included file in source directory, then in include directories (not found: kept to force compilation)
+		const found = [ path.dirname(file) + "/", ...incDirs ].map(d => d + res[1]).find(f => fs.existsSync(f));
+		if (found)
+			getAsmDependencies(found, incDirs, list);
+		else
+			list.push(res[1]);
+	}
+	return list;
+}
+
 // Wait for all asynch task for completion
 module.exports.compile = function (file, size, seg)
 {
 	let filePath = path.parse(file).dir + "/"; // %~d1%~p1
 	let fileName = path.parse(file).name; // %~n1
 	let fileExt = path.parse(file).ext; // %~x1
-
-	//-------------------------------------------------------------------------
-	// Skip file if compiled data is newer than the source
-	if (CompileSkipOld)
-	{
-		let dstFile = `${OutDir}${fileName}.rel`;
-		if (fs.existsSync(dstFile))
-		{
-			let dateSrc = fs.statSync(file);
-			let dateDst = fs.statSync(dstFile);
-			if (dateDst.mtime >= dateSrc.mtime)
-			{
-				util.print(`Skip compiling ${fileName}${fileExt}`, PrintWarning);
-				return;
-			}
-		}
-	}
+	let depFile = `${OutDir}${fileName}.d`; // Dependencies file (see deps.js)
 
 	//*************************************************************************
 	//* COMPILE C SOURCE
@@ -76,7 +83,19 @@ module.exports.compile = function (file, size, seg)
 			AddOpt += ` --max-allocs-per-node ${MaxAllocs}`;
 		// set AddOpt=!AddOpt! --constseg RODATA
 
-		let SDCCParam = `-c -mz80 -DTARGET=TARGET_${Target} -DROM_SIZE=${ROMSize} -DMSX_VERSION=MSX_${Machine} -I"${ProjDir}" -I"${LibDir}src" -I"${LibDir}content" -I"${ToolsDir}" ${AddOpt} "${file}" -o "${OutDir}"`;
+		let DepParam = `-mz80 -DTARGET=TARGET_${Target} -DROM_SIZE=${ROMSize} -DMSX_VERSION=MSX_${Machine} -I"${ProjDir}" -I"${LibDir}src" -I"${LibDir}content" -I"${ToolsDir}" ${AddOpt} "${file}"`;
+		let SDCCParam = `-c ${DepParam} -o "${OutDir}"`;
+
+		// Add file to Compile database
+		if (GenCompileDB)
+			CompileDB.push({directory: `${ProjDir}`, command: `"${Compiler}" ${SDCCParam}`, file: `${file}`, output: `${OutDir}${fileName}.rel` });
+
+		// Skip file if compiled data is newer than the source and all its dependencies (and compile options didn't change)
+		if (CompileSkipOld && deps.isUpToDate(`${OutDir}${fileName}.rel`, depFile, SDCCParam))
+		{
+			util.print(`Skip compiling ${fileName}${fileExt}`, PrintWarning);
+			return;
+		}
 
 		util.print(`Compiling ${file} using SDCC C compiler...`, PrintHighlight);
 		let err = util.execSync(`"${Compiler}" ${SDCCParam}`);
@@ -86,12 +105,13 @@ module.exports.compile = function (file, size, seg)
 			process.exit(310);
 		}
 
-		// Add file to Compile database
-		if (GenCompileDB)
-			CompileDB.push({directory: `${ProjDir}`, command: `"${Compiler}" ${SDCCParam}`, file: `${file}`, output: `${OutDir}${fileName}.rel` });
-
 		// Generate dependencies list
-		// err = util.execSync(`${Compiler} -M ${SDCCParam} > ${OutDir}${path.parse(file).name}.dep`);
+		deps.remove(depFile);
+		if (CompileSkipOld)
+		{
+			try { fs.writeFileSync(depFile, `# cmd: ${SDCCParam}\n` + cp.execSync(`"${Compiler}" -M ${DepParam}`, { encoding: 'utf8', stdio: [ 'ignore', 'pipe', 'ignore' ] })); }
+			catch (error) { util.print(`Can't generate dependencies file ${depFile}`, PrintWarning); }
+		}
 
 		util.print(`Success`, PrintSuccess);
 	}
@@ -102,6 +122,17 @@ module.exports.compile = function (file, size, seg)
 	{
 		let ASMParam = `-o -l -s -I"${ProjDir}" -I"${OutDir}" -I"${LibDir}src" "${file}"`;
 
+		// Add file to Compile database
+		if (GenCompileDB)
+			CompileDB.push({directory: `${ProjDir}`, command: `"${Assembler}" ${ASMParam}`, file: `${file}`, output: `${OutDir}${fileName}.rel` });
+
+		// Skip file if compiled data is newer than the source and all its included files (and compile options didn't change)
+		if (CompileSkipOld && deps.isUpToDate(`${OutDir}${fileName}.rel`, depFile, ASMParam))
+		{
+			util.print(`Skip compiling ${fileName}${fileExt}`, PrintWarning);
+			return;
+		}
+
 		util.print(`Compiling ${file} using SDASZ80 ASM compiler...`, PrintHighlight);
 
 		let err = util.execSync(`"${Assembler}" ${ASMParam}`);
@@ -111,14 +142,15 @@ module.exports.compile = function (file, size, seg)
 			process.exit(320);
 		}
 
-		// Add file to Compile database
-		if (GenCompileDB)
-			CompileDB.push({directory: `${ProjDir}`, command: `"${Assembler}" ${ASMParam}`, file: `${file}`, output: `${OutDir}${fileName}.rel` });
-
 		// Move symbols files to output directory
 		fs.renameSync(`${filePath}${fileName}.rel`, `${OutDir}${fileName}.rel`)
 		fs.renameSync(`${filePath}${fileName}.lst`, `${OutDir}${fileName}.lst`)
 		fs.renameSync(`${filePath}${fileName}.sym`, `${OutDir}${fileName}.sym`)
+
+		// Generate dependencies list
+		deps.remove(depFile);
+		if (CompileSkipOld)
+			deps.write(depFile, ASMParam, `${fileName}.rel`, getAsmDependencies(file, [ ProjDir, OutDir, `${LibDir}src/` ]));
 
 		util.print(`Success`, PrintSuccess);
 	}

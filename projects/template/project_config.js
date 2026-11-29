@@ -228,7 +228,7 @@ AppID = "T1";
 // CompileOpt = "";
 
 //-- Skip file if compile data (REL) is newer than the source code (boolean)
-// CompileSkipOld = false;
+CompileSkipOld = true;
 
 //-- Additionnal link options (string)
 // LinkOpt = "";
