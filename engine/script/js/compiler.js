@@ -83,7 +83,8 @@ module.exports.compile = function (file, size, seg)
 			AddOpt += ` --max-allocs-per-node ${MaxAllocs}`;
 		// set AddOpt=!AddOpt! --constseg RODATA
 
-		let DepParam = `-mz80 -DTARGET=TARGET_${Target} -DROM_SIZE=${ROMSize} -DMSX_VERSION=MSX_${Machine} -I"${ProjDir}" -I"${LibDir}src" -I"${LibDir}content" -I"${ToolsDir}" ${AddOpt} "${file}"`;
+		let ProjSrcInc = (ProjSrcDir && (ProjSrcPath !== ProjDir)) ? `-I"${ProjSrcPath}" ` : "";
+		let DepParam = `-mz80 -DTARGET=TARGET_${Target} -DROM_SIZE=${ROMSize} -DMSX_VERSION=MSX_${Machine} -I"${ProjDir}" ${ProjSrcInc}-I"${LibDir}src" -I"${LibDir}content" -I"${ToolsDir}" ${AddOpt} "${file}"`;
 		let SDCCParam = `-c ${DepParam} -o "${OutDir}"`;
 
 		// Add file to Compile database
@@ -120,7 +121,8 @@ module.exports.compile = function (file, size, seg)
 	//*************************************************************************
 	else if ((fileExt == ".s") || (fileExt == ".asm"))
 	{
-		let ASMParam = `-o -l -s -I"${ProjDir}" -I"${OutDir}" -I"${LibDir}src" "${file}"`;
+		let ProjSrcInc = (ProjSrcDir && (ProjSrcPath !== ProjDir)) ? `-I"${ProjSrcPath}" ` : "";
+		let ASMParam = `-o -l -s -I"${ProjDir}" ${ProjSrcInc}-I"${OutDir}" -I"${LibDir}src" "${file}"`;
 
 		// Add file to Compile database
 		if (GenCompileDB)

@@ -36,6 +36,22 @@ if (!ProjSegments)
 	util.print(`ProjSegments not defined. Using '${ProjName}'`, PrintDetail);
 	ProjSegments = ProjName;
 }
+
+// Project source directory
+ProjSrcDir = (ProjSrcDir || "").toString().replace(/\\/g, "/");
+if ((ProjSrcDir === ".") || (ProjSrcDir === "./"))
+	ProjSrcDir = "";
+ProjSrcDir = ProjSrcDir.replace(/^\/+/, "").replace(/\/+$/, "");
+ProjSrcPath = ProjSrcDir ? `${ProjDir}${ProjSrcDir}/` : ProjDir;
+if (ProjSrcDir)
+{
+	if (!fs.existsSync(ProjSrcPath))
+	{
+		util.print(`Invalid project source directory ${ProjSrcPath}`, PrintError);
+		process.exit(21);
+	}
+	util.print(`Project source directory: ${ProjSrcPath}`, PrintDetail);
+}
 	
 // Build library
 if (!BuildLibrary && LibModules.length && !fs.existsSync(`${OutDir}msxgl.lib`))
