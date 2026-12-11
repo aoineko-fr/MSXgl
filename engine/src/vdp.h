@@ -1182,7 +1182,7 @@ void VDP_SetSpritePosition(u8 index, u8 x, u8 y);
 // Parameters:
 //   index - Sprite index in the attribute table [0:31].
 //   x     - Initial X screen coordinate.
-void VDP_SetSpritePositionX(u8 index, u8 x);
+inline void VDP_SetSpritePositionX(u8 index, u8 x) { VDP_Poke(x, g_SpriteAttributeLow + 1 + (index * 4), g_SpriteAttributeHigh); }
 
 // Function: VDP_SetSpritePositionY
 // Update sprite position Y. [MSX1/2/2+/TR]
@@ -1190,7 +1190,7 @@ void VDP_SetSpritePositionX(u8 index, u8 x);
 // Parameters:
 //   index - Sprite index in the attribute table [0:31].
 //   y     - Initial Y screen coordinate.
-void VDP_SetSpritePositionY(u8 index, u8 y);
+inline void VDP_SetSpritePositionY(u8 index, u8 y) { VDP_Poke(y, g_SpriteAttributeLow + 0 + (index * 4), g_SpriteAttributeHigh); }
 
 // Function: VDP_SetSpritePattern
 // Update sprite pattern. [MSX1/2/2+/TR]
@@ -1198,7 +1198,7 @@ void VDP_SetSpritePositionY(u8 index, u8 y);
 // Parameters:
 //   index - Sprite index in the attribute table [0:31].
 //   shape - Sprite pattern index (in 16x16 mode, only multiple of 4 can be used).
-void VDP_SetSpritePattern(u8 index, u8 shape);
+inline void VDP_SetSpritePattern(u8 index, u8 shape) { VDP_Poke(shape, g_SpriteAttributeLow + 2 + (index * 4), g_SpriteAttributeHigh); }
 
 // Function: VDP_SetSpriteColorSM1
 // Update sprite pattern (Sprite Mode 1). [MSX1/2/2+/TR]
@@ -1206,7 +1206,47 @@ void VDP_SetSpritePattern(u8 index, u8 shape);
 // Parameters:
 //   index - Sprite index in the attribute table [0:31]
 //   color - Sprite color (LSB 4-bits) + optional EC flag (see <VDP_SPRITE_EC>)
-void VDP_SetSpriteColorSM1(u8 index, u8 color);
+inline void VDP_SetSpriteColorSM1(u8 index, u8 color) { VDP_Poke(color, g_SpriteAttributeLow + 3 + (index * 4), g_SpriteAttributeHigh); }
+
+// Function: VDP_GetSpritePositionX
+// Get sprite position X
+//
+// Parameters:
+//   index - Sprite index in the attribute table [0:31].
+//
+// Return:
+//   Sprite X screen coordinate.
+inline u8 VDP_GetSpritePositionX(u8 index) { return VDP_Peek(g_SpriteAttributeLow + 1 + (index * 4), g_SpriteAttributeHigh); }
+
+// Function: VDP_GetSpritePositionY
+// Get sprite position Y
+//
+// Parameters:
+//   index - Sprite index in the attribute table [0:31].
+//
+// Return:
+//   Sprite Y screen coordinate.
+inline u8 VDP_GetSpritePositionY(u8 index) { return VDP_Peek(g_SpriteAttributeLow + 0 + (index * 4), g_SpriteAttributeHigh); }
+
+// Function: VDP_GetSpritePattern
+// Update sprite pattern
+//
+// Parameters:
+//   index - Sprite index in the attribute table [0:31].
+//
+// Return:
+//   Sprite pattern index (in 16x16 mode, only multiple of 4 can be used).
+inline u8 VDP_GetSpritePattern(u8 index) { return VDP_Peek(g_SpriteAttributeLow + 2 + (index * 4), g_SpriteAttributeHigh); }
+
+// Function: VDP_GetSpriteColorSM1
+// Update sprite pattern (Shader mode 1)
+//
+// Parameters:
+//   index - Sprite index in the attribute table [0:31].
+//
+// Return:
+//   Sprite color (LSB 4-bits) + optional EC flag (see <VDP_SPRITE_EC>)
+inline u8 VDP_GetSpriteColorSM1(u8 index) { return VDP_Peek(g_SpriteAttributeLow + 3 + (index * 4), g_SpriteAttributeHigh); }
 
 #if (MSX_VERSION >= MSX_2)
 	

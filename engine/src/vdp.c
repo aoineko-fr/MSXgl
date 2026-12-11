@@ -2074,42 +2074,6 @@ void VDP_SetSpritePosition(u8 index, u8 x, u8 y)
 	VDP_WriteVRAM((u8*)&g_VDP_Sprite, low, g_SpriteAttributeHigh, 2);
 }
 
-//-----------------------------------------------------------------------------
-// Update sprite position X
-void VDP_SetSpritePositionX(u8 index, u8 x)
-{
-	u16 low = g_SpriteAttributeLow;
-	low += (index * 4);
-	VDP_Poke(x, ++low, g_SpriteAttributeHigh);
-}
-
-//-----------------------------------------------------------------------------
-// Update sprite position Y
-void VDP_SetSpritePositionY(u8 index, u8 y)
-{
-	u16 low = g_SpriteAttributeLow;
-	low += (index * 4);
-	VDP_Poke(y, low, g_SpriteAttributeHigh);
-}
-
-//-----------------------------------------------------------------------------
-// Update sprite pattern
-void VDP_SetSpritePattern(u8 index, u8 shape)
-{
-	u16 low = g_SpriteAttributeLow + 2;
-	low += (index * 4);
-	VDP_Poke(shape, low, g_SpriteAttributeHigh);
-}
-
-//-----------------------------------------------------------------------------
-// Update sprite pattern (Shader mode 1)
-void VDP_SetSpriteColorSM1(u8 index, u8 color)
-{
-	u16 low = g_SpriteAttributeLow + 3;
-	low += (index * 4);
-	VDP_Poke(color, low, g_SpriteAttributeHigh);
-}
-
 #if (MSX_VERSION >= MSX_2)
 //-----------------------------------------------------------------------------
 // Update sprite color (Uni-color)
