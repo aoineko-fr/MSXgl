@@ -1,5 +1,55 @@
 MSXgl Cutscene Data Format
 
+
+
+========================================
+ HEADER
+========================================
+
+Off. | Size | Desc.
+-----+------+---------------------------------
+ +0     3     Signature				"MGC"
+ +3     1     Version				[major|minor]
+ +4     1     Assets count			[0-255]
+
+
+
+
+
+========================================
+ ASSETS
+========================================
+ 
+Off. | Size | Desc.
+-----+------+---------------------------------
+ +0     1     Flag					[ext|vram|xx:2|type:4]
+                type	=	Asset type
+				  0		
+				  1		Tile Pattern
+				  2		Tile Color
+				  3		Tile Layout
+				  4		Sprite Pattern
+				  5		
+				  6		Bitmap
+				  7		
+				  8		Music
+				  9		SFX bank
+				  10	
+				  11	
+				  12	Text
+				  13	Localized Text
+				  14	
+				  15	
+				vram	=	1:VRAM, 0:RAM
+				ext		=	1:External data, 0:Embedded                
+ +1     3     Address				[seg] [[addr]]
+
+
+
+
+
+
+
 ========================================
 0x0. GLOBAL
 ========================================
