@@ -23,4 +23,4 @@
 
 //-----------------------------------------------------------------------------
 ///
-bool ExportRLEp(MSX::ExporterInterface* exp, const std::vector<u8>& data);
+bool ExportRLEp(MSX::Exporter* exp, const std::vector<u8>& data);

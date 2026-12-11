@@ -87,8 +87,8 @@ f64					E = 0;
 i16					Width = 256;					
 i16					Height = 212;
 // Output file format
-MSX::ExporterInterface* Exporter = NULL;
-MSX::FileFormat		OutputFormat = MSX::FILEFORMAT_Auto;
+MSX::Exporter*		Exporter = NULL;
+MSX::ExportTarget	OutputFormat = MSX::EXPORT_None;
 std::string         OutputFile;
 // Display options
 bool				bDecoration = true;
@@ -253,15 +253,13 @@ void ExportTable(OPERATOR_SIMPLE tab)
 	}
 
 	// Add table
-	Exporter->AddReturn();
-	Exporter->AddComment(MSX::Format(" %s table. Range [%s%s", op->Name, op->Range, op->IncRange ? "]" : "["));
-	Exporter->StartSection(MSX::Format("%s%s%d", Prefix, op->Name, Number), DataSize);
+	Exporter->BeginTable(MSX::Format("%s%s%d", Prefix, op->Name, Number), DataSize, MSX::Format("%s table. Range [%s%s", op->Name, op->Range, op->IncRange ? "]" : "["));
 
 	// Table content
 	for (i32 i = 0; i < maxLoop; i++)
 	{
 		if ((i % 8 == 0))
-			Exporter->StartLine();
+			Exporter->BeginLine();
 
 		f64 x = (f64)i * (maxRange - minRange) / (f64)maxNumber + minRange;
 		x = op->Func(x);
@@ -271,7 +269,7 @@ void ExportTable(OPERATOR_SIMPLE tab)
 		{
 		case MSX::DATASIZE_8bits:	Exporter->AddByte(0xFF & (u32)x); break;
 		case MSX::DATASIZE_16bits:	Exporter->AddWord(0xFFFF & (u32)x); break;
-		case MSX::DATASIZE_32bits:	Exporter->AddDouble((u32)x); break;
+		case MSX::DATASIZE_32bits:	Exporter->AddDWord((u32)x); break;
 		default: break;
 		}
 
@@ -279,17 +277,13 @@ void ExportTable(OPERATOR_SIMPLE tab)
 			Exporter->EndLine();
 	}
 
-	Exporter->EndSection();
+	Exporter->EndTable();
 
-	if ((tab == OP_SINCOS) && OutputFormat == MSX::FILEFORMAT_C) // Add Sin-cos accessor
+	if (tab == OP_SINCOS) // Add Sin-cos accessor
 	{
-		std::string str;
-		Exporter->AddReturn();
-		str = MSX::Format("Sinus table\n#define %s%s%d\t(&%s%s%d[0])", Prefix, "Sinus", Number, Prefix, "SinCos", Number);
-		Exporter->AddComment(str);
-		str = MSX::Format("Cosinus table\n#define %s%s%d\t(&%s%s%d[%d])", Prefix, "Cosinus", Number, Prefix, "SinCos", Number, Number / 4);
-		Exporter->AddComment(str);
-	}	
+		Exporter->AddRaw(MSX::Format("\n// Sinus table\n#define %s%s%d\t(&%s%s%d[0])\n", Prefix, "Sinus", Number, Prefix, "SinCos", Number));
+		Exporter->AddRaw(MSX::Format("// Cosinus table\n#define %s%s%d\t(&%s%s%d[%d])\n", Prefix, "Cosinus", Number, Prefix, "SinCos", Number, Number / 4));
+	}
 }
 
 //
@@ -298,9 +292,7 @@ void ExportTableDouble(OPERATOR_DOUBLE tab)
 	const OperationDouble* op = &DoubleTable[tab];
 
 	// Add table
-	Exporter->AddReturn();
-	Exporter->AddComment(MSX::Format(" %s table [%dx%d]", op->Desc, Number, Number));
-	Exporter->StartSection(MSX::Format("%s%s%d", Prefix, op->Name, Number), DataSize);
+	Exporter->BeginTable(MSX::Format("%s%s%d", Prefix, op->Name, Number), DataSize, MSX::Format("%s table [%dx%d]", op->Desc, Number, Number));
 
 	for (i32 ia = 0; ia < Number; ia++)
 	{
@@ -320,7 +312,7 @@ void ExportTableDouble(OPERATOR_DOUBLE tab)
 				b = (u8)ib;
 
 			if ((ib % 8 == 0))
-				Exporter->StartLine();
+				Exporter->BeginLine();
 
 			f64 x;
 			if (op->Signed)
@@ -333,7 +325,7 @@ void ExportTableDouble(OPERATOR_DOUBLE tab)
 			{
 			case MSX::DATASIZE_8bits:	Exporter->AddByte(0xFF & (u32)x); break;
 			case MSX::DATASIZE_16bits:	Exporter->AddWord(0xFFFF & (u32)x); break;
-			case MSX::DATASIZE_32bits:	Exporter->AddDouble((u32)x); break;
+			case MSX::DATASIZE_32bits:	Exporter->AddDWord((u32)x); break;
 			default: break;
 			}
 
@@ -342,7 +334,7 @@ void ExportTableDouble(OPERATOR_DOUBLE tab)
 		}
 	}
 
-	Exporter->EndSection();
+	Exporter->EndTable();
 }
 // 
 f64 ComputeAngle(f64 x, f64 y)
@@ -454,7 +446,7 @@ int main(int argc, const c8* argv[])
 		return 0;
 	}
 
-	MSX::ExportConfig conf;
+	MSX::ExporterConfig conf;
 	conf.Format = MSX::DATAFORMAT_Hexa;
 	conf.Asm = MSX::ASMSYNTAX_Default;
 	conf.Address = MSX::ADDRESS_INVALID;
@@ -495,11 +487,13 @@ int main(int argc, const c8* argv[])
 		{
 			const c8* format = argv[++argIndex];
 			if (MSX::StrEqual(format, "c"))
-				OutputFormat = MSX::FILEFORMAT_C;
+				OutputFormat = MSX::EXPORT_C;
 			else if (MSX::StrEqual(format, "asm"))
-				OutputFormat = MSX::FILEFORMAT_Asm;
+				OutputFormat = MSX::EXPORT_Asm;
 			else if (MSX::StrEqual(format, "bin"))
-				OutputFormat = MSX::FILEFORMAT_Bin;
+				OutputFormat = MSX::EXPORT_Bin;
+			else if (MSX::StrEqual(format, "basic"))
+				OutputFormat = MSX::EXPORT_BASIC;
 		}
 		else if (MSX::StrEqual(argv[argIndex], "-at")) // Starting address
 		{
@@ -515,41 +509,29 @@ int main(int argc, const c8* argv[])
 		}
 	}
 
-	if (OutputFormat == MSX::FILEFORMAT_Auto)
-		OutputFormat = MSX::File::GetFormat(OutputFile);
-
-	switch (OutputFormat)
+	if (OutputFormat == MSX::EXPORT_None)
+		OutputFormat = MSX::GetExportTarget(OutputFile, MSX::EXPORT_None);
+	if (OutputFormat == MSX::EXPORT_None)
 	{
-	case MSX::FILEFORMAT_C:		Exporter = new MSX::ExporterC(conf);	break;
-	case MSX::FILEFORMAT_Asm:	Exporter = new MSX::ExporterAsm(conf);	break;
-	case MSX::FILEFORMAT_Bin:	Exporter = new MSX::ExporterBin(conf);	break;
-	default:
+		printf("Error: Unknown output format for '%s'!\n", OutputFile.c_str());
 		return -1;
 	}
 
+	conf.Target = OutputFormat;
+	Exporter = new MSX::Exporter(conf);
+
 	// Add header
 	if (bDecoration)
-	{
-		Exporter->AddComment(u8" ██▀▀█▀▀██▀▀▀▀▀▀▀█▀▀█            ▄▄   ▄▄");
-		Exporter->AddComment(u8" ██  ▀  █▄  ▀██▄ ▀ ▄█  ▄█▄█ ▄▀██ ██▀  ██▄");
-		Exporter->AddComment(u8" █  █ █  ▀▀  ▄█  █  █  ██ █ ▀▄██ ▀█▄▄ ██ █");
-		Exporter->AddComment(u8" ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀");
-	}
-	Exporter->AddComment(u8"─────────────────────────────────────────────────────────────────────────────");
-	Exporter->AddComment(MSX::Format(" MSXmath %s by Guillaume \"Aoineko\" Blanchard", VERSION));
-	Exporter->AddComment(" under CC-BY-SA free license");
-	Exporter->AddComment("");
-	if (bDate)
-	{
-		std::time_t result = std::time(nullptr);
-		char* ltime = std::asctime(std::localtime(&result));
-		ltime[strlen(ltime) - 1] = 0; // remove final '\n'
+		Exporter->Header.Title = {
+			u8"██▀▀█▀▀██▀▀▀▀▀▀▀█▀▀█            ▄▄   ▄▄",
+			u8"██  ▀  █▄  ▀██▄ ▀ ▄█  ▄█▄█ ▄▀██ ██▀  ██▄",
+			u8"█  █ █  ▀▀  ▄█  █  █  ██ █ ▀▄██ ▀█▄▄ ██ █",
+			u8"▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀" };
+	Exporter->Header.Tool = "MSXmath";
+	Exporter->Header.Version = VERSION;
+	Exporter->Header.Date = bDate;
+	Exporter->Header.Params.push_back(MSX::Format("Entries=%d, Bytes=%d (%i-bits), Shift=%d (Q%i.%i)", Number, Bytes, Bytes * 8, Shift, Bytes * 8 - Shift, Shift));
 
-		Exporter->AddComment(MSX::Format(" Generated: %s", ltime));
-	}
-	Exporter->AddComment(MSX::Format(" Parameters: Entries=%d, Bytes=%d (%i-bits), Shift=%d (Q%i.%i)", Number, Bytes, Bytes * 8, Shift, Bytes * 8 - Shift, Shift));
-	Exporter->AddComment(u8"─────────────────────────────────────────────────────────────────────────────");
-	
 	// Create tables
 	for(i32 argIndex = 1; argIndex < argc; argIndex++)
 	{
@@ -653,14 +635,11 @@ int main(int argc, const c8* argv[])
 #endif
 
 			// Add table
-			Exporter->AddReturn();
-			Exporter->AddComment("3D projection table");
 #if (!PROJ_FOCUS)
-			Exporter->AddComment(MSX::Format("Near: %0.3f, Far: %0.3f, Power: %0.3f", nearScale, farScale, power));
+			Exporter->BeginTable(MSX::Format("%s%s%d", Prefix, "Proj", Number), DataSize, MSX::Format("3D projection table. Near: %0.3f, Far: %0.3f, Power: %0.3f", nearScale, farScale, power));
 #else
-			Exporter->AddComment(MSX::Format("Focal: %0.3f", F));
+			Exporter->BeginTable(MSX::Format("%s%s%d", Prefix, "Proj", Number), DataSize, MSX::Format("3D projection table. Focal: %0.3f", F));
 #endif
-			Exporter->StartSection(MSX::Format("%s%s%d", Prefix, "Proj", Number), DataSize);
 
 			f64 multi = pow(2, Shift);
 			for (i32 j = 0; j < Number; j++)
@@ -677,7 +656,7 @@ int main(int argc, const c8* argv[])
 				for (i32 i = 0; i < Number; i++)
 				{
 					if ((i % 8 == 0))
-						Exporter->StartLine();
+						Exporter->BeginLine();
 
 					f64 x = ((f64)i - ((f64)Number / 2));
 					x *= K;
@@ -697,7 +676,7 @@ int main(int argc, const c8* argv[])
 						break;
 					case MSX::DATASIZE_32bits:
 						x = Clamp(x, 0, UINT32_MAX);
-						Exporter->AddDouble((u32)x);
+						Exporter->AddDWord((u32)x);
 						break;
 					default:
 						break;
@@ -708,7 +687,7 @@ int main(int argc, const c8* argv[])
 				}
 			}
 
-			Exporter->EndSection();
+			Exporter->EndTable();
 		}
 		//else if(MSX::StrEqual(argv[argIndex], "proj")) // X/Y 3d projection according to Z value
 		//{
@@ -816,7 +795,8 @@ int main(int argc, const c8* argv[])
 	}
 
 	Exporter->AddComment(MSX::Format("Size: %d bytes", Exporter->GetTotalSize()));
-	Exporter->Export(OutputFile);
+	if (!Exporter->Export(OutputFile))
+		return -1;
 
 	u32 retAddr = Exporter->GetTotalSize();
 	if (conf.Address != MSX::ADDRESS_INVALID)

@@ -13,6 +13,6 @@
 #include "MSXtk_types.h"
 #include "MSXtk_string.h"
 #include "MSXtk_data.h"
-#include "MSXtk_export.h"
+#include "MSXtk_exporter.h"
 #include "MSXtk_file.h"
 #include "MSXtk_helper.h"

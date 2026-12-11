@@ -246,33 +246,5 @@ inline const c8* GetCTable(DataFormat format, u8 size = DATASIZE_8bits)
 	return NULL;
  }
 
-///
-inline const c8* GetAsmDirective(u8 size, u8 syntax)
-{
-	switch (syntax)
-	{
-	case ASMSYNTAX_sdasz80:
-		switch (size)
-		{
-		default:
-		case DATASIZE_8bits:	return ".db";
-		case DATASIZE_16bits:	return ".dw";
-		case DATASIZE_32bits:	return ".quad";
-		};
-	default:
-	case ASMSYNTAX_tniASM:
-	case ASMSYNTAX_asMSX:
-	case ASMSYNTAX_Sjasm:
-		switch (size)
-		{
-		default:
-		case DATASIZE_8bits:	return "db";
-		case DATASIZE_16bits:	return "dw";
-		case DATASIZE_32bits:	return "dd";
-		};
-	};
-
-	return NULL;
-}
 
 } // namespace MSX

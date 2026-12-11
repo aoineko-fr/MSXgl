@@ -65,6 +65,15 @@ enum ExportTarget : u8
 	EXPORT_None,   ///< Nothing is written (size computation only)
 };
 
+/// Target masks for Exporter::AddRaw()
+enum ExportTargetMask : u8
+{
+	EXPORT_MASK_C     = 1 << EXPORT_C,
+	EXPORT_MASK_Asm   = 1 << EXPORT_Asm,
+	EXPORT_MASK_BASIC = 1 << EXPORT_BASIC,
+	EXPORT_MASK_Text  = EXPORT_MASK_C | EXPORT_MASK_Asm | EXPORT_MASK_BASIC,
+};
+
 /// Get the export target from a file name extension (case insensitive)
 inline ExportTarget GetExportTarget(const std::string& filename, ExportTarget def = EXPORT_C)
 {
@@ -96,13 +105,15 @@ struct ExporterConfig
 	std::string  IndexName;      ///< Name of the index table (default: <file name>_Index)
 	bool         DefFile;        ///< Write a <file name>_def.h with externs and defines
 	bool         CSymbol;        ///< sdasz80: prefix labels with '_' and export them as globals (callable from C)
+	bool         TableDefine;    ///< C: add a D_<name> define block before each table (allows to add a directive to the table definition)
+	bool         SizeDefine;     ///< C: add a <NAME>_SIZE define after each table
 	u16          BasicStart;     ///< BASIC: first line number
 	u16          BasicStep;      ///< BASIC: line number increment
 	u16          BasicMaxChars;  ///< BASIC: maximum characters per line (a longer DATA line is split)
 
 	ExporterConfig()
 		: Target(EXPORT_C), Format(DATAFORMAT_Hexa), Asm(ASMSYNTAX_Default), Address(ADDRESS_INVALID)
-		, SeparateFiles(false), IndexTable(false), DefFile(false), CSymbol(true)
+		, SeparateFiles(false), IndexTable(false), DefFile(false), CSymbol(true), TableDefine(false), SizeDefine(false)
 		, BasicStart(10), BasicStep(10), BasicMaxChars(240) {}
 };
 
@@ -127,7 +138,8 @@ struct ExporterHeader
 /// One line of a table: values or comment only
 struct ExporterLine
 {
-	std::vector<u32> Values;  ///< Elements, already truncated to the table element size
+	std::vector<u32> Values;  ///< Values, already truncated to their size
+	std::vector<u8>  Sizes;   ///< Size in bytes of each value (the table element size, except in mixed tables)
 	std::string      Comment; ///< Line comment
 	bool             Bits;    ///< Add a bit pattern comment (##..#...) for each value
 	bool             Blank;   ///< Empty line (no values, no comment)
@@ -145,12 +157,15 @@ struct ExporterTable
 	std::string CType;     ///< C type override (ex: "const struct MSXi_Header"); empty: deduced from ElemSize/Signed
 	u32         Address;   ///< Absolute address (ADDRESS_INVALID: none)
 	bool        InIndex;   ///< Include in the index table
+	bool        Mixed;     ///< Values keep their own size (ex: structure with bytes and words)
+	bool        Array;     ///< C: declare an array (false: a single variable, ex: a structure)
+	u32         Count;     ///< Number of values
 	std::vector<ExporterLine> Lines;
 	std::vector<u8> Data;  ///< Table content (little-endian)
 
-	ExporterTable() : ElemSize(1), Signed(false), Address(ADDRESS_INVALID), InIndex(true) {}
+	ExporterTable() : ElemSize(1), Signed(false), Address(ADDRESS_INVALID), InIndex(true), Mixed(false), Array(true), Count(0) {}
 	u32 GetSize() const { return (u32)Data.size(); }
-	u32 GetCount() const { return (u32)Data.size() / ElemSize; }
+	u32 GetCount() const { return Count; }
 };
 
 //=============================================================================
@@ -164,12 +179,14 @@ public:
 
 	Exporter() {}
 	Exporter(const ExporterConfig& cfg) : Config(cfg) {}
+	virtual ~Exporter() {}
 
 	//-------------------------------------------------------------------------
 	// Document building
+	// Building functions are virtual so that a tool can derive an exporter to record or filter the data.
 
 	/// Add a file level comment (or a comment line if a table is open)
-	void AddComment(const std::string& comment = "")
+	virtual void AddComment(const std::string& comment = "")
 	{
 		if (m_Open >= 0)
 		{
@@ -181,8 +198,16 @@ public:
 		m_Items.push_back({ ITEM_Comment, comment, -1 });
 	}
 
+	/// Add raw text (ex: C defines) written only for the given targets (see ExportTargetMask). Must end with a new line.
+	void AddRaw(const std::string& text, u8 targets = EXPORT_MASK_C)
+	{
+		if (m_Open >= 0)
+			EndTable();
+		m_Items.push_back({ ITEM_Raw, text, (i32)targets });
+	}
+
 	/// Add an empty line
-	void AddBlankLine()
+	virtual void AddBlankLine()
 	{
 		if (m_Open >= 0)
 		{
@@ -195,7 +220,7 @@ public:
 	}
 
 	/// Start a new table. Returns the table so that optional fields can be set (Signed, CType, Address, InIndex).
-	ExporterTable& BeginTable(const std::string& name, u8 elemSize = DATASIZE_8bits, const std::string& comment = "")
+	virtual ExporterTable& BeginTable(const std::string& name, u8 elemSize = DATASIZE_8bits, const std::string& comment = "")
 	{
 		if (m_Open >= 0)
 			EndTable();
@@ -210,7 +235,7 @@ public:
 	}
 
 	/// Close the current table
-	void EndTable()
+	virtual void EndTable()
 	{
 		if (m_LineOpen)
 			EndLine();
@@ -218,7 +243,7 @@ public:
 	}
 
 	/// Start a line of values
-	void BeginLine()
+	virtual void BeginLine()
 	{
 		if (m_LineOpen)
 			EndLine();
@@ -227,21 +252,22 @@ public:
 	}
 
 	/// Add one element (truncated to the table element size)
-	void Add(u32 value)
+	virtual void Add(u32 value)
 	{
-		ExporterTable& t = Current();
-		if (!m_LineOpen)
-			BeginLine();
-		value &= Mask(t.ElemSize);
-		m_Line.Values.push_back(value);
-		for (u8 i = 0; i < t.ElemSize; i++)
-			t.Data.push_back((u8)(value >> (8 * i)));
+		PushValue(value, Current().ElemSize);
 	}
 
+	/// In a mixed table, the value keeps its size.
 	/// Add a value of a given size: split little-endian into several elements if wider than the table elements
 	void AddSized(u32 value, u8 size)
 	{
-		u8 elem = Current().ElemSize;
+		ExporterTable& t = Current();
+		if (t.Mixed)
+		{
+			PushValue(value, size);
+			return;
+		}
+		u8 elem = t.ElemSize;
 		if (size <= elem)
 		{
 			Add(value);
@@ -255,7 +281,7 @@ public:
 	void AddDWord(u32 value) { AddSized(value, 4); }
 
 	/// End the current line of values
-	void EndLine(const std::string& comment = "", bool bits = false)
+	virtual void EndLine(const std::string& comment = "", bool bits = false)
 	{
 		if (!m_LineOpen)
 			BeginLine();
@@ -367,7 +393,10 @@ public:
 			{
 				if (Config.Target == EXPORT_Bin)
 					continue;
-				main += (it.Type == ITEM_Comment) ? CommentLine(it.Text) : BlankLine();
+				if (it.Type == ITEM_Raw)
+					main += (it.Table & (1 << Config.Target)) ? it.Text : "";
+				else
+					main += (it.Type == ITEM_Comment) ? CommentLine(it.Text) : BlankLine();
 				continue;
 			}
 			if (indexFirst && !indexDone)
@@ -462,12 +491,12 @@ public:
 	}
 
 private:
-	enum ItemType : u8 { ITEM_Comment, ITEM_Blank, ITEM_Table };
+	enum ItemType : u8 { ITEM_Comment, ITEM_Blank, ITEM_Table, ITEM_Raw };
 	struct Item
 	{
 		ItemType    Type;
 		std::string Text;
-		i32         Table;
+		i32         Table;  // Table index (ITEM_Table) or target mask (ITEM_Raw)
 	};
 
 	std::vector<Item>          m_Items;
@@ -489,6 +518,20 @@ private:
 	}
 
 	static u32 Mask(u8 size) { return (size >= 4) ? 0xFFFFFFFF : ((1u << (8 * size)) - 1); }
+
+	/// Add a value of the given size to the current line
+	void PushValue(u32 value, u8 size)
+	{
+		if (!m_LineOpen)
+			BeginLine();
+		ExporterTable& t = Current();
+		value &= Mask(size);
+		m_Line.Values.push_back(value);
+		m_Line.Sizes.push_back(size);
+		for (u8 i = 0; i < size; i++)
+			t.Data.push_back((u8)(value >> (8 * i)));
+		t.Count++;
+	}
 
 	bool IsSdas() const { return (Config.Target == EXPORT_Asm) && (Config.Asm == ASMSYNTAX_sdasz80); }
 
@@ -617,12 +660,12 @@ private:
 		return s;
 	}
 
-	std::string LineComment(const ExporterLine& l, u8 size) const
+	std::string LineComment(const ExporterLine& l) const
 	{
 		std::string c;
 		if (l.Bits)
-			for (u32 v : l.Values)
-				c += (c.empty() ? "" : " ") + BitPattern(v, size);
+			for (u32 i = 0; i < l.Values.size(); i++)
+				c += (c.empty() ? "" : " ") + BitPattern(l.Values[i], l.Sizes[i]);
 		if (!l.Comment.empty())
 			c += (c.empty() ? "" : " | ") + l.Comment;
 		return c;
@@ -642,21 +685,21 @@ private:
 	}
 
 	/// C value: negative values of signed tables are written with a minus sign to avoid overflow warnings
-	std::string CNumber(u32 v, const ExporterTable& t) const
+	std::string CNumber(u32 v, u8 size, const ExporterTable& t) const
 	{
 		bool isSigned = t.Signed || (Config.Format == DATAFORMAT_DecimalSigned);
 		if (isSigned && t.CType.empty())
 		{
-			i32 s = (t.ElemSize == 1) ? (i32)(i8)v : (t.ElemSize == 2) ? (i32)(i16)v : (i32)v;
+			i32 s = (size == 1) ? (i32)(i8)v : (size == 2) ? (i32)(i16)v : (i32)v;
 			if ((s < 0) && (Config.Format != DATAFORMAT_DecimalSigned) && (Config.Format != DATAFORMAT_Decimal) && (Config.Format != DATAFORMAT_DecimalUnsigned) && (Config.Format != DATAFORMAT_Float))
 			{
 				u32 a = (u32)(-(i64)s);
-				if ((t.ElemSize > 1) && (a == (1u << (8 * t.ElemSize - 1)))) // ex: -0x8000 would be an unsigned constant
-					return "(-" + Number(a - 1, t.ElemSize, false) + " - 1)";
-				return "-" + Number(a, t.ElemSize, false);
+				if ((size > 1) && (a == (1u << (8 * size - 1)))) // ex: -0x8000 would be an unsigned constant
+					return "(-" + Number(a - 1, size, false) + " - 1)";
+				return "-" + Number(a, size, false);
 			}
 		}
-		return Number(v, t.ElemSize, t.Signed);
+		return Number(v, size, t.Signed);
 	}
 
 	/// C extern declaration (SDCC requires the same __at as the definition)
@@ -668,8 +711,13 @@ private:
 		return s + t.Name + ArraySize(t) + ";";
 	}
 
-	/// Array size for declarations (unknown for a custom C type)
-	static std::string ArraySize(const ExporterTable& t) { return t.CType.empty() ? MSX::Format("[%u]", t.GetCount()) : "[]"; }
+	/// Array size for declarations (unknown for a custom C type, none for a single variable)
+	static std::string ArraySize(const ExporterTable& t)
+	{
+		if (!t.Array)
+			return "";
+		return t.CType.empty() ? MSX::Format("[%u]", t.GetCount()) : "[]";
+	}
 
 	std::string AsmLabel(const std::string& name) const { return (IsSdas() && Config.CSymbol) ? "_" + name : name; }
 
@@ -680,18 +728,22 @@ private:
 		return (size == 1) ? "db" : (size == 2) ? "dw" : "dd";
 	}
 
-	/// Values of an ASM data line (32-bit values written as low and high words for sdasz80)
+	/// ASM statements of a data line: one directive per run of values of the same size
+	/// (32-bit values are written as low and high words for sdasz80)
 	std::string AsmValues(const ExporterLine& l, const ExporterTable& t) const
 	{
 		std::string s;
 		for (u32 i = 0; i < l.Values.size(); i++)
 		{
-			if (i)
+			u8 size = l.Sizes[i];
+			if ((i == 0) || (size != l.Sizes[i - 1]))
+				s += std::string(i ? "\n" : "") + "\t" + AsmDirective(size) + " ";
+			else
 				s += ", ";
-			if ((t.ElemSize == 4) && IsSdas())
+			if ((size == 4) && IsSdas())
 				s += Number(l.Values[i] & 0xFFFF, 2, false) + ", " + Number(l.Values[i] >> 16, 2, false);
 			else
-				s += Number(l.Values[i], t.ElemSize, t.Signed);
+				s += Number(l.Values[i], size, t.Signed);
 		}
 		return s;
 	}
@@ -764,10 +816,12 @@ private:
 			s += "\n";
 			if (!t.Comment.empty())
 				s += CommentLine(t.Comment);
+			if (Config.TableDefine)
+				s += "#ifndef D_" + t.Name + "\n\t#define D_" + t.Name + "\n#endif\nD_" + t.Name + " ";
 			s += CType(t) + " ";
 			if (addr != ADDRESS_INVALID)
 				s += MSX::Format("__at(0x%04X) ", addr);
-			s += t.Name + "[] =\n{\n";
+			s += t.Name + (t.Array ? "[]" : "") + " =\n{\n";
 			for (const ExporterLine& l : t.Lines)
 			{
 				if (l.Blank)
@@ -776,16 +830,18 @@ private:
 					continue;
 				}
 				std::string line = "\t";
-				for (u32 v : l.Values)
-					line += CNumber(v, t) + ", ";
+				for (u32 i = 0; i < l.Values.size(); i++)
+					line += CNumber(l.Values[i], l.Sizes[i], t) + ", ";
 				if (!l.Values.empty())
 					line.pop_back(); // trailing space
-				std::string c = LineComment(l, t.ElemSize);
+				std::string c = LineComment(l);
 				if (!c.empty())
 					line += (l.Values.empty() ? "// " : " // ") + c;
 				s += line + "\n";
 			}
 			s += "};\n";
+			if (Config.SizeDefine)
+				s += MSX::Format("#define %s_SIZE %u\n", MakeMacro(t.Name).c_str(), t.GetSize());
 			return s;
 		}
 
@@ -806,10 +862,8 @@ private:
 				}
 				std::string line;
 				if (!l.Values.empty())
-				{
-					line = "\t" + AsmDirective(t.ElemSize) + " " + AsmValues(l, t);
-				}
-				std::string c = LineComment(l, t.ElemSize);
+					line = AsmValues(l, t);
+				std::string c = LineComment(l);
 				if (!c.empty())
 					line += (l.Values.empty() ? "\t; " : " ; ") + c;
 				s += line + "\n";
@@ -827,7 +881,7 @@ private:
 			{
 				if (l.Blank)
 					continue;
-				std::string c = LineComment(l, t.ElemSize);
+				std::string c = LineComment(l);
 				if (l.Values.empty())
 				{
 					s += CommentLine(c);
@@ -836,15 +890,16 @@ private:
 				// Split long DATA lines
 				// MSX-BASIC numbers are 16-bit: 32-bit values are written as low and high words
 				std::vector<std::string> items;
-				for (u32 v : l.Values)
+				for (u32 i = 0; i < l.Values.size(); i++)
 				{
-					if (t.ElemSize == 4)
+					u32 v = l.Values[i];
+					if (l.Sizes[i] == 4)
 					{
 						items.push_back(Number(v & 0xFFFF, 2, false));
 						items.push_back(Number(v >> 16, 2, false));
 					}
 					else
-						items.push_back(Number(v, t.ElemSize, t.Signed));
+						items.push_back(Number(v, l.Sizes[i], t.Signed));
 				}
 				std::string data;
 				for (const std::string& n : items)
@@ -903,7 +958,7 @@ private:
 			s += m_IndexName + MSX::Format("[%u] =\n{\n", GetIndexCount());
 			for (const ExporterTable& t : m_Tables)
 				if (t.InIndex)
-					s += MSX::Format("\t{ %s, %u },\n", t.Name.c_str(), t.GetSize());
+					s += MSX::Format("\t{ %s%s, %u },\n", t.Array ? "" : "&", t.Name.c_str(), t.GetSize());
 			s += "};\n";
 			return s;
 

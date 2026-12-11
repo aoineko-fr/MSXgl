@@ -27,8 +27,6 @@
 
 const char* VERSION = "1.4.5";
 
-#define BUFFER_SIZE 1024
-
 // Data size enum
 enum DATA_SIZE
 {
@@ -89,48 +87,8 @@ bool					g_Decoration = true;
 bool					g_Date = true;
 std::string				g_CopyFile;
 
-// Globals
-bool					g_NewLine;
-
 
 //-----------------------------------------------------------------------------
-
-inline std::string StringFormat(const char* fmt, ...)
-{
-	char buf[BUFFER_SIZE];
-
-	va_list args;
-	va_start(args, fmt);
-	const auto r = std::vsnprintf(buf, sizeof buf, fmt, args);
-	va_end(args);
-
-	if (r < 0)
-		// conversion failed
-		return {};
-
-	const size_t len = r;
-	if (len < sizeof buf)
-		// we fit in the buffer
-		return { buf, len };
-
-#if __cplusplus >= 201703L
-	// C++17: Create a string and write to its underlying array
-	std::string s(len, '\0');
-	va_start(args, fmt);
-	std::vsnprintf(s.data(), len + 1, fmt, args);
-	va_end(args);
-
-	return s;
-#else
-	// C++11 or C++14: We need to allocate scratch memory
-	auto vbuf = std::unique_ptr<char[]>(new char[len + 1]);
-	va_start(args, fmt);
-	std::vsnprintf(vbuf.get(), len + 1, fmt, args);
-	va_end(args);
-
-	return { vbuf.get(), len };
-#endif
-}
 
 // Remode all non-alphanumeric character 
 std::string ConvertToAlphaNum(const std::string& str)
@@ -146,177 +104,19 @@ std::string ConvertToAlphaNum(const std::string& str)
 	return ret;
 }
 
-//
-const c8* GetNumberFormat()
+// Read a little-endian value (missing bytes after the end of the file are read as 0)
+u32 ReadValue(const std::vector<u8>& data, u32 pos, u32 size)
 {
-	switch (g_Format)
-	{
-	case DATA_FORMAT_DEC:
-		switch (g_Size)
-		{
-		default:
-		case DATA_SIZE_8B: return "%3u";
-		case DATA_SIZE_16B: return "%d";
-		case DATA_SIZE_32B:	return "%d";
-		};
-	case DATA_FORMAT_BIN:
-		switch (g_Size)
-		{
-		default:
-		case DATA_SIZE_8B: return "0b%08lX";
-		case DATA_SIZE_16B: return "0b%016X";
-		case DATA_SIZE_32B:	return "0b%032X";
-		};
-	default:
-	case DATA_FORMAT_HEXA:
-		switch (g_Size)
-		{
-		default:
-		case DATA_SIZE_8B: return "0x%02X";
-		case DATA_SIZE_16B: return "0x%04X";
-		case DATA_SIZE_32B:	return "0x%08lX";
-		};
-	}
-}
-
-//
-void AddComment(std::string& data, const std::string& comment, bool bNewLine = true) 
-{
-	switch (g_Lang)
-	{
-	default:
-	case DATA_LANG_C: data += "// "; break;
-	case DATA_LANG_ASM: data += "; "; break;
-	};
-	data += comment;
-	if (bNewLine)
-		data += "\n";
-}
-
-//
-void StartTable(std::string& data, const std::string& name)
-{
-	switch (g_Lang)
-	{
-	default:
-	case DATA_LANG_C:
-		if (g_AddDefine)
-		{
-			data += StringFormat("\n"
-				"#ifndef D_%s\n"
-				"\t#define D_%s\n"
-				"#endif\n"
-				"D_%s ",
-				name.c_str(), name.c_str(), name.c_str());
-		}
-		switch (g_Size)
-		{
-		default:
-		case DATA_SIZE_8B:	data += "const unsigned char "; break;
-		case DATA_SIZE_16B:	data += "const unsigned short "; break;
-		case DATA_SIZE_32B: data += "const unsigned long "; break;
-		};
-		if (g_AddStartAddr)
-			data += StringFormat("__at(0x%X) ", g_StartAddr);
-		data += name + "[] = {";
-		break;
-	case DATA_LANG_ASM:
-		if (g_AddStartAddr)
-		{
-			data += StringFormat(".org 0x%X\n ", g_StartAddr);
-		}
-		data += name + "::";
-		break;
-	};
-}
-
-//
-void EndTable(std::string& data, const std::string& name, u32 size)
-{
-	switch (g_Lang)
-	{
-	default:
-	case DATA_LANG_C:
-		data += "\n};\n";
-		if (g_AddSize)
-		{
-			data += StringFormat("#define %s_SIZE %i\n", MSX::ToUpper(name).c_str(), size);
-		}
-		break;
-	case DATA_LANG_ASM: data += "\n"; break;
-	};
-}
-
-//
-void AddNewLine(std::string& data)
-{
-	data += "\n";
-	switch (g_Lang)
-	{
-	default:
-	case DATA_LANG_C:		data += "\t"; break;
-	case DATA_LANG_ASM:
-		switch (g_Size)
-		{
-		default:
-		case DATA_SIZE_8B:	data += ".db "; break;
-		case DATA_SIZE_16B:	data += ".dw "; break;
-		case DATA_SIZE_32B:	data += ".dd "; break;
-		};
-		break;
-	};
-	g_NewLine = true;
-}
-
-//
-void AddByte(std::string& data, u8 value)
-{
-	if ((g_Lang == DATA_LANG_ASM) && !g_NewLine)
-		data += ",";
-
-	data += StringFormat(GetNumberFormat(), value);
-
-	if (g_Lang == DATA_LANG_C)
-		data += ", ";
-	g_NewLine = false;
-}
-
-//
-void AddWord(std::string& data, u16 value)
-{
-	if ((g_Lang == DATA_LANG_ASM) && !g_NewLine)
-		data += ",";
-
-	data += StringFormat(GetNumberFormat(), value);
-
-	if (g_Lang == DATA_LANG_C)
-		data += ", ";
-	g_NewLine = false;
-}
-
-//
-void AddDWord(std::string& data, u32 value)
-{
-	if ((g_Lang == DATA_LANG_ASM) && !g_NewLine)
-		data += ",";
-
-	data += StringFormat(GetNumberFormat(), value);
-
-	if (g_Lang == DATA_LANG_C)
-		data += ", ";
-	g_NewLine = false;
+	u32 value = 0;
+	for (u32 i = 0; i < size; i++)
+		if (pos + i < data.size())
+			value |= (u32)data[pos + i] << (8 * i);
+	return value;
 }
 
 //
 i32 Export()
 {
-	std::string strData;
-	u8* binData;
-	char strBuf[BUFFER_SIZE];
-	u8 byte;
-	//u16 word;
-	//u32 dword;
-
 	// Read binary file
 	FILE* file = fopen(g_InputFile.c_str(), "rb");
 	if (file == NULL)
@@ -326,93 +126,75 @@ i32 Export()
 	}
 	fseek(file, 0, SEEK_END);
 	u32 fileSize = ftell(file);
-	binData = (u8*)malloc(fileSize);
+	std::vector<u8> binData(fileSize);
 	fseek(file, 0, SEEK_SET);
-	if (fread(binData, sizeof(u8), fileSize, file) != fileSize)
+	if (fread(binData.data(), sizeof(u8), fileSize, file) != fileSize)
 	{
-		free(binData);
+		fclose(file);
 		printf("Error: Fail to read file %s\n", g_InputFile.c_str());
 		return 0;
 	}
 	fclose(file);
-	// Deco
+
+	// Exporter setup
+	MSX::ExporterConfig cfg;
+	cfg.Target = (g_Lang == DATA_LANG_ASM) ? MSX::EXPORT_Asm : MSX::EXPORT_C;
+	switch (g_Format)
+	{
+	case DATA_FORMAT_DEC: cfg.Format = MSX::DATAFORMAT_Decimal; break;
+	case DATA_FORMAT_BIN: cfg.Format = MSX::DATAFORMAT_Binary;  break;
+	default:              cfg.Format = MSX::DATAFORMAT_Hexa;    break;
+	}
+	if (g_AddStartAddr)
+		cfg.Address = g_StartAddr;
+	cfg.TableDefine = g_AddDefine;
+	cfg.SizeDefine = g_AddSize;
+	MSX::Exporter exp(cfg);
+
+	// Header
 	if (g_Decoration)
-	{
-		AddComment(strData, u8"██▀▀█▀▀██▀▀▀▀▀▀▀█▀▀█ ▄▄   ▄");
-		AddComment(strData, u8"██  ▀  █▄  ▀██▄ ▀ ▄█ ██▄  ▄  ██▀▄");
-		AddComment(strData, u8"█  █ █  ▀▀  ▄█  █  █ ██▄▀ ██ ██ █");
-		AddComment(strData, u8"▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀");
-	}
-	// License
-	AddComment(strData, StringFormat("MSXbin %s by Guillaume \"Aoineko\" Blanchard (2022) under CC BY-SA free license", VERSION));
-	// Date
-	if (g_Date)
-	{
-		std::time_t result = std::time(nullptr);
-		char* ltime = std::asctime(std::localtime(&result));
-		ltime[strlen(ltime) - 1] = 0; // remove final '\n'
-		AddComment(strData, StringFormat("File generated on %s", ltime));
-	}
-	// Source
-	AddComment(strData, StringFormat("Soure file: %s", g_InputFile.c_str()));
-	// Add copyright information
-	if (!g_CopyFile.empty())
-	{
-		AddComment(strData, u8"─────────────────────────────────────────────────────────────────────────────");
-		std::ifstream file(g_CopyFile);
-		std::string strLine;
-		while (std::getline(file, strLine))
-		{
-			AddComment(strData, strLine);
-		}
-		file.close();
-		AddComment(strData, u8"─────────────────────────────────────────────────────────────────────────────");
-	}
-	// Skip information
+		exp.Header.Title = {
+			u8"██▀▀█▀▀██▀▀▀▀▀▀▀█▀▀█ ▄▄   ▄",
+			u8"██  ▀  █▄  ▀██▄ ▀ ▄█ ██▄  ▄  ██▀▄",
+			u8"█  █ █  ▀▀  ▄█  █  █ ██▄▀ ██ ██ █",
+			u8"▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀" };
+	exp.Header.Tool = "MSXbin";
+	exp.Header.Version = VERSION;
+	exp.Header.Date = g_Date;
+	exp.Header.CopyFile = g_CopyFile;
+	exp.Header.Params.push_back(MSX::Format("Source file: %s", g_InputFile.c_str()));
 	for (u32 i = 0; i < g_Skip.size(); i++)
+		exp.Header.Params.push_back(MSX::Format("Skip area: from=%i size=%i", g_Skip[i].From, g_Skip[i].Size));
+
+	if (g_PT3 && (fileSize >= 100))
 	{
-		if(i == 0)
-			AddComment(strData, StringFormat("Skip areas: from=%i size=%i", g_Skip[i].From, g_Skip[i].Size));
-		else
-			AddComment(strData, StringFormat("            from=%i size=%i", g_Skip[i].From, g_Skip[i].Size));
-	}
-
-	if (g_PT3)
-	{
-		memcpy(strBuf, binData + 0, 14);
-		strBuf[14] = 0;
-		AddComment(strData, StringFormat("Version:    %s", strBuf));
-
-		memcpy(strBuf, binData + 30, 32);
-		strBuf[32] = 0;
-		AddComment(strData, StringFormat("Module:     %s", strBuf));
-
-		memcpy(strBuf, binData + 66, 32);
-		strBuf[32] = 0;
-		AddComment(strData, StringFormat("Author:     %s", strBuf));
-
-		switch (*(binData + 99))
+		std::string str((const c8*)binData.data() + 0, 14);
+		exp.Header.Params.push_back("PT3 version: " + str);
+		str.assign((const c8*)binData.data() + 30, 32);
+		exp.Header.Params.push_back("PT3 module:  " + str);
+		str.assign((const c8*)binData.data() + 66, 32);
+		exp.Header.Params.push_back("PT3 author:  " + str);
+		switch (binData[99])
 		{
-		case 0:		AddComment(strData, "Freq type:  (0) Pro Tracker");	break;
-		case 1:		AddComment(strData, "Freq type:  (1) Sound Tracker");	break;
-		case 2:		AddComment(strData, "Freq type:  (2) ASM/PSC");		break;
-		case 3:		AddComment(strData, "Freq type:  (3) RealSound");		break;
-		default:	AddComment(strData, StringFormat("Freq type:  (%i) Unknow", *(binData + 99)));		break;
+		case 0:		exp.Header.Params.push_back("PT3 freq:    (0) Pro Tracker");	break;
+		case 1:		exp.Header.Params.push_back("PT3 freq:    (1) Sound Tracker");	break;
+		case 2:		exp.Header.Params.push_back("PT3 freq:    (2) ASM/PSC");		break;
+		case 3:		exp.Header.Params.push_back("PT3 freq:    (3) RealSound");	break;
+		default:	exp.Header.Params.push_back(MSX::Format("PT3 freq:    (%i) Unknown", binData[99])); break;
 		};
 	}
 
-	StartTable(strData, g_TableName);
-	AddNewLine(strData);
-
-	char strLine[BUFFER_SIZE];
-	char* sl = strLine;
+	u32 elemSize = (g_Size == DATA_SIZE_32B) ? 4 : (g_Size == DATA_SIZE_16B) ? 2 : 1;
+	exp.BeginTable(g_TableName, (u8)elemSize);
 
 	// Parse binary data
+	std::string ascii;
 	u32 bytes = 0;
 	u32 count = 0;
 	u32 total = 0;
 	u32 offset = 0;
-	while(bytes < fileSize)
+	bool bLine = false;
+	while (bytes < fileSize)
 	{
 		bool bSkip = false;
 		for (u32 i = 0; i < g_Skip.size(); i++)
@@ -426,70 +208,40 @@ i32 Export()
 		if (bSkip)
 			continue;
 
-		switch (g_Size)
+		if (!bLine)
 		{
-		default:
-		case DATA_SIZE_8B:
-			byte = *(u8*)(binData + bytes);
-			AddByte(strData, byte);
-			if (g_ASCII)
-				*sl++ = byte >= 32 ? byte : ' ';
-			bytes++;
-			total++;
-			break;
-		case DATA_SIZE_16B:
-			AddWord(strData, *(u16*)(binData + bytes));
-			bytes += 2;
-			total += 2;
-			break;
-		case DATA_SIZE_32B:
-			AddDWord(strData, *(u32*)(binData + bytes));
-			bytes += 4;
-			total += 4;
-			break;
-		};
+			exp.BeginLine();
+			bLine = true;
+		}
+		u32 value = ReadValue(binData, bytes, elemSize);
+		exp.Add(value);
+		if (g_ASCII && (elemSize == 1))
+			ascii += ((value >= 32) && (value < 127)) ? (c8)value : ' ';
+		bytes += elemSize;
+		total += elemSize;
 
 		if ((g_ValuePerLine > 0) && ((((count + 1) % g_ValuePerLine) == 0) || (bytes >= fileSize)))
 		{
-			if (g_ASCII || (g_Address != ADDR_NONE))
+			std::string comment;
+			if (g_Address != ADDR_NONE)
 			{
-				if(g_ASCII && (g_Size == DATA_SIZE_8B))
-				{
-					*sl++ = ' ';
-					*sl++ = 0;
-					sl = strLine;
-				}
-				if (g_Address != ADDR_NONE)
-				{
-					if (g_ASCII && (g_Size == DATA_SIZE_8B))
-						sprintf(strBuf, (g_Address == ADDR_HEXA) ? "%08X | %s" : "%6d | %s", offset, strLine);
-					else
-						sprintf(strBuf, (g_Address == ADDR_HEXA) ? "%08X" : "%6d", offset);
-
-					strcpy(strLine, strBuf);
-					offset = total;
-				}
-				AddComment(strData, strLine, false);
+				comment = MSX::Format((g_Address == ADDR_HEXA) ? "%08X" : "%6d", offset);
+				offset = total;
 			}
-			if((bytes != fileSize))
-				AddNewLine(strData);
+			if (g_ASCII && (elemSize == 1))
+				comment += (comment.empty() ? "" : " | ") + ascii;
+			exp.EndLine(comment);
+			ascii.clear();
+			bLine = false;
 		}
-			
+
 		count++;
 	}
+	exp.EndTable();
+	exp.AddComment(MSX::Format("Total bytes: %d", total));
 
-	EndTable(strData, g_TableName, total);
-	AddComment(strData, StringFormat("Total bytes: %d", total));
-
-	// Write header file
-	file = fopen(g_OutputFile.c_str(), "wb");
-	if (file == NULL)
-	{
-		printf("Error: Fail to create file %s\n", g_OutputFile.c_str());
+	if (!exp.Export(g_OutputFile))
 		return 0;
-	}
-	fwrite(strData.c_str(), 1, strData.size(), file);
-	fclose(file);
 	return total;
 }
 

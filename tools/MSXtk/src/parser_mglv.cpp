@@ -209,7 +209,7 @@ MGLVChunk MGLVGetNextChunk(ExportParameters* param, const std::vector<u8>& curDa
 
 //-----------------------------------------------------------------------------
 // Convert multiple images into MGLV video data
-bool ExportMGLV(ExportParameters* param, ExporterInterface* exp)
+bool ExportMGLV(ExportParameters* param, ExporterImg* exp)
 {
 	// Individual image exporter parameters
 	ExportParameters imgParam = *param;
@@ -277,7 +277,7 @@ bool ExportMGLV(ExportParameters* param, ExporterInterface* exp)
 
 			// Get data from source image
 			imgParam.inFile = filename;
-			ExporterBinNoSave curImg(param->format, &imgParam); // convert image to binary
+			ExporterImg curImg(MSX::EXPORT_None, &imgParam); // convert image to binary (nothing is written)
 			ExportBitmap(&imgParam, &curImg);
 			std::vector<u8> curData = curImg.GetData();
 

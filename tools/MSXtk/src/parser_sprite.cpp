@@ -46,7 +46,7 @@ i32 ColorToBinary(Layer& layer, u32 c24)
 
 //-----------------------------------------------------------------------------
 // Export a 8x8 sprite data (1-bit per point)
-void ExportSpriteData(ExportParameters* param, ExporterInterface* exp, Layer& layer, i32 sid, i32 x, i32 y, BYTE* rawData, i32 imageX, i32 imageY, std::vector<u8> &expData)
+void ExportSpriteData(ExportParameters* param, ExporterImg* exp, Layer& layer, i32 sid, i32 x, i32 y, BYTE* rawData, i32 imageX, i32 imageY, std::vector<u8> &expData)
 {
 	if (param->comp == MSX::COMPRESS_None)
 	{
@@ -84,7 +84,7 @@ void ExportSpriteData(ExportParameters* param, ExporterInterface* exp, Layer& la
 
 //-----------------------------------------------------------------------------
 // Export sprite sheet
-bool ExportSprite(ExportParameters* param, ExporterInterface* exp)
+bool ExportSprite(ExportParameters* param, ExporterImg* exp)
 {
 	FIBITMAP *dib32;
 	u32 sid = 0; // sprite id

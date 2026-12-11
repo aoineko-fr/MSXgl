@@ -46,7 +46,7 @@ enum COMPRESSOR
 MSX::FileData			g_InputFile;
 std::string				g_OutputFile;
 std::string				g_TableName;
-MSX::FileFormat			g_Format = MSX::FILEFORMAT_C;
+MSX::ExportTarget		g_Format = MSX::EXPORT_None; // None: deduced from the output file extension (C by default)
 COMPRESSOR				g_Compressor = COMPRESS_NONE;
 bool					g_Decoration = true;
 bool					g_Date = true;
@@ -212,11 +212,13 @@ int main(int argc, const char* argv[])
 			g_TableName = argv[++i];		
 		// Data format
 		else if (MSX::StrEqual(argv[i], "-c"))
-			g_Format = MSX::FILEFORMAT_C;
+			g_Format = MSX::EXPORT_C;
 		else if (MSX::StrEqual(argv[i], "-asm"))
-			g_Format = MSX::FILEFORMAT_Asm;
+			g_Format = MSX::EXPORT_Asm;
 		else if (MSX::StrEqual(argv[i], "-bin"))
-			g_Format = MSX::FILEFORMAT_Bin;
+			g_Format = MSX::EXPORT_Bin;
+		else if (MSX::StrEqual(argv[i], "-basic"))
+			g_Format = MSX::EXPORT_BASIC;
 		// Display option
 		else if (MSX::StrEqual(argv[i], "-nodeco"))
 			g_Decoration = false;
@@ -296,68 +298,60 @@ int main(int argc, const char* argv[])
 		switch (g_Format)
 		{
 		default:
-		case MSX::FILEFORMAT_C:   g_OutputFile += ".h";   break;
-		case MSX::FILEFORMAT_Asm: g_OutputFile += ".asm"; break;
-		case MSX::FILEFORMAT_Bin: g_OutputFile += ".bin"; break;
+		case MSX::EXPORT_C:     g_OutputFile += ".h";   break;
+		case MSX::EXPORT_Asm:   g_OutputFile += ".asm"; break;
+		case MSX::EXPORT_BASIC: g_OutputFile += ".bas"; break;
+		case MSX::EXPORT_Bin:   g_OutputFile += ".bin"; break;
 		}
 	}
+	if (g_Format == MSX::EXPORT_None)
+		g_Format = MSX::GetExportTarget(g_OutputFile, MSX::EXPORT_C);
 
 	// Load input data
 	if (!MSX::File::Load(g_InputFile))
 		return 1;
 
-	MSX::ExporterInterface* exp;
-	switch (g_Format)
-	{
-	default:
-	case MSX::FILEFORMAT_C:	  exp = new MSX::ExporterC;   break;
-	case MSX::FILEFORMAT_Asm: exp = new MSX::ExporterAsm; break;
-	case MSX::FILEFORMAT_Bin: exp = new MSX::ExporterBin; break;
-	}
+	MSX::ExporterConfig cfg;
+	cfg.Target = g_Format;
+	MSX::Exporter* exp = new MSX::Exporter(cfg);
 
-	// Deco{
+	// Header
 	if (g_Decoration)
-	{
-		exp->AddComment(u8"██▀▀█▀▀██▀▀▀▀▀▀▀█▀▀█      ▄");
-		exp->AddComment(u8"██  ▀  █▄  ▀██▄ ▀ ▄█ ▀▀██ ▄  ██▀▄");
-		exp->AddComment(u8"█  █ █  ▀▀  ▄█  █  █ ██▄▄ ██ ██▀");
-		exp->AddComment(u8"▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀         ▀▀");
-	}
-	// License
-	exp->AddComment(MSX::Format("MSXzip %s by Guillaume 'Aoineko' Blanchard (2022) under CC-BY-SA free license", VERSION));
-	// Date
-	if (g_Date)
-	{
-		std::time_t result = std::time(nullptr);
-		char* ltime = std::asctime(std::localtime(&result));
-		ltime[strlen(ltime) - 1] = 0; // remove final '\n'
-		exp->AddComment(MSX::Format("File generated on %s", ltime));
-	}
-	// Source
-	exp->AddComment(MSX::Format("Source file: %s (%d bytes)", g_InputFile.Filename.c_str(), g_InputFile.Data.size()));
+		exp->Header.Title = {
+			u8"██▀▀█▀▀██▀▀▀▀▀▀▀█▀▀█      ▄",
+			u8"██  ▀  █▄  ▀██▄ ▀ ▄█ ▀▀██ ▄  ██▀▄",
+			u8"█  █ █  ▀▀  ▄█  █  █ ██▄▄ ██ ██▀",
+			u8"▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀         ▀▀" };
+	exp->Header.Tool = "MSXzip";
+	exp->Header.Version = VERSION;
+	exp->Header.Date = g_Date;
+	exp->Header.Params.push_back(MSX::Format("Source file: %s (%d bytes)", g_InputFile.Filename.c_str(), (i32)g_InputFile.Data.size()));
 
 	switch (g_Compressor)
 	{
 	case COMPRESS_RLEP: 
-		exp->AddComment("Compressor: RLEp");
+		exp->Header.Params.push_back("Compressor: RLEp");
 		if(!ExportRLEp(exp, g_InputFile.Data))
 			return 1;
 		break;
 	case COMPRESS_LVGM:
-		exp->AddComment("Compressor: lVGM");
+		exp->Header.Params.push_back("Compressor: lVGM");
 		if(!ExportlVGM(g_TableName, exp, g_InputFile.Data))
 			return 1;
 		break;
 	default:
 	case COMPRESS_NONE: 
-		exp->AddComment("Compressor: None");
+		exp->Header.Params.push_back("Compressor: None");
+		exp->BeginTable(g_TableName);
+		exp->AddValues(g_InputFile.Data);
+		exp->EndTable();
 		break;
 	};
 
-	// License
 	exp->AddComment(MSX::Format("Total size: %i bytes", exp->GetTotalSize()));
 
-	exp->Export(g_OutputFile);
+	if (!exp->Export(g_OutputFile))
+		return 1;
 
 	delete exp;
 

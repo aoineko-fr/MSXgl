@@ -233,7 +233,7 @@ u8 GetChunkIdGM1(std::vector<GroupGM1>& group, ChunkGM1& chunk, ExportParameters
 
 //-----------------------------------------------------------------------------
 // Export GM1 image
-bool ExportGM1(ExportParameters* param, ExporterInterface* exp)
+bool ExportGM1(ExportParameters* param, ExporterImg* exp)
 {
 	std::vector<GroupGM1> chunkList;
 	FIBITMAP *dib32;
@@ -480,7 +480,7 @@ u8 GetChunkIdGM2(std::vector<ChunkGM2>& list, const ChunkGM2& chunk, ExportParam
 
 //-----------------------------------------------------------------------------
 // Export GM2
-bool ExportGM2(ExportParameters* param, ExporterInterface* exp)
+bool ExportGM2(ExportParameters* param, ExporterImg* exp)
 {
 	std::vector<ChunkGM2> chunkList;
 	FIBITMAP *dib32;
@@ -864,7 +864,7 @@ GM2i_Chunk ConvertChunk(const std::array<RGB24, 8>& src, u32* pal, u8 first, u8 
 
 //-----------------------------------------------------------------------------
 // Export GM2i (interlace mode with 2 images)
-bool ExportGM2i(ExportParameters* param, ExporterInterface* exp)
+bool ExportGM2i(ExportParameters* param, ExporterImg* exp)
 {
 	if ((param->sizeX <= 0) || (param->sizeY <= 0) || ((param->sizeX % 8) != 0))
 	{

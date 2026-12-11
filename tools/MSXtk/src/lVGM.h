@@ -128,4 +128,4 @@ extern bool          g_lVGM_Replay;
 
 //-----------------------------------------------------------------------------
 // Convert VGM data to lVGM format
-bool ExportlVGM(std::string name, MSX::ExporterInterface* exp, const std::vector<u8>& data);
+bool ExportlVGM(std::string name, MSX::Exporter* exp, const std::vector<u8>& data);

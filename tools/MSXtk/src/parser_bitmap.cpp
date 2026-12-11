@@ -150,7 +150,7 @@ u8 ConvertComponent(u8 val, const PaletteMod* mod)
 
 //-----------------------------------------------------------------------------
 //
-void ExportPalette(ExportParameters* param, ExporterInterface* exp, const PaletteMod* mod)
+void ExportPalette(ExportParameters* param, ExporterImg* exp, const PaletteMod* mod)
 {
 	char strData[BUFFER_SIZE];
 	if (mod)
@@ -391,7 +391,7 @@ void EncodeYJK(const u32* pixels, ExportParameters* param, u32 transRGB, u8* out
 
 //-----------------------------------------------------------------------------
 // Export bitmap image
-bool ExportBitmap(ExportParameters * param, ExporterInterface * exp)
+bool ExportBitmap(ExportParameters * param, ExporterImg * exp)
 {
 	FIBITMAP *dib32;
 	i32 i, j, nx, ny, bit, minX, maxX, minY, maxY;

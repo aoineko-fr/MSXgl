@@ -65,13 +65,13 @@ extern bool				g_RLEp_IncludeZeroTerminator;
 
 //-----------------------------------------------------------------------------
 ///
-void WriteChunk(MSX::ExporterInterface* exp, Chunk& chunk)
+void WriteChunk(MSX::Exporter* exp, Chunk& chunk)
 {
 	if (chunk.Type == PATTERN_INVALID)
 		return;
 
 	exp->AddComment(MSX::Format("Chunk[%i] type:%i len:%i", chunk.Index, chunk.Type, chunk.Size));
-	exp->StartLine();
+	exp->BeginLine();
 	exp->AddByte((u8)(((chunk.Type & 0x03) << 6) | ((chunk.Size - 1) & 0x3F)));
 	exp->EndLine();
 	switch (chunk.Type)
@@ -80,7 +80,7 @@ void WriteChunk(MSX::ExporterInterface* exp, Chunk& chunk)
 	case PATTERN_1BYTE:
 	case PATTERN_2BYTES:
 	case PATTERN_UNCOMPRESS:
-		exp->AddByteList(chunk.Data);
+		exp->AddLine(chunk.Data);
 		break;
 	}
 
@@ -90,7 +90,7 @@ void WriteChunk(MSX::ExporterInterface* exp, Chunk& chunk)
 
 //-----------------------------------------------------------------------------
 ///
-bool ExportRLEp(MSX::ExporterInterface* exp, const std::vector<u8>& data)
+bool ExportRLEp(MSX::Exporter* exp, const std::vector<u8>& data)
 {
 	Chunk chunk;
 
@@ -117,12 +117,12 @@ bool ExportRLEp(MSX::ExporterInterface* exp, const std::vector<u8>& data)
 
 	exp->AddComment(MSX::Format("Default value: %i", g_RLEp_DefaultValue));
 
-	exp->StartSection(g_TableName);
+	exp->BeginTable(g_TableName);
 
 	if (g_RLEp_IncludeDefaultValue)
 	{
 		exp->AddComment("Default value (used for type 0)");
-		exp->StartLine();
+		exp->BeginLine();
 		exp->AddByte(g_RLEp_DefaultValue);
 		exp->EndLine();
 	}
@@ -226,12 +226,12 @@ bool ExportRLEp(MSX::ExporterInterface* exp, const std::vector<u8>& data)
 	if (g_RLEp_IncludeZeroTerminator)
 	{
 		exp->AddComment("Zero terminator");
-		exp->StartLine();
+		exp->BeginLine();
 		exp->AddByte(0);
 		exp->EndLine();
 	}
 
-	exp->EndSection();
+	exp->EndTable();
 
 	return true;
 }

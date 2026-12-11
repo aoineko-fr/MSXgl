@@ -117,7 +117,7 @@ u16 GetGBR16(u32 color, bool bUseTrans, u32 transRGB)
 
 //-----------------------------------------------------------------------------
 // Export a table
-void ExportTable(ExportParameters* param, ExporterInterface* exp, const std::vector<u8>& data, u32 modX)
+void ExportTable(ExportParameters* param, ExporterImg* exp, const std::vector<u8>& data, u32 modX)
 {
 	u32 i = 0;
 	for (; i < data.size(); )
@@ -138,7 +138,7 @@ namespace Pletter { void Export(const std::vector<u8>& in, std::vector<u8>& out)
 
 //-----------------------------------------------------------------------------
 // Export Pletter data
-void ExportPletter(ExportParameters* param, ExporterInterface* exp, const std::vector<u8>& data)
+void ExportPletter(ExportParameters* param, ExporterImg* exp, const std::vector<u8>& data)
 {
 	std::vector<u8> out;
 
@@ -149,7 +149,7 @@ void ExportPletter(ExportParameters* param, ExporterInterface* exp, const std::v
 
 //-----------------------------------------------------------------------------
 // Export RLEp data
-void ExportRLEp(ExportParameters* param, ExporterInterface* exp, const std::vector<u8>& data)
+void ExportRLEp(ExportParameters* param, ExporterImg* exp, const std::vector<u8>& data)
 {
 	u32 chunk = 0;
 	for (u32 i = 0; i < data.size(); i++)
@@ -338,7 +338,7 @@ void Create16ColorsPalette(const char* filename)
 
 //-----------------------------------------------------------------------------
 // Invoke the selected mode's exporter
-bool ParseImage(ExportParameters* param, ExporterInterface* exp)
+bool ParseImage(ExportParameters* param, ExporterImg* exp)
 {
 	switch (param->mode)
 	{

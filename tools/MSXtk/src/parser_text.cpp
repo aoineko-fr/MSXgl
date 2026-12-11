@@ -97,7 +97,7 @@ u16 GetChunkIdSC0(std::vector<ChunkSC0>& list, ChunkSC0& chunk, ExportParameters
 
 //-----------------------------------------------------------------------------
 // Export TEXT image
-bool ExportText(ExportParameters* param, ExporterInterface* exp)
+bool ExportText(ExportParameters* param, ExporterImg* exp)
 {
 	//-------------------------------------------------------------------------
 	// Prepare image

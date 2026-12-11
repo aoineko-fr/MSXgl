@@ -25,7 +25,7 @@
 //-----------------------------------------------------------------------------
 
 // Invoke the selected mode's exporter
-bool ParseImage(ExportParameters* param, ExporterInterface* exp);
+bool ParseImage(ExportParameters* param, ExporterImg* exp);
 
 // Build 256 colors palette
 void Create256ColorsPalette(const char* filename);
@@ -52,13 +52,13 @@ u8 GetGBR8(u32 color, bool bUseTrans, u32 transRGB);
 u16 GetGBR16(u32 color, bool bUseTrans, u32 transRGB);
 
 // Export a table
-void ExportTable(ExportParameters* param, ExporterInterface* exp, const std::vector<u8>& data, u32 modX);
+void ExportTable(ExportParameters* param, ExporterImg* exp, const std::vector<u8>& data, u32 modX);
 
 // Export Pletter data
-void ExportPletter(ExportParameters* param, ExporterInterface* exp, const std::vector<u8>& data);
+void ExportPletter(ExportParameters* param, ExporterImg* exp, const std::vector<u8>& data);
 
 // Export RLEp data
-void ExportRLEp(ExportParameters* param, ExporterInterface* exp, const std::vector<u8>& data);
+void ExportRLEp(ExportParameters* param, ExporterImg* exp, const std::vector<u8>& data);
 
 // Prepare image for export
 FIBITMAP* GetPreparedImage(std::string filename, ExportParameters* param, bool bCrop = false);
@@ -68,22 +68,22 @@ FIBITMAP* GetPreparedImage(std::string filename, ExportParameters* param, bool b
 //-----------------------------------------------------------------------------
 
 // Export bitmap image (parser_bitmap.cpp)
-bool ExportBitmap(ExportParameters* param, ExporterInterface* exp);
+bool ExportBitmap(ExportParameters* param, ExporterImg* exp);
 
 // Export GM1 image (parser_tilemap.cpp)
-bool ExportGM1(ExportParameters* param, ExporterInterface* exp);
+bool ExportGM1(ExportParameters* param, ExporterImg* exp);
 
 // Export GM2 image (parser_tilemap.cpp)
-bool ExportGM2(ExportParameters* param, ExporterInterface* exp);
+bool ExportGM2(ExportParameters* param, ExporterImg* exp);
 
 // Export GM2i image (parser_tilemap.cpp)
-bool ExportGM2i(ExportParameters* param, ExporterInterface* exp);
+bool ExportGM2i(ExportParameters* param, ExporterImg* exp);
 
 // Export sprite sheet (parser_sprite.cpp)
-bool ExportSprite(ExportParameters* param, ExporterInterface* exp);
+bool ExportSprite(ExportParameters* param, ExporterImg* exp);
 
 // Export TEXT image (parser_text.cpp)
-bool ExportText(ExportParameters* param, ExporterInterface* exp);
+bool ExportText(ExportParameters* param, ExporterImg* exp);
 
 // Convert multiple images into MGLV video data (parser_mglv.cpp)
-bool ExportMGLV(ExportParameters* param, ExporterInterface* exp);
+bool ExportMGLV(ExportParameters* param, ExporterImg* exp);

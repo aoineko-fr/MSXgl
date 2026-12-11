@@ -20,8 +20,6 @@
 #include "color.h"
 #include "MGLV.h"
 
-#define BUFFER_SIZE 1024
-
 /// Export mode
 enum MSXi_Mode
 {
@@ -221,6 +219,7 @@ struct ExportParameters
 		bDefine = FALSE;
 		bStartAddr = FALSE;
 		startAddr = 0;
+		bReturn0 = FALSE;
 		bTitle = TRUE;
 		bDate = TRUE;
 		bTilesCompressNames = FALSE;
@@ -244,66 +243,136 @@ const char* GetCompressorName(MSX::Compressor comp, bool bShort = FALSE);
 //
 const char* GetModeName(MSXi_Mode mode);
 
-// Get table format C text
-std::string GetTableCText(TableFormat format, std::string name, s32 addr = -1);
-
 // Check if a compressor if compatible with given import parameters
 bool IsCompressorCompatible(MSX::Compressor comp, const ExportParameters& param);
 
 //---------------------------------------------------------------------------------
-// Exporter section parameters
-struct ExportSection
-{
-	u32 ID;
-	MSX::DataSize Size;
-	MSX::DataFormat Format;
-	std::vector<u8> Data;
-
-	ExportSection(u32 id = 0, MSX::DataSize size = MSX::DATASIZE_8bits, MSX::DataFormat format = MSX::DATAFORMAT_Hexa) : ID(id), Size(size), Format(format) {}
-
-	const std::vector<u8>& GetData() const { return Data; }
-	u32 GetTotalSize() { return (u32)Data.size(); }
-};
-
 /**
- * Exporter interface
+ * MSXimg exporter: MSXimg table/line interface rendered by the common MSX::Exporter
  */
-class ExporterInterface
+class ExporterImg
 {
 protected:
-	MSX::DataFormat eFormat;
 	ExportParameters* Param;
-	std::vector<ExportSection> Sections;
+	MSX::Exporter Exp;
+	bool bLineBits; ///< Current line contains bit patterns (Write8BitsData)
 
 public:
-	ExporterInterface(MSX::DataFormat f, ExportParameters* p): eFormat(f), Param(p) {}
-	virtual ~ExporterInterface() = default;
-	virtual void WriteHeader() = 0;
-	virtual void WriteSpriteHeader(i32 number) = 0;
-	virtual void WriteTableBegin(TableFormat format, std::string name, std::string comment = "") = 0;
-	virtual void WriteTableEnd(std::string comment = "") = 0;
-	virtual void WriteLineBegin() = 0;
-	virtual void WriteLineEnd(std::string comment = "") = 0;
-	virtual void WriteCommentLine(std::string comment = "") = 0;
+	/// Target EXPORT_None: data is only computed (size, binary data), nothing is written
+	ExporterImg(MSX::ExportTarget target, ExportParameters* p) : Param(p), bLineBits(false)
+	{
+		MSX::ExporterConfig cfg;
+		cfg.Target = target;
+		cfg.Format = p->format;
+		cfg.Asm = p->syntax;
+		if (p->bStartAddr)
+			cfg.Address = p->startAddr;
+		cfg.TableDefine = p->bDefine && !p->bStartAddr;
+		Exp.Config = cfg;
+	}
+	virtual ~ExporterImg() {}
 
-	virtual void Write1ByteData(u8 data) = 0;
-	virtual void Write8BitsData(u8 data) = 0;
-	virtual void Write1WordData(u16 data) = 0;
+	/// Fill the file header (written on top of text files)
+	void WriteHeader()
+	{
+		MSX::ExporterHeader& h = Exp.Header;
+		if (Param->bTitle)
+			h.Title = {
+				u8"██▀▀█▀▀██▀▀▀▀▀▀▀█▀▀█ ▄",
+				u8"██  ▀  █▄  ▀██▄ ▀ ▄█ ▄  ▄█▄█ ▄▀██",
+				u8"█  █ █  ▀▀  ▄█  █  █ ██ ██ █  ▀██",
+				u8"▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀          ▀▀" };
+		h.Tool = "MSXimg";
+		h.Version = MSXi_VERSION;
+		h.Date = Param->bDate;
+		if (Param->bAddCopy)
+			h.CopyFile = Param->copyFile;
+		h.Params.clear();
+		h.Params.push_back(MSX::Format("Input file:     %s", Param->inFile.c_str()));
+		h.Params.push_back(MSX::Format("Mode:           %s", GetModeName(Param->mode)));
+		h.Params.push_back(MSX::Format("Start position: %i, %i", Param->posX, Param->posY));
+		h.Params.push_back(MSX::Format("Sprite size:    %i, %i (gap: %i, %i)", Param->sizeX, Param->sizeY, Param->gapX, Param->gapY));
+		h.Params.push_back(MSX::Format("Sprite count:   %i, %i", Param->numX, Param->numY));
+		h.Params.push_back(MSX::Format("Color mode:     %s", GetColorModeName(Param->colorMode)));
+		h.Params.push_back(MSX::Format("Color count:    %i (Transparent: #%06X)", 1 << Param->bpc, Param->transColor));
+		h.Params.push_back(MSX::Format("Palette mode:   %s [%i:%i]", GetPaletteTypeName(Param->palType), Param->palOffset, Param->palOffset + Param->palOutCount - 1));
+		if (Param->palInCount)
+		{
+			std::string str = MSX::Format("Palette input:  %i (", Param->palInCount);
+			for (i32 i = 0; i < Param->palInCount; i++)
+				str += MSX::Format("%s#%06X", i ? " " : "", Param->palInput[i]);
+			str += ")";
+			h.Params.push_back(str);
+		}
+		h.Params.push_back(MSX::Format("Compressor:     %s", GetCompressorName(Param->comp)));
+		h.Params.push_back(MSX::Format("Skip empty:     %s", Param->bSkipEmpty ? "TRUE" : "FALSE"));
+		if ((Param->mode == MODE_GM1) || (Param->mode == MODE_GM2))
+			h.Params.push_back(MSX::Format("Offset:         %i", Param->offset));
+	}
 
-	virtual void Write1ByteLine(u8 a, std::string comment = "")
+	void WriteSpriteHeader(i32 number)
+	{
+		Exp.AddComment(MSX::Format("Sprite[%i] (offset:%i)", number, GetTotalBytes()));
+	}
+
+	void WriteTableBegin(TableFormat format, std::string name, std::string comment = "")
+	{
+		u8 size = MSX::DATASIZE_8bits;
+		switch (format)
+		{
+		case TABLE_U16: case TABLE_S16: size = MSX::DATASIZE_16bits; break;
+		case TABLE_U32: case TABLE_S32: size = MSX::DATASIZE_32bits; break;
+		default: break;
+		}
+		MSX::ExporterTable& t = Exp.BeginTable(name, size, comment);
+		t.Signed = (format == TABLE_S8) || (format == TABLE_S16) || (format == TABLE_S32);
+		if (format == TABLE_Header)
+		{
+			t.CType = "const struct MSXi_Header";
+			t.Mixed = true;
+			t.Array = false;
+		}
+	}
+
+	void WriteTableEnd(std::string comment = "")
+	{
+		Exp.EndTable();
+		if (!comment.empty())
+			Exp.AddComment(comment);
+	}
+
+	void WriteLineBegin()
+	{
+		Exp.BeginLine();
+		bLineBits = false;
+	}
+
+	void WriteLineEnd(std::string comment = "")
+	{
+		Exp.EndLine(comment, bLineBits);
+		bLineBits = false;
+	}
+
+	void WriteCommentLine(std::string comment = "") { Exp.AddComment(comment); }
+
+	void Write1ByteData(u8 data) { Exp.AddByte(data); }
+	void Write8BitsData(u8 data) { Exp.AddByte(data); bLineBits = true; }
+	void Write1WordData(u16 data) { Exp.AddWord(data); }
+
+	void Write1ByteLine(u8 a, std::string comment = "")
 	{
 		WriteLineBegin();
 		Write1ByteData(a);
 		WriteLineEnd(comment);
 	}
-	virtual void Write2BytesLine(u8 a, u8 b, std::string comment = "")
+	void Write2BytesLine(u8 a, u8 b, std::string comment = "")
 	{
 		WriteLineBegin();
 		Write1ByteData(a);
 		Write1ByteData(b);
 		WriteLineEnd(comment);
 	}
-	virtual void Write4BytesLine(u8 a, u8 b, u8 c, u8 d, std::string comment = "")
+	void Write4BytesLine(u8 a, u8 b, u8 c, u8 d, std::string comment = "")
 	{
 		WriteLineBegin();
 		Write1ByteData(a);
@@ -312,20 +381,20 @@ public:
 		Write1ByteData(d);
 		WriteLineEnd(comment);
 	}
-	virtual void Write1WordLine(u16 a, std::string comment = "")
+	void Write1WordLine(u16 a, std::string comment = "")
 	{
 		WriteLineBegin();
 		Write1WordData(a);
 		WriteLineEnd(comment);
 	}
-	virtual void Write2WordsLine(u16 a, u16 b, std::string comment = "")
+	void Write2WordsLine(u16 a, u16 b, std::string comment = "")
 	{
 		WriteLineBegin();
 		Write1WordData(a);
 		Write1WordData(b);
 		WriteLineEnd(comment);
 	}
-	virtual void WriteBytesList(std::vector<u8> data, std::string comment = "")
+	void WriteBytesList(std::vector<u8> data, std::string comment = "")
 	{
 		WriteLineBegin();
 		for (u32 i = 0; i < data.size(); i++)
@@ -333,522 +402,15 @@ public:
 		WriteLineEnd(comment);
 	}
 
-	virtual const c8* GetNumberFormat(u8 bytes = 1) = 0;
-	virtual const c8* GetDataFormat(u8 bytes = 1) = 0;
+	/// Generated data size (all tables)
+	u32 GetTotalBytes() const { return Exp.GetTotalSize(); }
 
-	virtual u32 GetTotalBytes()
+	/// Generated data of a table
+	std::vector<u8> GetData(u32 idx = 0) const
 	{
-		u32 totalSize = 0;
-		loop (i, Sections.size())
-			totalSize += (u32)Sections[i].Data.size();
-		return totalSize;
+		return (idx < Exp.GetTableNum()) ? Exp.GetTableData(idx) : std::vector<u8>();
 	}
-	virtual bool Export() = 0;
+
+	/// Write the output file (nothing is written for EXPORT_None)
+	bool Export() { return Exp.Export(Param->outFile); }
 };
-
-/**
- * Text exporter interface
- */
-class ExporterText : public ExporterInterface
-{
-protected:
-	char strFormat[BUFFER_SIZE];
-	char strData[BUFFER_SIZE];
-	std::string outData;
-	u32 TotalBytes;
-
-public:
-	ExporterText(MSX::DataFormat f, ExportParameters* p) : ExporterInterface(f, p) {}
-
-	virtual void WriteHeader()
-	{
-		// Add title
-		if (Param->bTitle)
-		{
-			WriteCommentLine(u8"██▀▀█▀▀██▀▀▀▀▀▀▀█▀▀█ ▄");
-			WriteCommentLine(u8"██  ▀  █▄  ▀██▄ ▀ ▄█ ▄  ▄█▄█ ▄▀██");
-			WriteCommentLine(u8"█  █ █  ▀▀  ▄█  █  █ ██ ██ █  ▀██");
-			WriteCommentLine(u8"▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀          ▀▀");
-		}
-
-		// Add version & date
-		if (Param->bDate)
-		{
-			std::time_t result = std::time(nullptr);
-			char* ltime = std::asctime(std::localtime(&result));
-			ltime[strlen(ltime) - 1] = 0; // remove final '\n'
-			WriteCommentLine(MSX::Format("Data generated using MSXimg %s on %s", MSXi_VERSION, ltime));
-		}
-		else
-		{
-			WriteCommentLine(MSX::Format("Data generated using MSXimg %s", MSXi_VERSION));
-		}
-
-		// Add author & license
-		WriteCommentLine("by Guillaume \"Aoineko\" Blanchard (2022) under CC BY-SA free license");
-		WriteCommentLine(u8"─────────────────────────────────────────────────────────────────────────────");
-
-		// Add copyright information
-		if (Param->bAddCopy)
-		{
-			std::ifstream file(Param->copyFile);
-			std::string strLine;
-			while (std::getline(file, strLine))
-			{
-				WriteCommentLine(strLine);
-			}
-			file.close();
-			WriteCommentLine(u8"─────────────────────────────────────────────────────────────────────────────");
-		}
-
-		// Add generation parameters
-		WriteCommentLine("Generation parameters:");
-		WriteCommentLine(MSX::Format(" - Input file:     %s", Param->inFile.c_str()));
-		WriteCommentLine(MSX::Format(" - Mode:           %s", GetModeName(Param->mode)));
-		WriteCommentLine(MSX::Format(" - Start position: %i, %i", Param->posX, Param->posY));
-		WriteCommentLine(MSX::Format(" - Sprite size:    %i, %i (gap: %i, %i)", Param->sizeX, Param->sizeY, Param->gapX, Param->gapY));
-		WriteCommentLine(MSX::Format(" - Sprite count:   %i, %i", Param->numX, Param->numY));
-		WriteCommentLine(MSX::Format(" - Color mode:     %s", GetColorModeName(Param->colorMode)));
-		WriteCommentLine(MSX::Format(" - Color count:    %i (Transparent: #%06X)", 1 << Param->bpc, Param->transColor));
-		WriteCommentLine(MSX::Format(" - Palette mode:   %s [%i:%i]", GetPaletteTypeName(Param->palType), Param->palOffset, Param->palOffset + Param->palOutCount - 1));
-		if (Param->palInCount)
-		{
-			std::string str = MSX::Format(" - Palette input:  %i (", Param->palInCount);
-			for (u8 i = 0; i < Param->palInCount; i++)
-				str += MSX::Format("%s#%06X", i ? " " : "", Param->palInput[i]);
-			str += ")";
-			WriteCommentLine(str);
-		}
-		WriteCommentLine(MSX::Format(" - Compressor:     %s", GetCompressorName(Param->comp)));
-		WriteCommentLine(MSX::Format(" - Skip empty:     %s", Param->bSkipEmpty ? "TRUE" : "FALSE"));
-		switch (Param->mode)
-		{
-		default:
-		case MODE_Bitmap:
-			break;
-		case MODE_GM1:
-		case MODE_GM2:
-			WriteCommentLine(MSX::Format(" - Offset:         %i", Param->offset));
-			break;
-		case MODE_Sprite:
-			break;
-		};
-	}
-
-	virtual void WriteSpriteHeader(i32 number) = 0;
-	virtual void WriteTableBegin(TableFormat format, std::string name, std::string comment = "") = 0;
-	virtual void WriteTableEnd(std::string comment = "") = 0;
-	virtual void WriteLineBegin() = 0;
-	virtual void WriteLineEnd(std::string comment = "") = 0;
-	virtual void WriteCommentLine(std::string comment = "") = 0;
-
-	virtual void Write1ByteData(u8 data) = 0;
-	virtual void Write8BitsData(u8 data) = 0;
-	virtual void Write1WordData(u16 data) = 0;
-
-	virtual const c8* GetNumberFormat(u8 bytes = 1)
-	{
-		return MSX::GetDataFormat(eFormat, bytes);
-	}
-
-	virtual const c8* GetDataFormat(u8 bytes = 1)
-	{
-		switch (bytes)
-		{
-		case 1:
-			if (Param->syntax == MSX::ASMSYNTAX_sdasz80)
-				return ".db";
-			else
-				return "db";
-		case 2:
-			if (Param->syntax == MSX::ASMSYNTAX_sdasz80)
-				return ".dw";
-			else
-				return "dw";
-		};
-		return NULL;
-	}
-
-	virtual bool Export()
-	{
-		// Write header file
-		FILE* file = fopen(Param->outFile.c_str(), "wb");
-		if (file == NULL)
-		{
-			printf("Error: Fail to create %s\n", Param->outFile.c_str());
-			return FALSE;
-		}
-		fwrite(outData.c_str(), 1, outData.size(), file);
-		fclose(file);
-		return TRUE;
-	}
-
-	virtual u32 GetTotalBytes() { return TotalBytes; }
-};
-	
-/**
- * C langage exporter
- */
-class ExporterC: public ExporterText
-{
-public:
-	ExporterC(MSX::DataFormat f, ExportParameters* p): ExporterText(f, p) {}
-
-	virtual void WriteSpriteHeader(i32 number)
-	{
-		WriteCommentLine(MSX::Format("Sprite[%i] (offset:%i)", number, GetTotalBytes()));
-	}
-
-	virtual void WriteTableBegin(TableFormat format, std::string name, std::string comment = "")
-	{
-		if (Param->bStartAddr)
-		{
-			sprintf(strData,
-				"\n"
-				"// %s\n"
-				"%s =\n"
-				"{\n",
-				comment.c_str(), GetTableCText(format, name, Param->startAddr + GetTotalBytes()).c_str());
-		}
-		else if (Param->bDefine)
-		{
-			sprintf(strData,
-				"\n"
-				"#ifndef D_%s\n"
-				"\t#define D_%s\n"
-				"#endif\n"
-				"// %s\n"
-				"D_%s %s =\n"
-				"{\n",
-				name.c_str(), name.c_str(), comment.c_str(), name.c_str(), GetTableCText(format, name).c_str());
-		}
-		else
-		{
-			sprintf(strData,
-				"\n"
-				"// %s\n"
-				"%s =\n"
-				"{\n",
-				comment.c_str(), GetTableCText(format, name).c_str());
-		}
-		outData += strData;
-	}
-
-	virtual void WriteTableEnd(std::string comment = "")
-	{
-		outData += "};\n";
-		if (comment != "")
-			outData += MSX::Format("// %s\n", comment.c_str());
-	}
-
-	virtual void WriteLineBegin()
-	{
-		outData += "\t";
-	}
-
-	virtual void WriteLineEnd(std::string comment = "")
-	{
-		if (comment != "")
-			outData += MSX::Format("// %s", comment.c_str());
-		outData += "\n";
-	}
-
-	virtual void WriteCommentLine(std::string comment = "")
-	{
-		outData += MSX::Format("// %s\n", comment.c_str());
-	}
-
-	virtual void Write1ByteData(u8 data)
-	{
-		sprintf(strFormat, "%s, ", GetNumberFormat(1));
-		outData += MSX::Format(strFormat, data);
-		TotalBytes += 1;
-	}
-
-	virtual void Write8BitsData(u8 data)
-	{
-		sprintf(strFormat,
-			"%s, /* %%c%%c%%c%%c%%c%%c%%c%%c */ ", GetNumberFormat(1));
-		sprintf(strData, strFormat, data, 
-			data & 0x80 ? '#' : '.', 
-			data & 0x40 ? '#' : '.', 
-			data & 0x20 ? '#' : '.', 
-			data & 0x10 ? '#' : '.', 
-			data & 0x08 ? '#' : '.', 
-			data & 0x04 ? '#' : '.', 
-			data & 0x02 ? '#' : '.', 
-			data & 0x01 ? '#' : '.');
-		outData += strData;
-		TotalBytes += 1;
-	}
-
-	virtual void Write1WordData(u16 data)
-	{
-		sprintf(strFormat, "%s, ", GetNumberFormat(2));
-		outData += MSX::Format(strFormat, data);
-		TotalBytes += 2;
-	}
-};
-
-
-/**
- * Assembler langage exporter
- */
-class ExporterASM: public ExporterText
-{
-public:
-	ExporterASM(MSX::DataFormat f, ExportParameters* p) : ExporterText(f, p) {}
-
-	virtual void WriteSpriteHeader(i32 number)
-	{
-		sprintf(strData,
-			"; Sprite[%i] (offset:%i)\n", number, GetTotalBytes());
-		outData += strData;
-	}
-
-	virtual void WriteTableBegin(TableFormat format, std::string name, std::string comment = "")
-	{
-		sprintf(strData,
-			"\n"
-			"; %s\n"
-			"%s:\n",
-			comment.c_str(), name.c_str());
-		outData += strData;
-	}
-
-	virtual void WriteTableEnd(std::string comment = "")
-	{
-		if (comment != "")
-		{
-			sprintf(strData,
-				"; %s\n", comment.c_str());
-			outData += strData;
-		}
-	}
-
-	virtual void WriteLineBegin()
-	{
-		outData += "\t";
-		outData += GetDataFormat(1);
-		outData += " ";
-	}
-
-	virtual void WriteLineEnd(std::string comment = "")
-	{
-		if (comment != "")
-			outData += MSX::Format("; %s", comment.c_str());
-		outData += "\n";
-	}
-
-	virtual void WriteCommentLine(std::string comment = "")
-	{
-		outData += MSX::Format("; %s\n", comment.c_str());
-	}
-
-	virtual void Write1ByteData(u8 data)
-	{
-		sprintf(strFormat, "%s, ", GetNumberFormat(1));
-		outData += MSX::Format(strFormat, data);
-		TotalBytes += 1;
-	}
-
-	virtual void Write8BitsData(u8 data)
-	{
-		sprintf(strFormat, "%s, ", GetNumberFormat(1));
-		outData += MSX::Format(strFormat, data);
-		TotalBytes += 1;
-	}
-
-	virtual void Write1WordData(u16 data)
-	{
-		sprintf(strFormat, "%s, ", GetDataFormat(2));
-		outData += MSX::Format(strFormat, data);
-		TotalBytes += 2;
-	}
-};
-
-/**
- * BASIC langage exporter
- */
-class ExporterBASIC : public ExporterText
-{
-	u16 Line;
-	bool bLineStart;
-public:
-	ExporterBASIC(MSX::DataFormat f, ExportParameters* p) : ExporterText(f, p)
-	{
-		Line = (p->bStartAddr) ? p->startAddr : 1000;
-		bLineStart = TRUE;
-	}
-
-	virtual void WriteSpriteHeader(i32 number)
-	{
-		sprintf(strData,
-			"%i 'Sprite[%i] (offset:%i)\n", Line++, number, GetTotalBytes());
-		outData += strData;
-	}
-
-	virtual void WriteTableBegin(TableFormat format, std::string name, std::string comment = "")
-	{
-		sprintf(strData,
-			"\n"
-			"%i '%s:%s\n",
-			Line++, name.c_str(), comment.c_str());
-		outData += strData;
-	}
-
-	virtual void WriteTableEnd(std::string comment = "")
-	{
-		if (comment != "")
-		{
-			sprintf(strData,
-				"' %s\n", comment.c_str());
-			outData += strData;
-		}
-	}
-
-	virtual void WriteLineBegin()
-	{
-		sprintf(strData, "%i DATA ", Line++);
-		outData += strData;
-		bLineStart = TRUE;
-	}
-
-	virtual void WriteLineEnd(std::string comment = "")
-	{
-		outData += "\n";
-		bLineStart = FALSE;
-	}
-
-	virtual void WriteCommentLine(std::string comment = "")
-	{
-		sprintf(strData, "%i '%s\n", Line++, comment.c_str());
-		outData += strData;
-	}
-
-	virtual void Write1ByteData(u8 data)
-	{
-		if (bLineStart)
-			sprintf(strFormat, "%s", GetNumberFormat(1));
-		else
-			sprintf(strFormat, ",%s", GetNumberFormat(1));
-		sprintf(strData, strFormat, data);
-		outData += strData;
-		TotalBytes += 1;
-		bLineStart = FALSE;
-	}
-
-	virtual void Write8BitsData(u8 data)
-	{
-		if (bLineStart)
-			sprintf(strFormat, "%s", GetNumberFormat(1));
-		else
-			sprintf(strFormat, ",%s", GetNumberFormat(1));
-		sprintf(strData, strFormat, data);
-		outData += strData;
-		TotalBytes += 1;
-		bLineStart = FALSE;
-	}
-
-
-	virtual void Write1WordData(u16 data)
-	{
-		if (bLineStart)
-			sprintf(strFormat, "%s", GetNumberFormat(2));
-		else
-			sprintf(strFormat, ",%s", GetNumberFormat(2));
-		sprintf(strData, strFormat, data);
-		outData += strData;
-		TotalBytes += 2;
-		bLineStart = FALSE;
-	}
-};
-
-/**
- * Binary exporter
- */
-class ExporterBin: public ExporterInterface
-{
-protected:
-
-public:
-	ExporterBin(MSX::DataFormat f, ExportParameters* p) : ExporterInterface(f, p) {}
-	virtual void WriteHeader() {}
-	virtual void WriteSpriteHeader(i32 number) {}
-
-	virtual void WriteTableBegin(TableFormat format, std::string name, std::string comment = "") { Sections.push_back(ExportSection()); }
-	virtual void WriteTableEnd(std::string comment = "") {}
-	virtual void WriteLineBegin() {}
-	virtual void WriteLineEnd(std::string comment = "") {}
-	virtual void WriteCommentLine(std::string comment = "") {}
-
-	virtual void Write1ByteData(u8 data) { Sections.back().Data.push_back(data); }
-	virtual void Write8BitsData(u8 data) { Sections.back().Data.push_back(data); }
-	virtual void Write1WordData(u16 data)
-	{
-		Sections.back().Data.push_back(data & 0xFF);
-		Sections.back().Data.push_back(data >> 8);
-	}
-
-	virtual const c8* GetNumberFormat(u8 bytes = 1) { return NULL; }
-	virtual const c8* GetDataFormat(u8 bytes = 1) { return NULL; }
-
-	virtual bool Export()
-	{
-		FILE* file;
-		file = fopen(Param->outFile.c_str(), "wb");
-		if (file == NULL)
-		{
-			printf("Error: Fail to create %s\n", Param->outFile.c_str());
-			return FALSE;
-		}
-		loop (i, Sections.size())
-			fwrite(Sections[i].Data.data(), 1, Sections[i].Data.size(), file);
-		fclose(file);
-		return TRUE;
-	}
-
-	std::vector<u8>& GetData(u32 idx = 0) { return Sections[idx].Data; }
-};
-
-/**
- * Binary exporter
- */
-class ExporterBinNoSave : public ExporterBin
-{
-protected:
-
-public:
-	ExporterBinNoSave(MSX::DataFormat f, ExportParameters* p) : ExporterBin(f, p) {}
-
-	virtual bool Export() { return TRUE; }
-};
-
-/**
- * Dummy exporter
- */
-class ExporterDummy : public ExporterInterface
-{
-protected:
-	u32 TotalBytes;
-
-public:
-	ExporterDummy(MSX::DataFormat f, ExportParameters* p) : ExporterInterface(f, p), TotalBytes(0) {}
-	virtual void WriteHeader() {}
-	virtual void WriteSpriteHeader(i32 number) {}
-	virtual void WriteTableBegin(TableFormat format, std::string name, std::string comment = "") {}
-	virtual void WriteTableEnd(std::string comment = "") {}
-	virtual void WriteLineBegin() {}
-	virtual void WriteLineEnd(std::string comment = "") {}
-	virtual void WriteCommentLine(std::string comment = "") {}
-
-	virtual void Write1ByteData(u8 data) { TotalBytes += 1; }
-	virtual void Write8BitsData(u8 data) { TotalBytes += 1;	}
-	virtual void Write1WordData(u16 data) { TotalBytes += 2; }
-
-	virtual const c8* GetNumberFormat(u8 bytes = 1) { return NULL; }
-	virtual const c8* GetDataFormat(u8 bytes = 1) { return NULL; }
-	virtual u32 GetTotalBytes() { return TotalBytes; }
-	virtual bool Export() { return TRUE; }
-};
-

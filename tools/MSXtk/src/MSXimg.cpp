@@ -111,12 +111,6 @@ i32 GetRequiredArgCount(const c8* option)
 	return (it != g_OptionArgumentCount.end()) ? it->second : -1;
 }
 
-/// Check if filename contains the given extension
-bool HaveExt(const std::string& str, const std::string& ext)
-{
-	return str.find(ext) != std::string::npos;
-}
-
 /// Remove the filename extension (if any)
 std::string RemoveExt(const std::string& str)
 {
@@ -1205,7 +1199,7 @@ int main(int argc, const char* argv[])
 			printf("- Check %s... ", GetCompressorName(param.comp, true));
 			if (IsCompressorCompatible(param.comp, param))
 			{
-				ExporterInterface* exp = new ExporterDummy(param.format, &param);
+				ExporterImg* exp = new ExporterImg(MSX::EXPORT_None, &param);
 				bool bSucceed = ParseImage(&param, exp);
 				if (bSucceed)
 				{
@@ -1240,23 +1234,30 @@ int main(int argc, const char* argv[])
 
 	if((param.inFile != "") && (param.outFile != ""))
 	{
-		ExporterInterface* exp = NULL;
-		if((outFormat == MSX::FILEFORMAT_C) || ((outFormat == MSX::FILEFORMAT_Auto) && (HaveExt(param.outFile, ".h") || HaveExt(param.outFile, ".inc"))))
+		// Output target: from -format option or from the output file extension
+		MSX::ExportTarget target = MSX::EXPORT_None;
+		switch (outFormat)
 		{
-			exp = new ExporterC(param.format, &param);
+		case MSX::FILEFORMAT_C:     target = MSX::EXPORT_C;     break;
+		case MSX::FILEFORMAT_Asm:   target = MSX::EXPORT_Asm;   break;
+		case MSX::FILEFORMAT_BASIC: target = MSX::EXPORT_BASIC; break;
+		case MSX::FILEFORMAT_Bin:   target = MSX::EXPORT_Bin;   break;
+		default:
+			target = MSX::GetExportTarget(param.outFile, MSX::EXPORT_None);
+			if (target == MSX::EXPORT_None)
+			{
+				std::string ext = MSX::ToLower(param.outFile.substr(param.outFile.find_last_of('.') + 1));
+				if (ext == "inc")
+					target = MSX::EXPORT_C;
+				else if (ext == "lst")
+					target = MSX::EXPORT_BASIC;
+			}
+			break;
 		}
-		else if((outFormat == MSX::FILEFORMAT_Asm) || ((outFormat == MSX::FILEFORMAT_Auto) && (HaveExt(param.outFile, ".s") || HaveExt(param.outFile, ".asm"))))
-		{
-			exp = new ExporterASM(param.format, &param);
-		}
-		else if ((outFormat == MSX::FILEFORMAT_BASIC) || ((outFormat == MSX::FILEFORMAT_Auto) && (HaveExt(param.outFile, ".bas") || HaveExt(param.outFile, ".lst"))))
-		{
-			exp = new ExporterBASIC(param.format, &param);
-		}
-		else if((outFormat == MSX::FILEFORMAT_Bin) || ((outFormat == MSX::FILEFORMAT_Auto) && (HaveExt(param.outFile, ".bin") || HaveExt(param.outFile, ".raw"))))
-		{
-			exp = new ExporterBin(param.format, &param);
-		}
+
+		ExporterImg* exp = NULL;
+		if (target != MSX::EXPORT_None)
+			exp = new ExporterImg(target, &param);
 
 		if (exp)
 		{
