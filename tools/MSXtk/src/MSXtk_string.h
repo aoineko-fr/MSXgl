@@ -21,13 +21,11 @@
 #include <locale>
 #include <memory>
 
-#define BUFFER_SIZE 1024
-
 namespace MSX {
 
 inline std::string Format(const char* fmt, ...)
 {
-	char buf[BUFFER_SIZE];
+	char buf[1024]; // Fast path for short strings (longer ones are allocated)
 
 	va_list args;
 	va_start(args, fmt);
@@ -126,31 +124,41 @@ inline bool StdStrEqual(std::string str1, std::string str2, bool bCaseInsensitiv
 		return (strcmp(str1.c_str(), str2.c_str()) == 0);
 }
 
-/// Remove the filename extension (if any)
-inline std::string RemoveExt(const std::string& str)
+/// Get the position of the filename extension dot (npos if none, dots of the directories are ignored)
+inline size_t FindExtDot(const std::string& str)
 {
-	size_t lastdot = str.find_last_of(".");
-	if (lastdot == std::string::npos)
-		return str;
-	return str.substr(0, lastdot);
+	size_t dot = str.find_last_of('.');
+	size_t sep = str.find_last_of("/\\");
+	if ((dot == std::string::npos) || ((sep != std::string::npos) && (dot < sep)))
+		return std::string::npos;
+	return dot;
+}
+
+/// Get the filename extension in lowercase, without the dot (empty if none)
+inline std::string GetExt(const std::string& str)
+{
+	size_t dot = FindExtDot(str);
+	return (dot == std::string::npos) ? "" : ToLower(str.substr(dot + 1));
+}
+
+/// Check the filename extension (case insensitive, given with or without the dot)
+inline bool HaveExt(const std::string& str, const std::string& ext)
+{
+	return GetExt(str) == ToLower(((ext.size() > 0) && (ext[0] == '.')) ? ext.substr(1) : ext);
 }
 
 /// Remove the filename extension (if any)
+inline std::string RemoveExt(const std::string& str)
+{
+	size_t dot = FindExtDot(str);
+	return (dot == std::string::npos) ? str : str.substr(0, dot);
+}
+
+/// Remove the path (if any)
 inline std::string RemovePath(const std::string& str)
 {
-	size_t lastpos;
-	size_t last1 = str.find_last_of("\\");
-	size_t last2 = str.find_last_of("/");
-	if ((last1 == std::string::npos) && (last2 == std::string::npos))
-		return str;
-	else if (last1 == std::string::npos)
-		lastpos = last2;
-	else if (last2 == std::string::npos)
-		lastpos = last1;
-	else
-		lastpos = std::max(last1, last2);
-
-	return str.substr(lastpos + 1);
+	size_t sep = str.find_last_of("/\\");
+	return (sep == std::string::npos) ? str : str.substr(sep + 1);
 }
 
 } // MSX

@@ -146,16 +146,12 @@ int main(int argc, const char* argv[])
 		}
 	}
 	if (g_TableName.empty())
-	{
-		g_TableName = MSX::File::RemovePath(MSX::File::RemoveExt(g_InputFile.Filename));
-		for(u32 i = 0; i < g_TableName.size(); i++)
-			if(!(((g_TableName[i] >= 'a') && (g_TableName[i] <= 'z')) || ((g_TableName[i] >= 'A') && (g_TableName[i] <= 'Z')) || ((g_TableName[i] >= '0') && (g_TableName[i] <= '9'))))
-				g_TableName[i] = '_';
-	}
+		g_TableName = MSX::RemovePath(MSX::RemoveExt(g_InputFile.Filename));
+	g_TableName = MSX::Exporter::MakeIdentifier(g_TableName); // Name from -t or from the input file
 
 	if (g_OutputFile.empty())
 	{
-		g_OutputFile = MSX::File::RemoveExt(g_InputFile.Filename);
+		g_OutputFile = MSX::RemoveExt(g_InputFile.Filename);
 		switch (g_Format)
 		{
 		default:

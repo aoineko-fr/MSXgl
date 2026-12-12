@@ -401,6 +401,7 @@ bool ExportBitmap(ExportParameters * param, ExporterImg * exp)
 	std::string strData;
 	bool bReduceColor = !param->pal24 && !IsYJKColorMode(param->colorMode) && (param->colorMode != COLORMODE_RGB16); // 16-bit RGB and YJK/YUV modes need full precision source colors
 	u32 transRGB = 0x00FFFFFF & (bReduceColor ? ColorRGB(param->transColor, param) : param->transColor);
+	u32 blackRGB = 0x00FFFFFF & (bReduceColor ? ColorRGB(0, param) : 0); // Black after color reduction (used by 1-bit mode without transparency)
 	std::vector<u16> sprtAddr;
 
 	dib32 = GetPreparedImage(param->inFile.c_str(), param); // open and load the file using the default load option
@@ -586,7 +587,8 @@ bool ExportBitmap(ExportParameters * param, ExporterImg * exp)
 		exp->Write2WordsLine((u16)param->sizeX, (u16)param->sizeY, "Sprite size (X Y)");
 		exp->Write2WordsLine((u16)param->numX, (u16)param->numY, "Sprite count (X Y)");
 		exp->Write1ByteLine((u8)param->bpc, "Bits per color");
-		exp->Write1ByteLine((u8)param->comp, "Compressor");
+		static_assert((MSX::COMPRESS_Crop_Mask | MSX::COMPRESS_RLE_Mask) <= 0xFF, "MSXi compressor ID must fit in 8 bits");
+		exp->Write1ByteLine((u8)param->comp, "Compressor"); // Only MSXi compressors are allowed in bitmap mode
 		exp->Write1ByteLine(param->bSkipEmpty ? 1 : 0, "Skip empty");
 
 		exp->WriteTableEnd("");
@@ -737,10 +739,10 @@ bool ExportBitmap(ExportParameters * param, ExporterImg * exp)
 							exp->Write1ByteData((u8)hashTable[k].length);
 							if (param->bpc == 4) // 4-bit index color palette
 							{
-								u8 byte;
+								u8 byte = 0;
 								for (u32 l = 0; l < hashTable[k].data.size(); l++)
 								{
-									u32 rgb = hashTable[k].color;
+									u32 rgb = hashTable[k].data[l];
 									c4 = GetPaletteIndex(rgb, param, transRGB);
 									if (l & 0x1)
 										byte |= c4; // Second pixel use lower bits
@@ -1061,7 +1063,7 @@ bool ExportBitmap(ExportParameters * param, ExporterImg * exp)
 								//-----------------------------------------------------------------
 								else if (param->bpc == 1) // Black & white
 								{
-									bit = pixel & 0x7;
+									bit = i & 0x7; // Bit position in the block line (minX is a multiple of 8)
 									if (param->bUseTrans)
 									{
 										if (rgb != transRGB) // All non-transparent color are 1
@@ -1069,10 +1071,10 @@ bool ExportBitmap(ExportParameters * param, ExporterImg * exp)
 									}
 									else
 									{
-										if (rgb != 0) // All non-black color are 1
+										if (rgb != blackRGB) // All non-black color are 1
 											byte |= 1 << (7 - bit);
 									}
-									if (((pixel & 0x7) == 0x7) || (i == maxX))
+									if ((bit == 0x7) || (i == maxX))
 									{
 										exp->Write8BitsData(byte);
 										byte = 0;

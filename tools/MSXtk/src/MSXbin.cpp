@@ -90,20 +90,6 @@ std::string				g_CopyFile;
 
 //-----------------------------------------------------------------------------
 
-// Remode all non-alphanumeric character 
-std::string ConvertToAlphaNum(const std::string& str)
-{
-	std::string ret;
-	for (u32 i = 0; i < str.length(); ++i)
-	{
-		if ((str[i] >= '0' && str[i] <= '9') || (str[i] >= 'a' && str[i] <= 'z') || (str[i] >= 'A' && str[i] <= 'Z'))
-			ret += str[i];
-		else
-			ret += '_';
-	}
-	return ret;
-}
-
 // Read a little-endian value (missing bytes after the end of the file are read as 0)
 u32 ReadValue(const std::vector<u8>& data, u32 pos, u32 size)
 {
@@ -118,23 +104,11 @@ u32 ReadValue(const std::vector<u8>& data, u32 pos, u32 size)
 bool Export(u32& total)
 {
 	// Read binary file
-	FILE* file = fopen(g_InputFile.c_str(), "rb");
-	if (file == NULL)
-	{
-		printf("Error: Fail to open file %s\n", g_InputFile.c_str());
+	MSX::FileData input(g_InputFile);
+	if (!MSX::File::Load(input))
 		return false;
-	}
-	fseek(file, 0, SEEK_END);
-	u32 fileSize = ftell(file);
-	std::vector<u8> binData(fileSize);
-	fseek(file, 0, SEEK_SET);
-	if (fread(binData.data(), sizeof(u8), fileSize, file) != fileSize)
-	{
-		fclose(file);
-		printf("Error: Fail to read file %s\n", g_InputFile.c_str());
-		return false;
-	}
-	fclose(file);
+	const std::vector<u8>& binData = input.Data;
+	u32 fileSize = (u32)binData.size();
 
 	// Exporter setup
 	MSX::ExporterConfig cfg;
@@ -264,12 +238,7 @@ int main(int argc, const char* argv[])
 		MSX::CLIGroup("Options:"),
 		MSX::CLIPositional("inputfile", "Input binary file", MSX::Bind(g_InputFile)),
 		{ "-o",      "output", "Filename of the output file (default: use input filename with .h/.asm extension)", MSX::Bind(g_OutputFile) },
-		{ "-t",      "name",   "Data table name (default: use input filename)", MSX::Call([](MSX::CLIArgs& a)
-			{
-				g_TableName = ConvertToAlphaNum(a.Str());
-				if ((g_TableName[0] >= '0') && (g_TableName[0] <= '9'))
-					g_TableName = "g_" + g_TableName;
-			}) },
+		{ "-t",      "name",   "Data table name (default: use input filename)", MSX::Bind(g_TableName) },
 		{ "-8b",     "",       "8-bits data size (default)",        MSX::Set(g_Size, DATA_SIZE_8B) },
 		{ "-16b",    "",       "16-bits data size",                 MSX::Set(g_Size, DATA_SIZE_16B) },
 		{ "-32b",    "",       "32-bits data size",                 MSX::Set(g_Size, DATA_SIZE_32B) },
@@ -328,11 +297,10 @@ int main(int argc, const char* argv[])
 		}
 	}
 	if (g_TableName.empty())
-	{
-		g_TableName = MSX::RemovePath(g_InputFile);
-		g_TableName = MSX::RemoveExt(g_TableName);
-		g_TableName = "g_" + ConvertToAlphaNum(g_TableName);
-	}
+		g_TableName = "g_" + MSX::RemoveExt(MSX::RemovePath(g_InputFile));
+	else if (isdigit((u8)g_TableName[0]))
+		g_TableName = "g_" + g_TableName;
+	g_TableName = MSX::Exporter::MakeIdentifier(g_TableName);
 
 	u32 total = 0;
 	bool bSucceed = Export(total);

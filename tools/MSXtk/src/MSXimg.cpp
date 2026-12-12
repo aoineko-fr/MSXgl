@@ -26,28 +26,6 @@
 #include "image.h"
 #include "parser.h"
 
-/// Remove the filename extension (if any)
-std::string RemoveExt(const std::string& str)
-{
-	size_t lastdot = str.find_last_of(".");
-	if (lastdot == std::string::npos)
-		return str;
-	return str.substr(0, lastdot);
-}
-
-/// Check if a file exist
-bool FileExists(const std::string& filename)
-{
-	FILE* file;
-	file = fopen(filename.c_str(), "r");
-	if (file != NULL)
-	{
-		fclose(file);
-		return true;
-	}
-	return false;
-}
-
 /// Check if 2 string are equal
 //bool MSX::StrEqual(const c8* str1, const c8* str2)
 //{
@@ -198,7 +176,7 @@ int main(int argc, const char* argv[])
 	argv = ARGV;
 #endif
 
-	MSX::FileFormat outFormat = MSX::FILEFORMAT_Auto;
+	MSX::ExportTarget outFormat = MSX::EXPORT_None; // None: auto-detected from the output file extension
 	ExportParameters param;
 	bool bAutoCompress = false;
 	bool bBestCompress = false;
@@ -235,11 +213,11 @@ int main(int argc, const char* argv[])
 		MSX::CLIPositional("filename", "Input filename. Can be 8, 16, 24 or 32 bits image\nSupported format: BMP, JPEG, PCX, PNG, TGA, PSD, GIF, etc.", MSX::Bind(param.inFile)),
 		{ "-out",    "outFile", "Output filename", MSX::Bind(param.outFile) },
 		{ "-format", "?",       "Output file format", MSX::Choice(outFormat, {
-			{ "auto", MSX::FILEFORMAT_Auto,  "Auto-detected from output file extension (default)" },
-			{ "c|h",  MSX::FILEFORMAT_C,     "C header file output (auto selected for .H or .INC file)" },
-			{ "asm",  MSX::FILEFORMAT_Asm,   "Assembler header file output (auto selected for .ASM or .S file)" },
-			{ "bas",  MSX::FILEFORMAT_BASIC, "BASIC listing file output (auto selected for .BAS or .LST file)" },
-			{ "bin",  MSX::FILEFORMAT_Bin,   "Raw binary data image (auto selected for .BIN or .ROW file)" } }) },
+			{ "auto", MSX::EXPORT_None,  "Auto-detected from output file extension (default)" },
+			{ "c|h",  MSX::EXPORT_C,     "C header file output (auto selected for .H or .INC file)" },
+			{ "asm",  MSX::EXPORT_Asm,   "Assembler header file output (auto selected for .ASM or .S file)" },
+			{ "bas",  MSX::EXPORT_BASIC, "BASIC listing file output (auto selected for .BAS or .LST file)" },
+			{ "bin",  MSX::EXPORT_Bin,   "Raw binary data image (auto selected for .BIN, .DAT or .RAW file)" } }) },
 		{ "-name",   "name",    "Name of the table to generate", MSX::Bind(param.tabName) },
 		{ "-mode",   "?",       "Exporter mode", MSX::ChoiceTable(g_ModePresets, [&param](const ModePreset& p, MSX::CLIArgs&)
 			{
@@ -414,38 +392,25 @@ int main(int argc, const char* argv[])
 	// Validate parameters
 
 	if (bCopyDefault)
-		param.copyFile = RemoveExt(param.inFile) + ".txt";
+		param.copyFile = MSX::RemoveExt(param.inFile) + ".txt";
 
 	//.........................................................................
 	// Errors
 	if (param.outFile == "")
 	{
-		switch (outFormat)
+		if (outFormat == MSX::EXPORT_None)
 		{
-		case MSX::FILEFORMAT_C:
-			param.outFile = RemoveExt(param.inFile) + ".h";
-			break;
-		case MSX::FILEFORMAT_Asm:
-			param.outFile = RemoveExt(param.inFile) + ".asm";
-			break;
-		case MSX::FILEFORMAT_BASIC:
-			param.outFile = RemoveExt(param.inFile) + ".bas";
-			break;
-		case MSX::FILEFORMAT_Bin:
-			param.outFile = RemoveExt(param.inFile) + ".bin";
-			break;
-		case MSX::FILEFORMAT_Auto:
-		default:
 			printf("Error: Output file is required if format is set to 'auto'!\n");
 			return cli.Exit(false);
 		}
+		param.outFile = MSX::RemoveExt(param.inFile) + "." + MSX::GetExportExtension(outFormat);
 	}
 	if (param.bBLOAD && (param.mode != MODE_Bitmap))
 	{
 		printf("Error: BLOAD header is supported only for bitmap mode.\n");
 		return cli.Exit(false);
 	}
-	if ((param.bAddCopy) && (!FileExists(param.copyFile)))
+	if ((param.bAddCopy) && (!MSX::File::Exists(param.copyFile)))
 	{
 		printf("Error: Copyright file not found (%s)!\n", param.copyFile.c_str());
 		return cli.Exit(false);
@@ -472,7 +437,7 @@ int main(int argc, const char* argv[])
 		printf("Warning: RLE0 compressor can't be use without transparency color. RLE0 compressor removed.\n");
 		param.comp = MSX::COMPRESS_None;
 	}
-	if (((param.bpc == 1) || (param.bpc == 2)) && (param.comp & MSX::COMPRESS_RLE_Mask) && !MSX::IsGenericCompressor(param.comp))
+	if (((param.bpc == 1) || (param.bpc == 2)) && (param.comp & MSX::COMPRESS_RLE_Mask))
 	{
 		printf("Warning: RLE compressor can be use only with 4 and 8-bits color format. RLE compressor removed.\n");
 		param.comp = MSX::COMPRESS_None;
@@ -490,7 +455,7 @@ int main(int argc, const char* argv[])
 	{
 		printf("Warning: Dithering only work with 1-bit color format (current is %i-bits). Dithering value will be ignored.\n", param.bpc);
 	}
-	if (IsYJKColorMode(param.colorMode) && (param.comp & MSX::COMPRESS_RLE_Mask) && !MSX::IsGenericCompressor(param.comp))
+	if (IsYJKColorMode(param.colorMode) && (param.comp & MSX::COMPRESS_RLE_Mask))
 	{
 		printf("Warning: RLE compressor can't be use with YJK/YUV color modes. RLE compressor removed.\n");
 		param.comp = MSX::COMPRESS_None;
@@ -678,25 +643,7 @@ int main(int argc, const char* argv[])
 	if((param.inFile != "") && (param.outFile != ""))
 	{
 		// Output target: from -format option or from the output file extension
-		MSX::ExportTarget target = MSX::EXPORT_None;
-		switch (outFormat)
-		{
-		case MSX::FILEFORMAT_C:     target = MSX::EXPORT_C;     break;
-		case MSX::FILEFORMAT_Asm:   target = MSX::EXPORT_Asm;   break;
-		case MSX::FILEFORMAT_BASIC: target = MSX::EXPORT_BASIC; break;
-		case MSX::FILEFORMAT_Bin:   target = MSX::EXPORT_Bin;   break;
-		default:
-			target = MSX::GetExportTarget(param.outFile, MSX::EXPORT_None);
-			if (target == MSX::EXPORT_None)
-			{
-				std::string ext = MSX::ToLower(param.outFile.substr(param.outFile.find_last_of('.') + 1));
-				if (ext == "inc")
-					target = MSX::EXPORT_C;
-				else if (ext == "lst")
-					target = MSX::EXPORT_BASIC;
-			}
-			break;
-		}
+		MSX::ExportTarget target = (outFormat != MSX::EXPORT_None) ? outFormat : MSX::GetExportTarget(param.outFile, MSX::EXPORT_None);
 
 		ExporterImg* exp = NULL;
 		if (target != MSX::EXPORT_None)

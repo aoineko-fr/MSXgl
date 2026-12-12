@@ -15,16 +15,6 @@
 
 namespace MSX {
 
-/// Format of the data
-enum FileFormat : u8
-{
-	FILEFORMAT_Auto,				// Auto-detection
-	FILEFORMAT_C,					// C header file (text)
-	FILEFORMAT_Asm,					// Assembler header file (text)
-	FILEFORMAT_BASIC,				// BASIC listing file (text)
-	FILEFORMAT_Bin,					// Binary data file
-};
-	
 /// File structure
 struct FileData
 {
@@ -80,7 +70,7 @@ public:
 	}
 
 	//----------------------------------------------------------------------------
-	/// Read binary file
+	/// Write binary file
 	static bool Save(FileData& file)
 	{
 		// Open binary file
@@ -94,62 +84,11 @@ public:
 		if (fwrite(file.Data.data(), sizeof(u8), file.Data.size(), file.Interface) != file.Data.size())
 		{
 			printf("Error: Fail to write %i bytes to file %s\n", (int)file.Data.size(), file.Filename.c_str());
+			fclose(file.Interface);
 			return false;
 		}
 		fclose(file.Interface);
 		return true;
-	}
-
-	//----------------------------------------------------------------------------
-	/// Remove the filename extension (if any)
-	static std::string RemoveExt(const std::string& str)
-	{
-		size_t lastdot = str.find_last_of(".");
-		if (lastdot == std::string::npos)
-			return str;
-		return str.substr(0, lastdot);
-	}
-
-	//----------------------------------------------------------------------------
-	/// Remove the filename extension (if any)
-	static std::string RemovePath(const std::string& str)
-	{
-		size_t lastpos;
-		size_t last1 = str.find_last_of("\\");
-		size_t last2 = str.find_last_of("/");
-		if ((last1 == std::string::npos) && (last2 == std::string::npos))
-			return str;
-		else if (last1 == std::string::npos)
-			lastpos = last2;
-		else if (last2 == std::string::npos)
-			lastpos = last1;
-		else
-			lastpos = std::max(last1, last2);
-
-		return str.substr(lastpos + 1);
-	}
-
-	//----------------------------------------------------------------------------
-	/// Check if filename contains the given extension
-	static bool HaveExt(const std::string& str, const std::string& ext)
-	{
-		return str.find(ext) != std::string::npos;
-	}
-
-	//----------------------------------------------------------------------------
-	/// Check if filename contains the given extension
-	static FileFormat GetFormat(const std::string& filename)
-	{
-		if (HaveExt(filename, ".c") || HaveExt(filename, ".h") || HaveExt(filename, ".inc"))
-			return MSX::FILEFORMAT_C;
-
-		if (HaveExt(filename, ".s") || HaveExt(filename, ".asm"))
-			return MSX::FILEFORMAT_Asm;
-
-		if (HaveExt(filename, ".bin") || HaveExt(filename, ".raw"))
-			return MSX::FILEFORMAT_Bin;
-
-		return FILEFORMAT_Auto;
 	}
 
 };

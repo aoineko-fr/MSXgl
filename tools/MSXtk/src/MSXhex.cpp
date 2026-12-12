@@ -46,7 +46,7 @@ struct Record
 struct Segment
 {
 	u16 Base;
-	u16 Size;
+	u32 Size; // Number of bytes written in the segment
 	u16 Lower;
 	u16 Higher;
 
@@ -106,6 +106,12 @@ const std::map<c8, u8> g_HexaMap = {
 	{ 'D', 13 },
 	{ 'E', 14 },
 	{ 'F', 15 },
+	{ 'a', 10 },
+	{ 'b', 11 },
+	{ 'c', 12 },
+	{ 'd', 13 },
+	{ 'e', 14 },
+	{ 'f', 15 },
 };
 
 //=============================================================================
@@ -159,25 +165,39 @@ bool IsSeparator(u8 a)
 }
 
 //-----------------------------------------------------------------------------
-// 
-void ExtractParameters(std::vector<u8>& data, std::vector<std::string>& params)
+// Split a parameters file into arguments (separated by blanks; double quotes keep the blanks in an argument)
+// Return false if a quote is not closed.
+bool ExtractParameters(const std::vector<u8>& data, std::vector<std::string>& params)
 {
 	std::string str;
+	bool bQuoted = false; // Inside a quoted string
+	bool bArg = false;    // An argument is started (an empty quoted string is a valid argument)
 	for (u32 i = 0; i < data.size(); i++)
 	{
-		if (IsSeparator(data[i]))
+		c8 c = (c8)data[i];
+		if (c == '"')
 		{
-			if (!str.empty())
+			bQuoted = !bQuoted;
+			bArg = true;
+		}
+		else if (!bQuoted && IsSeparator(c))
+		{
+			if (bArg)
 			{
 				params.push_back(str);
 				str.clear();
+				bArg = false;
 			}
 		}
 		else
-			str += data[i];
+		{
+			str += c;
+			bArg = true;
+		}
 	}
-	if (!str.empty())
+	if (bArg)
 		params.push_back(str);
+	return !bQuoted;
 }
 
 //-----------------------------------------------------------------------------
@@ -276,15 +296,15 @@ bool WriteBytesAtAddress(u32 addr, const std::vector<u8>& data)
 	}
 
 	// Update segment info
-	g_SegmentInfo[segNum].Size += (u16)data.size();
+	g_SegmentInfo[segNum].Size += (u32)data.size();
 	if (segAddr < g_SegmentInfo[segNum].Lower)
 		g_SegmentInfo[segNum].Lower = segAddr;
 	if (segAddr + data.size() - 1 > g_SegmentInfo[segNum].Higher)
 		g_SegmentInfo[segNum].Higher = segAddr + (u16)data.size() - 1;
 	if (g_Log & Log_Segments)
 	{
-		if ((g_SegmentInfo[segNum].Size > g_BankSize) && (std::find(g_SegException.begin(), g_SegException.end(), segNum) == g_SegException.end()))
-			printf("Warning: Segment %i size (%i) exceed defined bank size (%i)\n", segNum, g_SegmentInfo[segNum].Size, g_BankSize);
+		if ((g_BankSize != 0) && (g_SegmentInfo[segNum].Size > g_BankSize) && (std::find(g_SegException.begin(), g_SegException.end(), segNum) == g_SegException.end()))
+			printf("Warning: Segment %i size (%u) exceed defined bank size (%i)\n", segNum, g_SegmentInfo[segNum].Size, g_BankSize);
 	}
 
 	return WriteBytesAtOffset(addr - g_StartAddress, data);
@@ -302,7 +322,7 @@ bool SaveBinary(std::string outFile)
 		{
 			if (g_SegmentInfo[i].Size > 0)
 			{
-				printf(" Seg[%04i]: Lower=%04Xh Higher=%04Xh Size=%i (Holes=%i)\n", i, g_SegmentInfo[i].Lower, g_SegmentInfo[i].Higher, g_SegmentInfo[i].Higher - g_SegmentInfo[i].Lower + 1, (g_SegmentInfo[i].Higher - g_SegmentInfo[i].Lower + 1) - g_SegmentInfo[i].Size);
+				printf(" Seg[%04i]: Lower=%04Xh Higher=%04Xh Size=%i (Holes=%i)\n", i, g_SegmentInfo[i].Lower, g_SegmentInfo[i].Higher, g_SegmentInfo[i].Higher - g_SegmentInfo[i].Lower + 1, (i32)(g_SegmentInfo[i].Higher - g_SegmentInfo[i].Lower + 1) - (i32)g_SegmentInfo[i].Size);
 				size += g_SegmentInfo[i].Higher - g_SegmentInfo[i].Lower + 1;
 			}
 		}
@@ -314,23 +334,11 @@ bool SaveBinary(std::string outFile)
 	if ((g_DataSize != 0) && (g_BinData.size() < g_DataSize))
 		g_BinData.resize(g_DataSize, g_Padding);
 
-	// Open binary file
-	FILE* file = fopen(outFile.c_str(), "wb");
-	if (file == NULL)
-	{
-		printf("Error: Fail to open output file %s\n", outFile.c_str());
-		return false;
-	}
-	// Write data
-	if (fwrite(g_BinData.data(), sizeof(u8), g_BinData.size(), file) != g_BinData.size())
-	{
-		printf("Error: Fail to write %i bytes to file %s\n", (int)g_BinData.size(), outFile.c_str());
-		fclose(file);
-		return false;
-	}
-	fclose(file);
-
-	return true;
+	MSX::FileData file(outFile);
+	file.Data.swap(g_BinData);
+	bool bSaved = MSX::File::Save(file);
+	file.Data.swap(g_BinData); // Data size is used for the exit code
+	return bSaved;
 }
 
 //-----------------------------------------------------------------------------
@@ -509,7 +517,11 @@ int main(int argc, const char* argv[])
 					return;
 				}
 				std::vector<std::string> ap; // additionnal parameters
-				ExtractParameters(fd.Data, ap);
+				if (!ExtractParameters(fd.Data, ap))
+				{
+					a.Error(MSX::Format("Unclosed quote in parameters file '%s'", fd.Filename.c_str()));
+					return;
+				}
 				a.Append(ap);
 			}) },
 		{ "--check|-check", "",    "Validate each record using checksum",                   MSX::Flag(g_Check) },

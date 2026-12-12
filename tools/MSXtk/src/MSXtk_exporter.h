@@ -76,23 +76,37 @@ enum ExportTargetMask : u8
 	EXPORT_MASK_Text  = EXPORT_MASK_C | EXPORT_MASK_Asm | EXPORT_MASK_BASIC,
 };
 
+/// File extension of each export target (the first one of a target is its default extension)
+struct ExportExtension
+{
+	const c8*    Ext;    ///< Extension in lowercase, without the dot
+	ExportTarget Target; ///< Export target
+};
+const ExportExtension g_ExportExtensions[] =
+{
+	{ "h",   EXPORT_C },     { "c",   EXPORT_C },     { "inc", EXPORT_C },
+	{ "asm", EXPORT_Asm },   { "s",   EXPORT_Asm },   { "z80", EXPORT_Asm },
+	{ "bas", EXPORT_BASIC }, { "lst", EXPORT_BASIC },
+	{ "bin", EXPORT_Bin },   { "dat", EXPORT_Bin },   { "raw", EXPORT_Bin },
+};
+
 /// Get the export target from a file name extension (case insensitive)
 inline ExportTarget GetExportTarget(const std::string& filename, ExportTarget def = EXPORT_C)
 {
-	size_t dot = filename.find_last_of('.');
-	size_t sep = filename.find_last_of("/\\");
-	if ((dot == std::string::npos) || ((sep != std::string::npos) && (dot < sep)))
-		return def;
-	std::string ext = ToLower(filename.substr(dot + 1));
-	if ((ext == "h") || (ext == "c"))
-		return EXPORT_C;
-	if ((ext == "s") || (ext == "asm") || (ext == "z80"))
-		return EXPORT_Asm;
-	if (ext == "bas")
-		return EXPORT_BASIC;
-	if ((ext == "bin") || (ext == "dat") || (ext == "raw"))
-		return EXPORT_Bin;
+	std::string ext = GetExt(filename);
+	for (const ExportExtension& e : g_ExportExtensions)
+		if (ext == e.Ext)
+			return e.Target;
 	return def;
+}
+
+/// Get the default file extension of an export target (without the dot)
+inline const c8* GetExportExtension(ExportTarget target)
+{
+	for (const ExportExtension& e : g_ExportExtensions)
+		if (e.Target == target)
+			return e.Ext;
+	return "";
 }
 
 /// Exporter configuration

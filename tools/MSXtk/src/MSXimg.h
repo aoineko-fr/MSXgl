@@ -10,7 +10,7 @@
 
 #pragma once
 
-#define MSXi_VERSION "1.23.1"
+#define MSXi_VERSION "1.23.1" // Must match CMSXi_VERSION in engine/src/msxi/msxi.h
 
 /// Header structure
 struct MSXi_Header
@@ -20,7 +20,7 @@ struct MSXi_Header
 	unsigned short NumX;			///< Number of columns of images
 	unsigned short NumY;			///< Number of rows of images
 	unsigned char BPC;				///< Bits-per-colors
-	unsigned char Comp;				///< Compressor ID @see MSXi_Compressor
+	unsigned char Comp;				///< MSXi compressor ID (crop or RLE0/4/8, always 8-bit) @see MSX::Compressor
 	unsigned char bSkipEmpty;		///< Tell is empty blocks have been skipped or not
 };
 

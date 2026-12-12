@@ -34,7 +34,7 @@ const char* GetCompressorName(MSX::Compressor comp, bool bShort)
 	case MSX::COMPRESS_LZ48:        return bShort ? "LZ48" :        "LZ48 by Roudoudou";
 	default:                        return "Invalid";
 	}
-	return "Unknow";
+	return "Unknown";
 }
 
 // Get image mode name
@@ -50,7 +50,7 @@ const char* GetModeName(MSXi_Mode mode)
 	case MODE_MGLV:		return "MSXgl Video";
 	case MODE_GM2i:		return "Graphic Mode 2 (interlaced)";
 	};
-	return "Unknow";
+	return "Unknown";
 }
 
 // Get table type name
@@ -63,11 +63,11 @@ const char* GetTableTypeName(TableType type)
 	case TABLETYPE_TilePattern:		return "TilePattern";
 	case TABLETYPE_TileColor:		return "TileColor";
 	case TABLETYPE_TileLayout:		return "TileLayout";
-	case TABLETYPE_SpritePattern:	return "SptritePattern";
-	case TABLETYPE_SpriteColor:		return "SptriteColor";
+	case TABLETYPE_SpritePattern:	return "SpritePattern";
+	case TABLETYPE_SpriteColor:		return "SpriteColor";
 	case TABLETYPE_Palette:			return "Palette";
 	};
-	return "Unknow";
+	return "Unknown";
 };
 
 // Check id a given compressor is compatible with export format

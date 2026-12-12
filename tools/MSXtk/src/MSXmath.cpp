@@ -29,7 +29,6 @@ const f64 PI = 3.14159265358979323846f;
 const f64 PI_2 = 2.0f * PI;
 const f64 PIdiv2 = 0.5f * PI;
 
-//#define BUFFER_SIZE 1024
 
 // Operator functions
 f64 ComputeSquare(f64 x);
@@ -187,7 +186,7 @@ f64 Clamp(f64 x, f64 min, f64 max)
 }
 
 // Convert number
-f64 ConverNumber(f64 x, bool bSigned = false)
+u32 ConverNumber(f64 x, bool bSigned = false)
 {
 	f64 multi = pow(2, Shift);
 	x *= multi;
@@ -206,7 +205,7 @@ f64 ConverNumber(f64 x, bool bSigned = false)
 	default:
 		break;
 	}
-	return x;
+	return (u32)(i64)x; // Two's complement bits of the clamped value (a negative double cast to u32 is undefined behavior)
 }
 
 // Print a generic table using operation pointer function
@@ -224,7 +223,6 @@ void ExportTable(OPERATOR_SIMPLE tab)
 	f64 minRange = op->RangeMin;
 	f64 maxRange = op->RangeMax;
 
-	//c8 tmpStr[BUFFER_SIZE];
 
 	// Handle special range cases
 	if (minRange == 0 && maxRange == 0)
@@ -263,13 +261,13 @@ void ExportTable(OPERATOR_SIMPLE tab)
 
 		f64 x = (f64)i * (maxRange - minRange) / (f64)maxNumber + minRange;
 		x = op->Func(x);
-		x = ConverNumber(x, op->Signed);
+		u32 value = ConverNumber(x, op->Signed);
 
 		switch (DataSize)
 		{
-		case MSX::DATASIZE_8bits:	Exporter->AddByte(0xFF & (u32)x); break;
-		case MSX::DATASIZE_16bits:	Exporter->AddWord(0xFFFF & (u32)x); break;
-		case MSX::DATASIZE_32bits:	Exporter->AddDWord((u32)x); break;
+		case MSX::DATASIZE_8bits:	Exporter->AddByte(0xFF & value); break;
+		case MSX::DATASIZE_16bits:	Exporter->AddWord(0xFFFF & value); break;
+		case MSX::DATASIZE_32bits:	Exporter->AddDWord(value); break;
 		default: break;
 		}
 
@@ -319,13 +317,13 @@ void ExportTableDouble(OPERATOR_DOUBLE tab)
 				x = op->Func(f64((i8)a), f64((i8)b));
 			else
 				x = op->Func(f64((u8)a), f64((u8)b));
-			x = ConverNumber(x, op->Signed);
+			u32 value = ConverNumber(x, op->Signed);
 
 			switch (DataSize)
 			{
-			case MSX::DATASIZE_8bits:	Exporter->AddByte(0xFF & (u32)x); break;
-			case MSX::DATASIZE_16bits:	Exporter->AddWord(0xFFFF & (u32)x); break;
-			case MSX::DATASIZE_32bits:	Exporter->AddDWord((u32)x); break;
+			case MSX::DATASIZE_8bits:	Exporter->AddByte(0xFF & value); break;
+			case MSX::DATASIZE_16bits:	Exporter->AddWord(0xFFFF & value); break;
+			case MSX::DATASIZE_32bits:	Exporter->AddDWord(value); break;
 			default: break;
 			}
 

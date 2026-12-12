@@ -406,7 +406,7 @@ bool ExportGM1(ExportParameters* param, ExporterImg* exp)
 						if (j < chunkList[i].Chunks.size())
 							exp->Write8BitsData(chunkList[i].Chunks[j].Pattern[k]);
 						else
-							exp->Write8BitsData(0x55);
+							exp->Write8BitsData(0x00); // Same filling as the compressed data
 						exp->WriteLineEnd();
 					}
 				}
@@ -458,24 +458,28 @@ struct ChunkGM2
 };
 
 //-----------------------------------------------------------------------------
-// Get GM3 chunk ID
-u8 GetChunkIdGM2(std::vector<ChunkGM2>& list, const ChunkGM2& chunk, ExportParameters* param)
+// Get GM2 chunk ID (identical patterns are shared unless unique tiles are requested)
+bool GetChunkIdGM2(std::vector<ChunkGM2>& list, const ChunkGM2& chunk, ExportParameters* param, u8& id)
 {
 	if (!param->bTilesUnique)
 	{
-		if (list.size() >= 256)
-		{
-			printf("Error: Image have more than 256 unique patterns!\n");
-			exit(1);
-		}
-		for (u8 i = 0; i < list.size(); i++)
+		for (u32 i = 0; i < list.size(); i++)
 		{
 			if (memcmp(&list[i], &chunk, sizeof(ChunkGM2)) == 0)
-				return i;
+			{
+				id = (u8)i;
+				return true;
+			}
 		}
 	}
+	if (list.size() >= 256) // Only checked for new patterns
+	{
+		printf("Error: Image have more than 256 patterns!\n");
+		return false;
+	}
 	list.push_back(chunk);
-	return (u8)(list.size() - 1);
+	id = (u8)(list.size() - 1);
+	return true;
 }
 
 //-----------------------------------------------------------------------------
@@ -590,7 +594,9 @@ bool ExportGM2(ExportParameters* param, ExporterImg* exp)
 					}
 				}
 
-				u8 patIdx = GetChunkIdGM2(chunkList, chunk, param);
+				u8 patIdx;
+				if (!GetChunkIdGM2(chunkList, chunk, param, patIdx))
+					return false;
 				layoutTable.push_back(patIdx + param->offset);
 			}
 		}

@@ -27,11 +27,6 @@
 // Invoke the selected mode's exporter
 bool ParseImage(ExportParameters* param, ExporterImg* exp);
 
-// Build 256 colors palette
-void Create256ColorsPalette(const char* filename);
-
-// Build 16 colors palette
-void Create16ColorsPalette(const char* filename);
 
 //-----------------------------------------------------------------------------
 // Shared helpers (parser.cpp)
