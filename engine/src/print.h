@@ -25,6 +25,12 @@
 	#define PRINT_USE_MULTIFONT		FALSE
 #endif
 
+// PRINT_USE_FRAME
+#ifndef PRINT_USE_FRAME
+	#warning PRINT_USE_FRAME is not defined in "msxgl_config.h"! Default value will be used: FALSE
+	#define PRINT_USE_FRAME			FALSE
+#endif
+
 //=============================================================================
 // DEFINES
 //=============================================================================
@@ -203,11 +209,18 @@ typedef struct Print_Data
 } Print_Data;
 
 #if (PRINT_USE_MULTIFONT)
-extern Print_Data* g_PrintData;
-#define PRINT_DATA (*g_PrintData)
+	extern Print_Data* g_PrintData;
+	#define PRINT_DATA (*g_PrintData)
 #else
-extern Print_Data g_PrintData;
-#define PRINT_DATA (g_PrintData)
+	extern Print_Data g_PrintData;
+	#define PRINT_DATA (g_PrintData)
+#endif
+
+#if (PRINT_USE_FRAME)
+extern UX g_PrintFrameX0; // Text frame left coordinate
+extern UY g_PrintFrameY0; // Text frame top coordinate
+extern UX g_PrintFrameX1; // Text frame right coordinate
+extern UY g_PrintFrameY1; // Text frame bottom coordinate
 #endif
 
 #if (PRINT_USE_GRAPH)
@@ -290,6 +303,34 @@ inline void Print_SetFontEx(u8 patternX, u8 patternY, u8 sizeX, u8 sizeY, u8 fir
 //   Current font information structure
 inline const Print_Data* Print_GetFontInfo() { return &PRINT_DATA;}
 
+// Function: Print_SetPositionX
+// Set cursor X coordinate.
+//
+// Parameters:
+//   X - Print cursor position X coordinate
+inline void Print_SetPositionX(UX x)
+{
+#if (PRINT_USE_FRAME)
+	PRINT_DATA.CursorX = x + g_PrintFrameX0;
+#else
+	PRINT_DATA.CursorX = x;
+#endif
+}
+
+// Function: Print_SetPositionY
+// Set cursor Y coordinate.
+//
+// Parameters:
+//   Y - Print cursor position Y coordinate
+inline void Print_SetPositionY(UY y)
+{
+#if (PRINT_USE_FRAME)
+	PRINT_DATA.CursorY = y + g_PrintFrameY0;
+#else
+	PRINT_DATA.CursorY = y;
+#endif
+}
+
 // Function: Print_SetPosition
 // Set cursor position.
 //
@@ -298,23 +339,9 @@ inline const Print_Data* Print_GetFontInfo() { return &PRINT_DATA;}
 //   Y - Print cursor position Y coordinate
 inline void Print_SetPosition(UX x, UY y)
 {
-	PRINT_DATA.CursorX = x;
-	PRINT_DATA.CursorY = y;
+	Print_SetPositionX(x);
+	Print_SetPositionY(y);
 }
-
-// Function: Print_SetPositionX
-// Set cursor X coordinate.
-//
-// Parameters:
-//   X - Print cursor position X coordinate
-inline void Print_SetPositionX(UX x) { PRINT_DATA.CursorX = x; }
-
-// Function: Print_SetPositionY
-// Set cursor Y coordinate.
-//
-// Parameters:
-//   Y - Print cursor position Y coordinate
-inline void Print_SetPositionY(UY y) { PRINT_DATA.CursorY = y; }
 
 // Function: Print_SetCharSize
 // Set character size.
@@ -439,6 +466,49 @@ inline void Print_SetSpriteID(u8 id) { PRINT_DATA.SpriteID = id; }
 
 #endif
 
+//-----------------------------------------------------------------------------
+// Group: Frame
+// Handle print frame to keep text into a defined window.
+// PRINT_USE_FRAME config option must be set to TRUE to use those functions.
+//-----------------------------------------------------------------------------
+#if (PRINT_USE_FRAME)
+
+// Function: Print_SetFrame
+// Set print frame dimension and move the cursor to the frame top-left corner
+//
+// Parameters:
+//   x - X coordinate 
+//   y - Y coordinate 
+//   w - Width 
+//   h - Height 
+inline void Print_SetFrame(UX x, UY y, UX w, UY h)
+{
+	g_PrintFrameX0 = x;
+	g_PrintFrameY0 = y;
+	g_PrintFrameX1 = x + w - 1;
+	g_PrintFrameY1 = y + h - 1;
+	Print_SetPosition(0, 0);
+}
+
+// Function: Print_DisableFrame
+// Disable print frame
+inline void Print_DisableFrame() { g_PrintFrameX0 = 0; g_PrintFrameY0 = 0; g_PrintFrameX1 = (UX)-1; g_PrintFrameY1 = (UY)-1; }
+
+// Function: Print_IsFramed
+// Tell if a frame is currently active or not
+//
+// Return:
+//   TRUE if a frame is active, FALSE otherwise
+inline bool Print_IsFramed() { return (g_PrintFrameX0 != 0) || (g_PrintFrameY0 != 0) || (g_PrintFrameX1 != (UX)-1) || (g_PrintFrameY1 != (UY)-1); }
+
+// Function: Print_ClearFrame
+// Clear the whole frame and move the cursor to the frame top-left corner
+//
+// Parameters:
+//   val - Value to be used for frame cleaning: color index in bitmap mode, character index in text mode
+void Print_ClearFrame(u8 val);
+
+#endif
 
 //-----------------------------------------------------------------------------
 // Group: Draw
@@ -514,24 +584,40 @@ void Print_DrawInt(i32 value);
 void Print_DrawInt(i16 value);
 #endif
 
-// Function: Print_Space
-// Print space.
-inline void Print_Space() { PRINT_DATA.CursorX += PRINT_W(PRINT_DATA.UnitX); }
-
-// Function: Print_Tab
-// Print tabulation.
-inline void Print_Tab()
-{
-	PRINT_DATA.CursorX += PRINT_W(PRINT_DATA.UnitX) + PRINT_DATA.TabSize - 1;
-	PRINT_DATA.CursorX &= ~(PRINT_DATA.TabSize - 1);
-}
-
 // Function: Print_Return
 // Print return.
 inline void Print_Return()
 {
+#if (PRINT_USE_FRAME)
+	PRINT_DATA.CursorX = g_PrintFrameX0;
+#else
 	PRINT_DATA.CursorX = 0;
+#endif
 	PRINT_DATA.CursorY += PRINT_H(PRINT_DATA.UnitY);
+}
+
+// Function: Print_Space
+// Print space.
+inline void Print_Space()
+{
+	PRINT_DATA.CursorX += PRINT_W(PRINT_DATA.UnitX);
+#if (PRINT_USE_FRAME)
+	if (PRINT_DATA.CursorX > g_PrintFrameX1)
+		Print_Return();
+#endif
+}
+
+// Function: Print_Tab
+// Print tabulation.
+// The print frame is not handled for alignment: tabulations are aligned on the screen columns, not on the frame left border.
+inline void Print_Tab()
+{
+	PRINT_DATA.CursorX += PRINT_W(PRINT_DATA.UnitX) + PRINT_DATA.TabSize - 1;
+	PRINT_DATA.CursorX &= ~(PRINT_DATA.TabSize - 1);
+#if (PRINT_USE_FRAME)
+	if (PRINT_DATA.CursorX > g_PrintFrameX1)
+		Print_Return();
+#endif
 }
 
 //.............................................................................
@@ -570,6 +656,7 @@ void Print_Clear();
 
 // Function: Print_Backspace
 // Clear X character back from current cursor position.
+// The print frame is not handled: the cursor can move back before the frame left border.
 //
 // Parameters:
 //   num - Number of character to clear
@@ -719,7 +806,7 @@ void Print_SetShadow(bool enable, i8 offsetX, i8 offsetY, u8 color);
 //   enable - TRUE to enable shadow effect, FALSE to disable.
 void Print_EnableShadow(bool enable);
 
-#if (PRINT_USE_2_PASS_FX)
+	#if (PRINT_USE_2_PASS_FX)
 // Function: Print_DrawTextShadow
 // Print a character string with shadow FX using 2 pass rendering (to have clean shadow over all characters).
 // This function requires PRINT_USE_2_PASS_FX and PRINT_USE_FX_SHADOW compile options to be set to TRUE.
@@ -730,7 +817,7 @@ void Print_EnableShadow(bool enable);
 //   offsetY - Shadow position offset (X coordinate).
 //   color   - Shadow color.
 void Print_DrawTextShadow(const c8* string, i8 offsetX, i8 offsetY, u8 color);
-#endif // (PRINT_USE_2_PASS_FX)
+	#endif // (PRINT_USE_2_PASS_FX)
 #endif // (PRINT_USE_FX_SHADOW)
 
 //.............................................................................
@@ -755,7 +842,7 @@ void Print_SetOutline(bool enable, u8 color);
 //   enable - TRUE to enable outline effect, FALSE to disable.
 void Print_EnableOutline(bool enable);
 
-#if (PRINT_USE_2_PASS_FX)
+	#if (PRINT_USE_2_PASS_FX)
 // Function: Print_DrawTextOutline
 // Print a character string using outline FX.
 // This function requires PRINT_USE_2_PASS_FX and PRINT_USE_FX_OUTLINE compile options to be set to TRUE.
@@ -764,12 +851,13 @@ void Print_EnableOutline(bool enable);
 //   string  - Pointer to the null-terminated string to display
 //   color   - Outline color
 void Print_DrawTextOutline(const c8* string, u8 color);
-#endif // (PRINT_USE_2_PASS_FX)
+	#endif // (PRINT_USE_2_PASS_FX)
 #endif // (PRINT_USE_FX_OUTLINE)
 
 //-----------------------------------------------------------------------------
 // Group: Graph
-// Boxes draw functions
+// Boxes draw functions.
+// PRINT_USE_GRAPH config option must be set to TRUE to use those functions.
 //-----------------------------------------------------------------------------
 #if (PRINT_USE_GRAPH)
 

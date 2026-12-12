@@ -218,6 +218,7 @@
 #define PRINT_USE_FORMAT			TRUE	// Add printf type function
 #define PRINT_USE_32B				FALSE	// Allow to print 32-bits integers
 #define PRINT_USE_MULTIFONT			FALSE	// Use multiple fonts (each one with its own data structure)
+#define PRINT_USE_FRAME				FALSE	// Use print frame to keep text into a defined window
 #define PRINT_SKIP_SPACE			FALSE	// Skill space character
 #define PRINT_COLOR_NUM				1		// 1 color per line
 // Character width

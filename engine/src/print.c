@@ -16,9 +16,9 @@
 //-----------------------------------------------------------------------------
 
 #if (PRINT_WIDTH == PRINT_WIDTH_6)
-	#define DATA_LEN 6
+	#define DATA_LEN				6
 #else
-	#define DATA_LEN 8
+	#define DATA_LEN				8
 #endif
 
 //-----------------------------------------------------------------------------
@@ -68,6 +68,13 @@ extern u16 g_HeapStartAddress;
 Print_Data* g_PrintData;
 #else
 Print_Data g_PrintData;
+#endif
+
+#if (PRINT_USE_FRAME)
+UX g_PrintFrameX0 = 0; // Text frame left coordinate
+UY g_PrintFrameY0 = 0; // Text frame top coordinate
+UX g_PrintFrameX1 = (UX)-1; // Text frame right coordinate
+UY g_PrintFrameY1 = (UY)-1; // Text frame bottom coordinate
 #endif
 
 
@@ -120,16 +127,16 @@ u8 Print_SplitColor(u8 color)
 	switch (VDP_GetMode())
 	{
 	#if (VDP_USE_MODE_G4)
-		case VDP_MODE_GRAPHIC4: return color & 0x0F;
+	case VDP_MODE_GRAPHIC4: return color & 0x0F;
 	#endif
 	#if (VDP_USE_MODE_G5)
-		case VDP_MODE_GRAPHIC5: return color & 0x03;
+	case VDP_MODE_GRAPHIC5: return color & 0x03;
 	#endif
 	#if (VDP_USE_MODE_G6)
-		case VDP_MODE_GRAPHIC6: return color & 0x0F;
+	case VDP_MODE_GRAPHIC6: return color & 0x0F;
 	#endif
 	#if (VDP_USE_MODE_G7)
-		case VDP_MODE_GRAPHIC7: return color;
+	case VDP_MODE_GRAPHIC7: return color;
 	#endif
 	}
 	return color;
@@ -141,16 +148,16 @@ u8 Print_MergeColor(u8 color)
 	switch (VDP_GetMode())
 	{
 	#if (VDP_USE_MODE_G4)
-		case VDP_MODE_GRAPHIC4: return (color & 0x0F) << 4 | (color & 0x0F);
+	case VDP_MODE_GRAPHIC4: return (color & 0x0F) << 4 | (color & 0x0F);
 	#endif
 	#if (VDP_USE_MODE_G5)
-		case VDP_MODE_GRAPHIC5: return (color & 0x03) << 6 | (color & 0x03) << 4 | (color & 0x03) << 2 | (color & 0x03);
+	case VDP_MODE_GRAPHIC5: return (color & 0x03) << 6 | (color & 0x03) << 4 | (color & 0x03) << 2 | (color & 0x03);
 	#endif
 	#if (VDP_USE_MODE_G6)
-		case VDP_MODE_GRAPHIC6: return (color & 0x0F) << 4 | (color & 0x0F);
+	case VDP_MODE_GRAPHIC6: return (color & 0x0F) << 4 | (color & 0x0F);
 	#endif
 	#if (VDP_USE_MODE_G7)
-		case VDP_MODE_GRAPHIC7: return color;
+	case VDP_MODE_GRAPHIC7: return color;
 	#endif
 	}
 	return color;
@@ -169,44 +176,44 @@ bool Print_Initialize()
 {
 	Print_SetColor(0xF, 0x0);
 	Print_SetPosition(0, 0);
-	#if (PRINT_USE_FX_SHADOW)
-		Print_EnableShadow(FALSE);
-	#endif
-	#if (PRINT_USE_FX_OUTLINE)
-		Print_EnableOutline(FALSE);
-	#endif
+#if (PRINT_USE_FX_SHADOW)
+	Print_EnableShadow(FALSE);
+#endif
+#if (PRINT_USE_FX_OUTLINE)
+	Print_EnableOutline(FALSE);
+#endif
 
 	switch (VDP_GetMode()) // Screen mode specific initialization
 	{
-	#if (VDP_USE_MODE_T1)
+#if (VDP_USE_MODE_T1)
 		case VDP_MODE_TEXT1:		// 40 characters per line of text, one colour for each character
 			Print_SetTabSize(3);
 			PRINT_DATA.ScreenWidth = 40;
 			break;
-	#endif
-	#if (VDP_USE_MODE_MC)
+#endif
+#if (VDP_USE_MODE_MC)
 		case VDP_MODE_MULTICOLOR:	// pseudo-graphic, one character divided into four block
 			break;
-	#endif
-	#if (VDP_USE_MODE_G1)
+#endif
+#if (VDP_USE_MODE_G1)
 		case VDP_MODE_GRAPHIC1:		// 32 characters per one line of text, the COLOURed character available
 			Print_SetTabSize(3);
 			PRINT_DATA.ScreenWidth = 32;
 			break;
-	#endif
-	#if (VDP_USE_MODE_G2)
+#endif
+#if (VDP_USE_MODE_G2)
 		case VDP_MODE_GRAPHIC2:		// 256 x 192, the colour is specififed for each 8 dots
 			Print_SetTabSize(3);
 			PRINT_DATA.ScreenWidth = 32;
 			break;
-	#endif
-	#if (VDP_USE_MODE_T2)
+#endif
+#if (VDP_USE_MODE_T2)
 		case VDP_MODE_TEXT2:		// 80 characters per line of text, character blinkable selection
 			Print_SetTabSize(3);
 			PRINT_DATA.ScreenWidth = 80;
 			break;
-	#endif
-	#if (VDP_USE_MODE_G3)
+#endif
+#if (VDP_USE_MODE_G3)
 		#if (VDP_USE_UNDOCUMENTED)
 		case VDP_MODE_GRAPHIC3_MIRROR_0:
 		case VDP_MODE_GRAPHIC3_MIRROR_01:
@@ -216,33 +223,33 @@ bool Print_Initialize()
 			Print_SetTabSize(3);
 			PRINT_DATA.ScreenWidth = 32;
 			break;
-	#endif
-	#if (VDP_USE_MODE_G4)
+#endif
+#if (VDP_USE_MODE_G4)
 		case VDP_MODE_GRAPHIC4:		// 256 x 212; 16 colours are available for each dot
 			Print_SetTabSize(PRINT_TAB_SIZE);
 			PRINT_DATA.ScreenWidth = 256;
 			break;
-	#endif
-	#if (VDP_USE_MODE_G5)
+#endif
+#if (VDP_USE_MODE_G5)
 		case VDP_MODE_GRAPHIC5:		// 512 x 212; 4 colours are available for each dot
 			Print_SetTabSize(PRINT_TAB_SIZE);
 			Print_SetColor(0x03, 0x0);
 			PRINT_DATA.ScreenWidth = 512;
 			break;
-	#endif
-	#if (VDP_USE_MODE_G6)
+#endif
+#if (VDP_USE_MODE_G6)
 		case VDP_MODE_GRAPHIC6:		// 512 x 212; 16 colours are available for each dot
 			Print_SetTabSize(PRINT_TAB_SIZE);
 			PRINT_DATA.ScreenWidth = 512;
 			break;
-	#endif
-	#if (VDP_USE_MODE_G7)
+#endif
+#if (VDP_USE_MODE_G7)
 		case VDP_MODE_GRAPHIC7:		// 256 x 212; 256 colours are available for each dot
 			Print_SetTabSize(PRINT_TAB_SIZE);
 			Print_SetColor(0xFF, 0x0);
 			PRINT_DATA.ScreenWidth = 256;
 			break;
-	#endif
+#endif
 	default:
 		// Screen mode not (yet) supported!
 		return FALSE;
@@ -261,74 +268,74 @@ void Print_SetMode(u8 mode)
 
 	switch (PRINT_DATA.SourceMode)
 	{
-	#if (PRINT_USE_BITMAP)
+#if (PRINT_USE_BITMAP)
 		case PRINT_MODE_BITMAP:
 		{
 			switch (VDP_GetMode()) // Screen mode specific initialization
 			{
-			#if (VDP_USE_MODE_G5)
+	#if (VDP_USE_MODE_G5)
 				case VDP_MODE_GRAPHIC5:
 					PRINT_DATA.DrawChar = DrawChar_2B;
 					break;
-			#endif
-			#if (VDP_USE_MODE_G4 || VDP_USE_MODE_G6)
+	#endif
+	#if (VDP_USE_MODE_G4 || VDP_USE_MODE_G6)
 				case VDP_MODE_GRAPHIC4:
 				case VDP_MODE_GRAPHIC6:
 					PRINT_DATA.DrawChar = DrawChar_4B;
 					break;
-			#endif
-			#if (VDP_USE_MODE_G7)
+	#endif
+	#if (VDP_USE_MODE_G7)
 				case VDP_MODE_GRAPHIC7:
 					PRINT_DATA.DrawChar = DrawChar_8B; 
 					break;
-			#endif
+	#endif
 			}
 			break;
 		}
-		#if (VDP_USE_MODE_G4 || VDP_USE_MODE_G5 || VDP_USE_MODE_G6 || VDP_USE_MODE_G7)
+	#if (VDP_USE_MODE_G4 || VDP_USE_MODE_G5 || VDP_USE_MODE_G6 || VDP_USE_MODE_G7)
 		case PRINT_MODE_BITMAP_TRANS:
 		{
 			PRINT_DATA.DrawChar = DrawChar_Trans;
 			break;
 		}
-		#endif
 	#endif
-	#if (PRINT_USE_VRAM)
+#endif
+#if (PRINT_USE_VRAM)
 		case PRINT_MODE_BITMAP_VRAM:
 		case PRINT_MODE_BITMAP_VRAM_TRANS:
 		{
 			switch (VDP_GetMode()) // Screen mode specific initialization
 			{
-			#if (VDP_USE_MODE_G4 || VDP_USE_MODE_G7)
+	#if (VDP_USE_MODE_G4 || VDP_USE_MODE_G7)
 				case VDP_MODE_GRAPHIC4:
 				case VDP_MODE_GRAPHIC7:
 					PRINT_DATA.DrawChar = DrawChar_VRAM256;
 					break;
-			#endif
-			#if (VDP_USE_MODE_G5 || VDP_USE_MODE_G6)
+	#endif
+	#if (VDP_USE_MODE_G5 || VDP_USE_MODE_G6)
 				case VDP_MODE_GRAPHIC5:
 				case VDP_MODE_GRAPHIC6:
 					PRINT_DATA.DrawChar = DrawChar_VRAM512;
 					break;
-			#endif
+	#endif
 			};
 			break;
 		}
-	#endif
-	#if (PRINT_USE_SPRITE)
+#endif
+#if (PRINT_USE_SPRITE)
 		case PRINT_MODE_SPRITE:
 		{
 			PRINT_DATA.DrawChar = DrawChar_Sprite;
 			break;
 		}
-	#endif
-	#if (PRINT_USE_TEXT)
+#endif
+#if (PRINT_USE_TEXT)
 		case PRINT_MODE_TEXT:
 		{
 			PRINT_DATA.DrawChar = DrawChar_Layout;
 			break;
 		}
-	#endif
+#endif
 	};
 }
 
@@ -408,57 +415,57 @@ void Print_SetColor(u8 text, u8 bg)
 {
 	if (VDP_IsBitmapMode(VDP_GetMode())) // Bitmap mode
 	{
-		#if ((PRINT_USE_BITMAP) || (PRINT_USE_SPRITE))
+#if ((PRINT_USE_BITMAP) || (PRINT_USE_SPRITE))
 			u8 t = text;
-			#if (PRINT_USE_VALIDATOR)
+	#if (PRINT_USE_VALIDATOR)
 				t = Print_SplitColor(t);
-			#endif
-			#if (PRINT_COLOR_NUM == 1)
+	#endif
+	#if (PRINT_COLOR_NUM == 1)
 				PRINT_DATA.TextColor = t;
-			#else // if (PRINT_COLOR_NUM > 1)
+	#else // if (PRINT_COLOR_NUM > 1)
 				for (u8 i = 0; i < PRINT_COLOR_NUM; ++i)
 				{
 					PRINT_DATA.TextColor[i] = t;
 				}
-			#endif
+	#endif
 			
 			u8 b = bg;
-			#if (PRINT_USE_VALIDATOR)
+	#if (PRINT_USE_VALIDATOR)
 				b = Print_SplitColor(b);
-			#endif
+	#endif
 			PRINT_DATA.BGColor = b;
 
 			Print_InitColorBuffer(t, b);
-		#endif
+#endif
 	}
 	else // Text mode
 	{
-		#if (PRINT_USE_TEXT)
+#if (PRINT_USE_TEXT)
 			u8 col = text << 4 | bg;
 			switch (VDP_GetMode())
 			{
-			#if (VDP_USE_MODE_T1)
+	#if (VDP_USE_MODE_T1)
 				case VDP_MODE_TEXT1:		// 40 characters per line of text, one colour for each character
-			#endif
-			#if (VDP_USE_MODE_T2)
+	#endif
+	#if (VDP_USE_MODE_T2)
 				case VDP_MODE_TEXT2:		// 80 characters per line of text, character blinkable selection
-			#endif
-			#if (VDP_USE_MODE_T1 || VDP_USE_MODE_T2)
+	#endif
+	#if (VDP_USE_MODE_T1 || VDP_USE_MODE_T2)
 					VDP_SetColor(col);
 					break;
-			#endif
-			#if (VDP_USE_MODE_G1)
+	#endif
+	#if (VDP_USE_MODE_G1)
 				case VDP_MODE_GRAPHIC1:		// 32 characters per one line of text, the COLOURed character available
 					VDP_FillVRAM(col, g_ScreenColorLow, 0, 32);
 					break;
-			#endif
-			#if (VDP_USE_MODE_G2)
+	#endif
+	#if (VDP_USE_MODE_G2)
 				case VDP_MODE_GRAPHIC2:		// 256 x 192, the colour is specififed for each 8 dots
-			#endif
-			#if (VDP_USE_MODE_G3)
+	#endif
+	#if (VDP_USE_MODE_G3)
 				case VDP_MODE_GRAPHIC3:		// GRAPHIC 2 which can use sprite mode 2
-			#endif
-			#if (VDP_USE_MODE_G2 || VDP_USE_MODE_G3)
+	#endif
+	#if (VDP_USE_MODE_G2 || VDP_USE_MODE_G3)
 				{
 					u16 dst = (u16)g_ScreenColorLow + PRINT_DATA.PatternOffset * 8;
 					VDP_FillVRAM(col, dst, 0, PRINT_DATA.CharCount * 8);
@@ -468,9 +475,9 @@ void Print_SetColor(u8 text, u8 bg)
 					VDP_FillVRAM(col, dst, 0, PRINT_DATA.CharCount * 8);
 					break;
 				}
-			#endif
+	#endif
 			};
-		#endif
+#endif
 	}
 }
 
@@ -481,43 +488,43 @@ void Print_SetColorShade(const u8* shade)
 {
 	if (VDP_IsBitmapMode(VDP_GetMode())) // Bitmap mode
 	{
-		#if ((PRINT_USE_BITMAP) || (PRINT_USE_SPRITE))
-			for (u8 i = 0; i < PRINT_COLOR_NUM; ++i)
-			{
-				u8 t = shade[i];
-				#if (PRINT_USE_VALIDATOR)
-					t = Print_SplitColor(t);
-				#endif
-				PRINT_DATA.TextColor[i] = t;
-			}
-		#endif
+	#if ((PRINT_USE_BITMAP) || (PRINT_USE_SPRITE))
+		for (u8 i = 0; i < PRINT_COLOR_NUM; ++i)
+		{
+			u8 t = shade[i];
+			#if (PRINT_USE_VALIDATOR)
+				t = Print_SplitColor(t);
+			#endif
+			PRINT_DATA.TextColor[i] = t;
+		}
+	#endif
 	}
 	else // Text mode
 	{
-		#if (PRINT_USE_TEXT)
-			switch (VDP_GetMode())
-			{
-			#if (VDP_USE_MODE_G2)
-				case VDP_MODE_GRAPHIC2:		// 256 x 192, the colour is specififed for each 8 dots
-			#endif
-			#if (VDP_USE_MODE_G3)
-				case VDP_MODE_GRAPHIC3:		// GRAPHIC 2 which can use sprite mode 2
-			#endif
-			#if (VDP_USE_MODE_G2 || VDP_USE_MODE_G3)
-				{
-					u16 dst = (u16)g_ScreenColorLow + PRINT_DATA.PatternOffset * 8;
-					for (u8 i = 0; i < PRINT_DATA.CharCount; ++i)
-					{
-						VDP_WriteVRAM(shade, dst,           0, 8);
-						VDP_WriteVRAM(shade, dst + 256 * 8, 0, 8);
-						VDP_WriteVRAM(shade, dst + 512 * 8, 0, 8);
-						dst += 8;
-					}
-					break;
-				}
-			#endif
-			};
+	#if (PRINT_USE_TEXT)
+		switch (VDP_GetMode())
+		{
+		#if (VDP_USE_MODE_G2)
+			case VDP_MODE_GRAPHIC2:		// 256 x 192, the colour is specififed for each 8 dots
 		#endif
+		#if (VDP_USE_MODE_G3)
+			case VDP_MODE_GRAPHIC3:		// GRAPHIC 2 which can use sprite mode 2
+		#endif
+		#if (VDP_USE_MODE_G2 || VDP_USE_MODE_G3)
+			{
+				u16 dst = (u16)g_ScreenColorLow + PRINT_DATA.PatternOffset * 8;
+				for (u8 i = 0; i < PRINT_DATA.CharCount; ++i)
+				{
+					VDP_WriteVRAM(shade, dst,           0, 8);
+					VDP_WriteVRAM(shade, dst + 256 * 8, 0, 8);
+					VDP_WriteVRAM(shade, dst + 512 * 8, 0, 8);
+					dst += 8;
+				}
+				break;
+			}
+		#endif
+		};
+	#endif
 	}
 }
 #endif
@@ -606,16 +613,16 @@ void DrawChar_8B(u8 chr)
 	u16* l = (u16*)g_HeapStartAddress;
 	for (u8 j = 0; j < PRINT_H(PRINT_DATA.PatternY); ++j) // Unpack each 6/8-bits line to buffer and send it to VRAM
 	{
-		#if (PRINT_COLOR_NUM > 1)
-			Print_InitColorBuffer(PRINT_DATA.TextColor[j], PRINT_DATA.BGColor);
-		#endif // (PRINT_COLOR_NUM > 1)
+	#if (PRINT_COLOR_NUM > 1)
+		Print_InitColorBuffer(PRINT_DATA.TextColor[j], PRINT_DATA.BGColor);
+	#endif // (PRINT_COLOR_NUM > 1)
 		u8 f = patterns[j];
 		*l++ = ((u16*)PRINT_DATA.Buffer)[f >> 6];
 		*l++ = ((u16*)PRINT_DATA.Buffer)[(f >> 4) & 0x03];
 		*l++ = ((u16*)PRINT_DATA.Buffer)[(f >> 2) & 0x03];
-		#if (PRINT_WIDTH != PRINT_WIDTH_6)
-			*l++ = ((u16*)PRINT_DATA.Buffer)[f & 0x03];
-		#endif
+	#if (PRINT_WIDTH != PRINT_WIDTH_6)
+		*l++ = ((u16*)PRINT_DATA.Buffer)[f & 0x03];
+	#endif
 	}
 	VDP_CommandHMMC((u8*)g_HeapStartAddress, PRINT_DATA.CursorX, PRINT_DATA.CursorY, DATA_LEN, PRINT_H(PRINT_DATA.PatternY));
 }
@@ -630,21 +637,21 @@ void DrawChar_4B(u8 chr)
 {
 	const u8* patterns = PRINT_DATA.FontAddr + chr * PRINT_H(PRINT_DATA.PatternY); // Get character patterns' base address
 	#if (PRINT_USE_VALIDATOR)
-		chr = Print_ValidatePattern(chr, &patterns);
+	chr = Print_ValidatePattern(chr, &patterns);
 	#endif
 	u8* l = (u8*)g_HeapStartAddress;
 	for (u8 j = 0; j < PRINT_H(PRINT_DATA.PatternY); ++j) // Unpack each 6/8-bits line to buffer and send it to VRAM
 	{
-		#if (PRINT_COLOR_NUM > 1)
-			Print_InitColorBuffer(PRINT_DATA.TextColor[j], PRINT_DATA.BGColor);
-		#endif // (PRINT_COLOR_NUM > 1)
+	#if (PRINT_COLOR_NUM > 1)
+		Print_InitColorBuffer(PRINT_DATA.TextColor[j], PRINT_DATA.BGColor);
+	#endif // (PRINT_COLOR_NUM > 1)
 		u8 f = patterns[j];
 		*l++ = PRINT_DATA.Buffer[f >> 6];
 		*l++ = PRINT_DATA.Buffer[(f >> 4) & 0x03];
 		*l++ = PRINT_DATA.Buffer[(f >> 2) & 0x03];
-		#if (PRINT_WIDTH != PRINT_WIDTH_6)
-			*l++ = PRINT_DATA.Buffer[f & 0x03];
-		#endif
+	#if (PRINT_WIDTH != PRINT_WIDTH_6)
+		*l++ = PRINT_DATA.Buffer[f & 0x03];
+	#endif
 	}
 	VDP_CommandHMMC((u8*)g_HeapStartAddress, PRINT_DATA.CursorX, PRINT_DATA.CursorY, DATA_LEN, PRINT_H(PRINT_DATA.PatternY));
 }
@@ -658,15 +665,15 @@ void DrawChar_4B(u8 chr)
 void DrawChar_2B(u8 chr)
 {
 	const u8* patterns = PRINT_DATA.FontAddr + chr * PRINT_H(PRINT_DATA.PatternY); // Get character patterns' base address
-	#if (PRINT_USE_VALIDATOR)
-		chr = Print_ValidatePattern(chr, &patterns);
-	#endif
+#if (PRINT_USE_VALIDATOR)
+	chr = Print_ValidatePattern(chr, &patterns);
+#endif
 	u8* l = (u8*)g_HeapStartAddress;
 	for (u8 j = 0; j < PRINT_H(PRINT_DATA.PatternY); ++j) // Unpack each 6/8-bits line to buffer and send it to VRAM
 	{
-		#if (PRINT_COLOR_NUM > 1)
-			Print_InitColorBuffer(PRINT_DATA.TextColor[j], PRINT_DATA.BGColor);
-		#endif // (PRINT_COLOR_NUM > 1)
+	#if (PRINT_COLOR_NUM > 1)
+		Print_InitColorBuffer(PRINT_DATA.TextColor[j], PRINT_DATA.BGColor);
+	#endif // (PRINT_COLOR_NUM > 1)
 		u8 f = patterns[j];
 		*l++ = PRINT_DATA.Buffer[f >> 4];
 		*l++ = PRINT_DATA.Buffer[f & 0x0F];
@@ -682,57 +689,57 @@ void DrawChar_Trans(u8 chr)
 {
 	const u8* patterns = PRINT_DATA.FontAddr + chr * PRINT_H(PRINT_DATA.PatternY); // Get character patterns' base address
 	#if (PRINT_USE_VALIDATOR)
-		chr = Print_ValidatePattern(chr, &patterns);
+	chr = Print_ValidatePattern(chr, &patterns);
 	#endif
 	#if (PRINT_USE_FX_SHADOW)
-		if (PRINT_DATA.FX & PRINT_FX_SHADOW)
+	if (PRINT_DATA.FX & PRINT_FX_SHADOW)
+	{
+		g_VDP_Command.DY = PRINT_DATA.CursorY + PRINT_DATA.ShadowOffsetY - 3;
+		g_VDP_Command.CLR = PRINT_DATA.ShadowColor;
+		g_VDP_Command.ARG = 0;
+		g_VDP_Command.CMD = VDP_CMD_PSET + 0;
+		for (u8 j = 0; j < PRINT_H(PRINT_DATA.PatternY); ++j)
 		{
-			g_VDP_Command.DY = PRINT_DATA.CursorY + PRINT_DATA.ShadowOffsetY - 3;
-			g_VDP_Command.CLR = PRINT_DATA.ShadowColor;
-			g_VDP_Command.ARG = 0;
-			g_VDP_Command.CMD = VDP_CMD_PSET + 0;
-			for (u8 j = 0; j < PRINT_H(PRINT_DATA.PatternY); ++j)
-			{
-				g_VDP_Command.DX = PRINT_DATA.CursorX + PRINT_DATA.ShadowOffsetX - 3;
-				
-				u8 f = patterns[j];
-				if (f & BIT_7) VDP_CommandSetupR36(); g_VDP_Command.DX++;
-				if (f & BIT_6) VDP_CommandSetupR36(); g_VDP_Command.DX++;
-				if (f & BIT_5) VDP_CommandSetupR36(); g_VDP_Command.DX++;
-				if (f & BIT_4) VDP_CommandSetupR36(); g_VDP_Command.DX++;
-				if (f & BIT_3) VDP_CommandSetupR36(); g_VDP_Command.DX++;
-				if (f & BIT_2) VDP_CommandSetupR36(); g_VDP_Command.DX++;
-				if (f & BIT_1) VDP_CommandSetupR36(); g_VDP_Command.DX++;
-				if (f & BIT_0) VDP_CommandSetupR36();
-				g_VDP_Command.DY++;
-			}
+			g_VDP_Command.DX = PRINT_DATA.CursorX + PRINT_DATA.ShadowOffsetX - 3;
+			
+			u8 f = patterns[j];
+			if (f & BIT_7) VDP_CommandSetupR36(); g_VDP_Command.DX++;
+			if (f & BIT_6) VDP_CommandSetupR36(); g_VDP_Command.DX++;
+			if (f & BIT_5) VDP_CommandSetupR36(); g_VDP_Command.DX++;
+			if (f & BIT_4) VDP_CommandSetupR36(); g_VDP_Command.DX++;
+			if (f & BIT_3) VDP_CommandSetupR36(); g_VDP_Command.DX++;
+			if (f & BIT_2) VDP_CommandSetupR36(); g_VDP_Command.DX++;
+			if (f & BIT_1) VDP_CommandSetupR36(); g_VDP_Command.DX++;
+			if (f & BIT_0) VDP_CommandSetupR36();
+			g_VDP_Command.DY++;
 		}
+	}
 	#endif
 	#if (PRINT_USE_FX_OUTLINE)
-		if (PRINT_DATA.FX & PRINT_FX_OUTLINE)
+	if (PRINT_DATA.FX & PRINT_FX_OUTLINE)
+	{
+		g_VDP_Command.DY = PRINT_DATA.CursorY - 1;
+		g_VDP_Command.NX = 3;
+		g_VDP_Command.NY = 3;
+		g_VDP_Command.CLR = PRINT_DATA.OutlineColor;
+		g_VDP_Command.ARG = 0;
+		g_VDP_Command.CMD = (u8)(VDP_CMD_LMMV + 0);
+		for (u8 j = 0; j < PRINT_H(PRINT_DATA.PatternY); ++j)
 		{
-			g_VDP_Command.DY = PRINT_DATA.CursorY - 1;
-			g_VDP_Command.NX = 3;
-			g_VDP_Command.NY = 3;
-			g_VDP_Command.CLR = PRINT_DATA.OutlineColor;
-			g_VDP_Command.ARG = 0;
-			g_VDP_Command.CMD = (u8)(VDP_CMD_LMMV + 0);
-			for (u8 j = 0; j < PRINT_H(PRINT_DATA.PatternY); ++j)
-			{
-				g_VDP_Command.DX = PRINT_DATA.CursorX - 1;
-				
-				u8 f = patterns[j];
-				if (f & BIT_7) VDP_CommandSetupR36(); g_VDP_Command.DX++;
-				if (f & BIT_6) VDP_CommandSetupR36(); g_VDP_Command.DX++;
-				if (f & BIT_5) VDP_CommandSetupR36(); g_VDP_Command.DX++;
-				if (f & BIT_4) VDP_CommandSetupR36(); g_VDP_Command.DX++;
-				if (f & BIT_3) VDP_CommandSetupR36(); g_VDP_Command.DX++;
-				if (f & BIT_2) VDP_CommandSetupR36(); g_VDP_Command.DX++;
-				if (f & BIT_1) VDP_CommandSetupR36(); g_VDP_Command.DX++;
-				if (f & BIT_0) VDP_CommandSetupR36();
-				g_VDP_Command.DY++;
-			}
+			g_VDP_Command.DX = PRINT_DATA.CursorX - 1;
+			
+			u8 f = patterns[j];
+			if (f & BIT_7) VDP_CommandSetupR36(); g_VDP_Command.DX++;
+			if (f & BIT_6) VDP_CommandSetupR36(); g_VDP_Command.DX++;
+			if (f & BIT_5) VDP_CommandSetupR36(); g_VDP_Command.DX++;
+			if (f & BIT_4) VDP_CommandSetupR36(); g_VDP_Command.DX++;
+			if (f & BIT_3) VDP_CommandSetupR36(); g_VDP_Command.DX++;
+			if (f & BIT_2) VDP_CommandSetupR36(); g_VDP_Command.DX++;
+			if (f & BIT_1) VDP_CommandSetupR36(); g_VDP_Command.DX++;
+			if (f & BIT_0) VDP_CommandSetupR36();
+			g_VDP_Command.DY++;
 		}
+	}
 	#endif
 	#if (PRINT_USE_2_PASS_FX)
 	if (PRINT_DATA.FX & PRINT_FX_ONLY)
@@ -742,14 +749,14 @@ void DrawChar_Trans(u8 chr)
 	g_VDP_Command.DY = PRINT_DATA.CursorY;
 	g_VDP_Command.ARG = 0;
 	g_VDP_Command.CMD = VDP_CMD_PSET + 0;
-	#if (PRINT_COLOR_NUM == 1)
-		g_VDP_Command.CLR = PRINT_DATA.TextColor;
-	#endif
+#if (PRINT_COLOR_NUM == 1)
+	g_VDP_Command.CLR = PRINT_DATA.TextColor;
+#endif
 	for (u8 j = 0; j < PRINT_H(PRINT_DATA.PatternY); ++j)
 	{
-		#if (PRINT_COLOR_NUM > 1)
-			g_VDP_Command.CLR = PRINT_DATA.TextColor[j];
-		#endif
+#if (PRINT_COLOR_NUM > 1)
+		g_VDP_Command.CLR = PRINT_DATA.TextColor[j];
+#endif
 		g_VDP_Command.DX = PRINT_DATA.CursorX;
 		
 		u8 f = patterns[j];
@@ -816,9 +823,9 @@ void Print_SetVRAMFont(const u8* font, UY y, u8 color, bool trans)
 // @param		chr			The character to draw
 void DrawChar_VRAM256(u8 chr)
 {
-	#if (PRINT_USE_VALIDATOR)
-		chr = Print_ValidateChar(chr);
-	#endif
+#if (PRINT_USE_VALIDATOR)
+	chr = Print_ValidateChar(chr);
+#endif
 	u8 idx = chr - PRINT_DATA.CharFirst;
 	u16 sx = (idx % PRINT_MOD256) * PRINT_W(PRINT_DATA.UnitX);		
 	u16 sy = (idx / PRINT_MOD256) * PRINT_H(PRINT_DATA.PatternY) + PRINT_DATA.FontVRAMY;
@@ -836,9 +843,9 @@ void DrawChar_VRAM256(u8 chr)
 // @param		chr			The character to draw
 void DrawChar_VRAM512(u8 chr)
 {
-	#if (PRINT_USE_VALIDATOR)
-		chr = Print_ValidateChar(chr);
-	#endif
+#if (PRINT_USE_VALIDATOR)
+	chr = Print_ValidateChar(chr);
+#endif
 	u8 idx = chr - PRINT_DATA.CharFirst;
 	u16 sx = (idx % PRINT_MOD512) * PRINT_W(PRINT_DATA.UnitX);		
 	u16 sy = (idx / PRINT_MOD512) * PRINT_H(PRINT_DATA.PatternY) + PRINT_DATA.FontVRAMY;
@@ -892,38 +899,38 @@ void Print_SetTextFont(const u8* fontData, u8 offset)
 	// Load font data to VRAM
 	const u8* src = PRINT_DATA.FontPatterns;
 	u16 dst = (u16)g_ScreenPatternLow + (offset * 8);
+#if (PRINT_USE_VALIDATOR)
+	if (fontData != NULL)
+		CopyNo8HeightFontData(src, dst, fontData[0] & 0x0F);
+	else
+#endif
+		VDP_WriteVRAM(src, dst, 0, PRINT_DATA.CharCount * 8);
+	
+	switch (VDP_GetMode())
+	{
+#if (VDP_USE_MODE_G2)
+		case VDP_MODE_GRAPHIC2:		// 256 x 192, the colour is specififed for each 8 dots
+#endif
+#if (VDP_USE_MODE_G3)
+		case VDP_MODE_GRAPHIC3:		// GRAPHIC 2 which can use sprite mode 2
+#endif
+#if (VDP_USE_MODE_G2 || VDP_USE_MODE_G3)
+		dst += 256 * 8;
 	#if (PRINT_USE_VALIDATOR)
 		if (fontData != NULL)
 			CopyNo8HeightFontData(src, dst, fontData[0] & 0x0F);
 		else
 	#endif
 		VDP_WriteVRAM(src, dst, 0, PRINT_DATA.CharCount * 8);
-	
-	switch (VDP_GetMode())
-	{
-	#if (VDP_USE_MODE_G2)
-		case VDP_MODE_GRAPHIC2:		// 256 x 192, the colour is specififed for each 8 dots
-	#endif
-	#if (VDP_USE_MODE_G3)
-		case VDP_MODE_GRAPHIC3:		// GRAPHIC 2 which can use sprite mode 2
-	#endif
-	#if (VDP_USE_MODE_G2 || VDP_USE_MODE_G3)
 		dst += 256 * 8;
-		#if (PRINT_USE_VALIDATOR)
-			if (fontData != NULL)
-				CopyNo8HeightFontData(src, dst, fontData[0] & 0x0F);
-			else
-		#endif
-			VDP_WriteVRAM(src, dst, 0, PRINT_DATA.CharCount * 8);
-		dst += 256 * 8;
-		#if (PRINT_USE_VALIDATOR)
-			if (fontData != NULL)
-				CopyNo8HeightFontData(src, dst, fontData[0] & 0x0F);
-			else
-		#endif
-			VDP_WriteVRAM(src, dst, 0, PRINT_DATA.CharCount * 8);
+	#if (PRINT_USE_VALIDATOR)
+		if (fontData != NULL)
+			CopyNo8HeightFontData(src, dst, fontData[0] & 0x0F);
+		else
+	#endif
+		VDP_WriteVRAM(src, dst, 0, PRINT_DATA.CharCount * 8);
 		break;
-	#endif
+#endif
 	};
 }
 
@@ -932,9 +939,9 @@ void Print_SetTextFont(const u8* fontData, u8 offset)
 // @param		chr			The character to draw
 void DrawChar_Layout(u8 chr)
 {
-	#if (PRINT_USE_VALIDATOR)
-		chr = Print_ValidateChar(chr);
-	#endif
+#if (PRINT_USE_VALIDATOR)
+	chr = Print_ValidateChar(chr);
+#endif
 	u8 shape = chr - PRINT_DATA.CharFirst + PRINT_DATA.PatternOffset;
 	u16 dst = (u16)g_ScreenLayoutLow + (PRINT_DATA.CursorY * PRINT_DATA.ScreenWidth) + PRINT_DATA.CursorX;
 	VDP_Poke(shape, dst, g_ScreenLayoutHigh);
@@ -966,28 +973,28 @@ void Print_SetSpriteFont(const u8* font, u8 patIdx, u8 sprtIdx)
 	Print_Initialize();
 	Print_SetMode(PRINT_MODE_SPRITE);
 
-	#if (PRINT_HEIGHT == PRINT_HEIGHT_8)
-		VDP_LoadSpritePattern(PRINT_DATA.FontPatterns, patIdx, PRINT_DATA.CharCount);
-	#else // (PRINT_HEIGHT == PRINT_HEIGHT_X)
-		u16 ram = (u16)PRINT_DATA.FontPatterns;
-		u16 vram = g_SpritePatternLow;
-		for (u16 chr = PRINT_DATA.CharFirst; chr <= PRINT_DATA.CharLast; ++chr)
+#if (PRINT_HEIGHT == PRINT_HEIGHT_8)
+	VDP_LoadSpritePattern(PRINT_DATA.FontPatterns, patIdx, PRINT_DATA.CharCount);
+#else // (PRINT_HEIGHT == PRINT_HEIGHT_X)
+	u16 ram = (u16)PRINT_DATA.FontPatterns;
+	u16 vram = g_SpritePatternLow;
+	for (u16 chr = PRINT_DATA.CharFirst; chr <= PRINT_DATA.CharLast; ++chr)
+	{
+		u16 idx = chr - PRINT_DATA.CharFirst;
+		if (PRINT_H(PRINT_DATA.PatternY) < 8)
 		{
-			u16 idx = chr - PRINT_DATA.CharFirst;
-			if (PRINT_H(PRINT_DATA.PatternY) < 8)
-			{
-				VDP_WriteVRAM((u8*)ram, vram, g_SpritePatternHigh, PRINT_H(PRINT_DATA.PatternY));
-				vram += PRINT_H(PRINT_DATA.PatternY);
-				VDP_FillVRAM(0, vram, g_SpritePatternHigh, 8 - PRINT_H(PRINT_DATA.PatternY));
-				vram += 8 - PRINT_H(PRINT_DATA.PatternY);
-			}
-			else
-			{
-				VDP_WriteVRAM((u8*)ram, vram, g_SpritePatternHigh, 8);
-				vram += 8;
-			}
-			ram += PRINT_H(PRINT_DATA.PatternY);
+			VDP_WriteVRAM((u8*)ram, vram, g_SpritePatternHigh, PRINT_H(PRINT_DATA.PatternY));
+			vram += PRINT_H(PRINT_DATA.PatternY);
+			VDP_FillVRAM(0, vram, g_SpritePatternHigh, 8 - PRINT_H(PRINT_DATA.PatternY));
+			vram += 8 - PRINT_H(PRINT_DATA.PatternY);
 		}
+		else
+		{
+			VDP_WriteVRAM((u8*)ram, vram, g_SpritePatternHigh, 8);
+			vram += 8;
+		}
+		ram += PRINT_H(PRINT_DATA.PatternY);
+	}
 	#endif
 }
 
@@ -998,11 +1005,11 @@ void Print_SetSpriteFont(const u8* font, u8 patIdx, u8 sprtIdx)
 void DrawChar_Sprite(u8 chr)
 {
 	u16 shape = chr - PRINT_DATA.CharFirst + PRINT_DATA.SpritePattern;
-	#if (PRINT_COLOR_NUM == 1)
-		VDP_SetSpriteExUniColor(PRINT_DATA.SpriteID++, PRINT_DATA.CursorX, PRINT_DATA.CursorY, shape, PRINT_DATA.TextColor);
-	#else // (PRINT_COLOR_NUM > 1)
-		VDP_SetSpriteExMultiColor(PRINT_DATA.SpriteID++, PRINT_DATA.CursorX, PRINT_DATA.CursorY, shape, PRINT_DATA.TextColor);
-	#endif
+#if (PRINT_COLOR_NUM == 1)
+	VDP_SetSpriteExUniColor(PRINT_DATA.SpriteID++, PRINT_DATA.CursorX, PRINT_DATA.CursorY, shape, PRINT_DATA.TextColor);
+#else // (PRINT_COLOR_NUM > 1)
+	VDP_SetSpriteExMultiColor(PRINT_DATA.SpriteID++, PRINT_DATA.CursorX, PRINT_DATA.CursorY, shape, PRINT_DATA.TextColor);
+#endif
 }
 
 #endif // (PRINT_USE_SPRITE)
@@ -1097,6 +1104,43 @@ void Print_DrawTextOutline(const c8* string, u8 color)
 
 //-----------------------------------------------------------------------------
 //
+// FRAME FUNCTION
+//
+//-----------------------------------------------------------------------------
+#if (PRINT_USE_FRAME)
+
+//-----------------------------------------------------------------------------
+// Clear the whole frame
+void Print_ClearFrame(u8 val)
+{
+	if (VDP_IsBitmapMode(VDP_GetMode())) // Bitmap mode
+	{
+#if (PRINT_USE_BITMAP)
+		u8 color = Print_MergeColor(val);
+		VDP_CommandHMMV(g_PrintFrameX0, g_PrintFrameY0, g_PrintFrameX1 - g_PrintFrameX0 + 1, g_PrintFrameY1 - g_PrintFrameY0 + 1, color);
+		VDP_CommandWait();
+#endif
+	}
+#if (PRINT_USE_TEXT)
+	else // Text mode
+	{
+		u8 w = g_PrintFrameX1 - g_PrintFrameX0 + 1;
+		u8 h = g_PrintFrameY1 - g_PrintFrameY0 + 1;
+		u16 addr = g_ScreenLayoutLow + (g_PrintFrameY0 * PRINT_DATA.ScreenWidth) + g_PrintFrameX0;
+		for (u8 i = 0; i < h; ++i)
+		{
+			VDP_FillVRAM(val, addr, g_ScreenLayoutHigh, w);
+			addr += PRINT_DATA.ScreenWidth;
+		}
+	}
+#endif
+	Print_SetPosition(0, 0);
+}
+
+#endif
+
+//-----------------------------------------------------------------------------
+//
 // DRAW FUNCTION
 //
 //-----------------------------------------------------------------------------
@@ -1107,48 +1151,49 @@ void Print_Clear()
 {
 	if (VDP_IsBitmapMode(VDP_GetMode())) // Bitmap mode
 	{
-		#if (PRINT_USE_BITMAP)
-			u8 color = Print_MergeColor(PRINT_DATA.BGColor);
-			VDP_CommandHMMV(0, 0, PRINT_DATA.ScreenWidth, 212, color); // @todo Check the 192/212 lines parameter
-			VDP_CommandWait();
-		#endif
+#if (PRINT_USE_BITMAP)
+		u8 color = Print_MergeColor(PRINT_DATA.BGColor);
+		VDP_CommandHMMV(0, 0, PRINT_DATA.ScreenWidth, 212, color); // @todo Check the 192/212 lines parameter
+		VDP_CommandWait();
+#endif
 	}
-	#if (PRINT_USE_TEXT)
+#if (PRINT_USE_TEXT)
 	else // Text mode
 	{
 		VDP_FillVRAM(0, g_ScreenLayoutLow, g_ScreenLayoutHigh, 24 * PRINT_DATA.ScreenWidth);
 	}
-	#endif
+#endif
 }
 
 //-----------------------------------------------------------------------------
 // Clear X character back from current cursor position
 // @param		num			Number of characters to remove
+// @note		The print frame is not handled: the cursor can move back before the frame left border.
 void Print_Backspace(u8 num)
 {
 	num;
 	if (VDP_IsBitmapMode(VDP_GetMode())) // Bitmap mode
 	{
-		#if (PRINT_USE_BITMAP)
-			u16 x = PRINT_W(PRINT_DATA.UnitX) * num;
-			if (x >  PRINT_DATA.CursorX)
-				x = 0;
-			else
-				x = PRINT_DATA.CursorX - x;
+#if (PRINT_USE_BITMAP)
+	u16 x = PRINT_W(PRINT_DATA.UnitX) * num;
+	if (x >  PRINT_DATA.CursorX)
+		x = 0;
+	else
+		x = PRINT_DATA.CursorX - x;
 
-			u8 color = Print_MergeColor(PRINT_DATA.BGColor);
-			VDP_CommandHMMV(x, PRINT_DATA.CursorY, PRINT_DATA.CursorX - x, PRINT_H(PRINT_DATA.UnitY), color); // @todo Check the 192/212 lines parameter
-			PRINT_DATA.CursorX = x;
-			VDP_CommandWait();	
-		#endif
+	u8 color = Print_MergeColor(PRINT_DATA.BGColor);
+	VDP_CommandHMMV(x, PRINT_DATA.CursorY, PRINT_DATA.CursorX - x, PRINT_H(PRINT_DATA.UnitY), color); // @todo Check the 192/212 lines parameter
+	PRINT_DATA.CursorX = x;
+	VDP_CommandWait();	
+#endif
 	}
 	else // Text mode
 	{
-		#if (PRINT_USE_TEXT)
-			u16 dst = g_ScreenLayoutLow + (PRINT_DATA.CursorY * PRINT_DATA.ScreenWidth) + PRINT_DATA.CursorX - num;
-			VDP_FillVRAM(0, dst, g_ScreenLayoutHigh, num);
-			PRINT_DATA.CursorX -= num;
-		#endif
+#if (PRINT_USE_TEXT)
+	u16 dst = g_ScreenLayoutLow + (PRINT_DATA.CursorY * PRINT_DATA.ScreenWidth) + PRINT_DATA.CursorX - num;
+	VDP_FillVRAM(0, dst, g_ScreenLayoutHigh, num);
+	PRINT_DATA.CursorX -= num;
+#endif
 	}
 }
 
@@ -1157,13 +1202,17 @@ void Print_Backspace(u8 num)
 // @param		chr			The character to draw
 void Print_DrawChar(u8 chr)
 {
-	#if (PRINT_USE_VALIDATOR)
-		if (PRINT_DATA.CursorX + PRINT_W(PRINT_DATA.UnitX) > PRINT_DATA.ScreenWidth) // Handle automatic new-line when 
-			Print_Return();
-		#if ((MSX_VERSION >= MSX_2) && (PRINT_USE_BITMAP))
-			VDP_CommandWait();
-		#endif
+#if (PRINT_USE_FRAME)
+	if (PRINT_DATA.CursorX + PRINT_W(PRINT_DATA.UnitX) - 1 > g_PrintFrameX1) // Handle automatic new-line when the character goes beyond the frame right border
+		Print_Return();
+#endif
+#if (PRINT_USE_VALIDATOR)
+	if (PRINT_DATA.CursorX + PRINT_W(PRINT_DATA.UnitX) > PRINT_DATA.ScreenWidth) // Handle automatic new-line when the character goes beyond the screen right border
+		Print_Return();
+	#if ((MSX_VERSION >= MSX_2) && (PRINT_USE_BITMAP))
+	VDP_CommandWait();
 	#endif
+#endif
 	PRINT_DATA.DrawChar(chr);
 
 	// PRINT_DATA.DrawChar(chr);
@@ -1191,10 +1240,10 @@ void Print_DrawText(const c8* str)
 			Print_Tab();
 		else if (*str == '\n')
 			Print_Return();
-	#if (PRINT_SKIP_SPACE)
+#if (PRINT_SKIP_SPACE)
 		else if (*str == ' ')
 			Print_Space();
-	#endif
+#endif
 		else
 			Print_DrawChar(*str);
 		str++;
@@ -1212,9 +1261,9 @@ void Print_DrawBin8(u8 value)
 		Print_DrawChar((value & flag) ? '1' : '0');
 		flag >>= 1;
 	}
-	#if (PRINT_USE_UNIT)
-		Print_DrawChar('b');
-	#endif
+#if (PRINT_USE_UNIT)
+	Print_DrawChar('b');
+#endif
 }
 
 //-----------------------------------------------------------------------------
@@ -1224,9 +1273,9 @@ void Print_DrawHex8(u8 value)
 {
 	Print_DrawChar(g_HexChar[(value >> 4) & 0x000F]);
 	Print_DrawChar(g_HexChar[value & 0x000F]);
-	#if (PRINT_USE_UNIT)
-		Print_DrawChar('h');
-	#endif
+#if (PRINT_USE_UNIT)
+	Print_DrawChar('h');
+#endif
 }
 
 //-----------------------------------------------------------------------------
@@ -1260,13 +1309,13 @@ void Print_DrawInt(i32 value)
 void Print_DrawInt(i16 value)
 #endif
 {
-	#if (PRINT_USE_32B)
+#if (PRINT_USE_32B)
 	u32 val;
 	c8 str[11]; // Terminator + up to 10 digits
-	#else
+#else
 	u16 val;
 	c8 str[6]; // Terminator + up to 5 digits
-	#endif
+#endif
 
 	// Use unsigned value to handle the minimal signed value (-2^15 or -2^31)
 	if (value < 0)
@@ -1363,7 +1412,7 @@ void Print_DrawFormat(const c8* format, ...)
 					bit >>= 1;
 				}
 			}
-		#if (PRINT_USE_32B)
+#if (PRINT_USE_32B)
 			else if ((*ptr == 'I') || (*ptr == 'D'))
 			{
 				i32 val = (i32)va_arg(args, i32);
@@ -1411,7 +1460,7 @@ void Print_DrawFormat(const c8* format, ...)
 					bit >>= 1;
 				}
 			}
-		#endif
+#endif
 			else if (*ptr == 'c')
 			{
 				c8 val = (c8)va_arg(args, u16);
@@ -1432,10 +1481,10 @@ void Print_DrawFormat(const c8* format, ...)
 			Print_Tab();
 		else if (*ptr == '\n')
 			Print_Return();
-	#if (PRINT_SKIP_SPACE)
+#if (PRINT_SKIP_SPACE)
 		else if (*ptr == ' ')
 			Print_Space();
-	#endif
+#endif
 		else
 			Print_DrawChar(*ptr);
 		
