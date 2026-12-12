@@ -22,13 +22,13 @@ u8 g_SpriteMux_Buffer[SPRITEMUX_BUFFER_SIZE];
 // Number of bytes to upload from g_SpriteMux_Buffer
 u8 g_SpriteMux_BufferSize;
 
-// Current ordering strategy
-u8 g_SpriteMux_Mode;
+// Does the priority order rotate every frame?
+bool g_SpriteMux_Rotate;
 
 // Number of pinned sprites
 u8 g_SpriteMux_Pinned;
 
-// Rotation offset (ROTATE mode)
+// Rotation offset
 static u8 g_SpriteMux_Offset;
 
 // Logical indexes of the visible non-pinned sprites (in logical order)
@@ -47,7 +47,7 @@ void SpriteMux_Initialize()
 {
 	SpriteMux_HideAll();
 	g_SpriteMux_Enabled = TRUE;
-	g_SpriteMux_Mode = SPRITEMUX_MODE_ROTATE;
+	g_SpriteMux_Rotate = TRUE;
 	g_SpriteMux_Pinned = 0;
 	g_SpriteMux_Offset = 0;
 	g_SpriteMux_BufferSize = 0;
@@ -116,9 +116,9 @@ void SpriteMux_Prepare()
 	// Emit them in the order of the current strategy
 	if (num)
 	{
-		// The first active sprite in priority is j: logical order when the multiplexer is off, rotating otherwise
+		// The first active sprite in priority is j: rotating every frame, or logical order when the rotation is disabled
 		u8 j = 0;
-		if (g_SpriteMux_Mode == SPRITEMUX_MODE_ROTATE)
+		if (g_SpriteMux_Rotate)
 		{
 			// The number of active sprites can change from a frame to another
 			while (g_SpriteMux_Offset >= num)

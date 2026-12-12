@@ -20,7 +20,7 @@
 //
 // Features:
 // - The priority order rotates every frame, so the sprites over the 4-per-line
-//   limit take turns instead of always disappearing (see <SPRITEMUX_MODE>)
+//   limit take turns instead of always disappearing (see <SpriteMux_SetRotate>)
 // - "Pinned" sprites that are never multiplexed (ex: the player character)
 // - Hidden sprites are skipped so priority is never wasted on empty slots
 // - The table is closed with the end-of-list marker (Y=208) to minimize the
@@ -74,14 +74,6 @@
 // DEFINES
 //=============================================================================
 
-// Ordering strategies
-enum SPRITEMUX_MODE
-{
-	SPRITEMUX_MODE_NONE = 0, // Logical order is kept (no multiplexing)
-	SPRITEMUX_MODE_ROTATE,   // The first sprite in priority rotates every frame (fair visibility for any number of sprites per line)
-	SPRITEMUX_MODE_MAX,
-};
-
 // Y coordinate used to flag a shadow sprite as not used (it is the VDP end-of-list marker in Sprite Mode 1, so it can't be a valid visible position anyway)
 #define SPRITEMUX_HIDDEN				VDP_SPRITE_DISABLE_SM1
 
@@ -97,8 +89,8 @@ extern u8 g_SpriteMux_Buffer[SPRITEMUX_BUFFER_SIZE];
 // Number of bytes to upload from g_SpriteMux_Buffer
 extern u8 g_SpriteMux_BufferSize;
 
-// Current ordering strategy
-extern u8 g_SpriteMux_Mode;
+// Does the priority order rotate every frame?
+extern bool g_SpriteMux_Rotate;
 
 // Number of pinned sprites
 extern u8 g_SpriteMux_Pinned;
@@ -111,7 +103,7 @@ extern bool g_SpriteMux_Enabled;
 //=============================================================================
 
 // Function: SpriteMux_Initialize
-// Initialize the sprite multiplexer: all sprites are hidden, the multiplexer is enabled, mode is set to <SPRITEMUX_MODE_ROTATE> and no sprite is pinned.
+// Initialize the sprite multiplexer: all sprites are hidden, the multiplexer is enabled, the priority order rotates and no sprite is pinned.
 void SpriteMux_Initialize();
 
 // Function: SpriteMux_SetEnable
@@ -139,19 +131,24 @@ inline bool SpriteMux_IsEnabled() { return g_SpriteMux_Enabled; }
 // Hide all the logical sprites.
 void SpriteMux_HideAll();
 
-// Function: SpriteMux_SetMode
-// Set the ordering strategy.
+// Function: SpriteMux_SetRotate
+// Enable or disable the rotation of the priority order.
+//
+// When enabled, the first non-pinned sprite in priority changes every frame (by <SPRITEMUX_ROTATE_STEP>):
+// with N sprites on the same line, each one is displayed 4/N of the frames (flickering) instead of some of them never being displayed.
+// When disabled, sprites keep their logical order: priorities (and so overlaps) are stable, but sprites over the 4-per-line limit disappear.
+// Hidden sprites are skipped in both cases.
 //
 // Parameters:
-//   mode - Ordering strategy (see <SPRITEMUX_MODE>)
-inline void SpriteMux_SetMode(u8 mode) { g_SpriteMux_Mode = mode; }
+//   enable - TRUE to rotate the priority order every frame
+inline void SpriteMux_SetRotate(bool enable) { g_SpriteMux_Rotate = enable; }
 
-// Function: SpriteMux_GetMode
-// Get the current ordering strategy.
+// Function: SpriteMux_IsRotating
+// Check if the priority order rotates every frame.
 //
 // Return:
-//   Ordering strategy (see <SPRITEMUX_MODE>)
-inline u8 SpriteMux_GetMode() { return g_SpriteMux_Mode; }
+//   TRUE if rotating
+inline bool SpriteMux_IsRotating() { return g_SpriteMux_Rotate; }
 
 // Function: SpriteMux_SetPinned
 // Set the number of pinned sprites.

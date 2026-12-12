@@ -12,7 +12,7 @@
 //   4 of them)
 // - Bounce: the balls fly across the screen and bounce on the borders
 //
-// F1: Change ordering strategy (None, Rotate)
+// F1: Toggle the priority rotation
 // F2: Pin/unpin the player sprite
 // F3: Change scene (Row, Bounce)
 // Arrows: Move the player sprite
@@ -85,9 +85,6 @@ const u8 g_SprtPlayer[32] =
 	0x03, 0x03, 0x03, 0x03, 0x03, 0x03, 0xFF, 0xFF,
 };
 
-// Ordering strategy names
-const c8* const g_ModeName[SPRITEMUX_MODE_MAX] = { "None  ", "Rotate" };
-
 // Scene names
 const c8* const g_SceneName[SCENE_MAX] = { "Row   ", "Bounce" };
 
@@ -144,7 +141,7 @@ void WaitVBlank()
 void DisplayStatus()
 {
 	Print_SetPosition(12, 20);
-	Print_DrawText(g_ModeName[SpriteMux_GetMode()]);
+	Print_DrawText(SpriteMux_IsRotating() ? "Yes" : "No ");
 	Print_SetPosition(12, 21);
 	Print_DrawText(g_Pinned ? "Yes" : "No ");
 	Print_SetPosition(12, 22);
@@ -229,7 +226,7 @@ void main()
 	Print_DrawLineH(0, 1, 32);
 	Print_DrawLineH(0, 18, 32);
 	Print_SetPosition(0, 20);
-	Print_DrawText("F1:Mode\n");
+	Print_DrawText("F1:Rotate\n");
 	Print_DrawText("F2:Pinned\n");
 	Print_DrawText("F3:Scene\n");
 	Print_DrawText("Arrows:Move\n");
@@ -240,7 +237,7 @@ void main()
 
 	// Initialize sprites
 	SpriteMux_Initialize();
-	SpriteMux_SetMode(SPRITEMUX_MODE_ROTATE);
+	SpriteMux_SetRotate(TRUE);
 	SpriteMux_SetPinned(1);
 	SpriteMux_Set(PLAYER_ID, g_PlayerX, g_PlayerY, PATTERN_PLAYER, COLOR_WHITE);
 	InitScene();
@@ -265,10 +262,7 @@ void main()
 		u8 row6 = Keyboard_Read(6);
 		if (!IS_KEY_PRESSED(prevRow6, KEY_F1) && IS_KEY_PRESSED(row6, KEY_F1))
 		{
-			u8 mode = SpriteMux_GetMode() + 1;
-			if (mode >= SPRITEMUX_MODE_MAX)
-				mode = SPRITEMUX_MODE_NONE;
-			SpriteMux_SetMode(mode);
+			SpriteMux_SetRotate(!SpriteMux_IsRotating());
 			DisplayStatus();
 		}
 		if (!IS_KEY_PRESSED(prevRow6, KEY_F2) && IS_KEY_PRESSED(row6, KEY_F2))

@@ -252,7 +252,7 @@
 //-----------------------------------------------------------------------------
 
 #define SPRITEMUX_MAX				32		// Number of logical sprites managed by the multiplexer (max 32)
-#define SPRITEMUX_ROTATE_STEP		1		// Rotation increment per frame (Rotate mode)
+#define SPRITEMUX_ROTATE_STEP		1		// Priority rotation increment per frame
 
 //-----------------------------------------------------------------------------
 // GAME MAIN MODULE
