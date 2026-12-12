@@ -28,13 +28,8 @@ u8 g_SpriteMux_Mode;
 // Number of pinned sprites
 u8 g_SpriteMux_Pinned;
 
-// Frame counter
-u8 g_SpriteMux_Frame;
-
-#if (SPRITEMUX_USE_ROTATE)
 // Rotation offset (ROTATE mode)
 static u8 g_SpriteMux_Offset;
-#endif
 
 // Logical indexes of the visible non-pinned sprites (in logical order)
 static u8 g_SpriteMux_Active[SPRITEMUX_MAX];
@@ -52,18 +47,9 @@ void SpriteMux_Initialize()
 {
 	SpriteMux_HideAll();
 	g_SpriteMux_Enabled = TRUE;
-#if (SPRITEMUX_USE_SWAP)
-	g_SpriteMux_Mode = SPRITEMUX_MODE_SWAP;
-#elif (SPRITEMUX_USE_ROTATE)
 	g_SpriteMux_Mode = SPRITEMUX_MODE_ROTATE;
-#else
-	g_SpriteMux_Mode = SPRITEMUX_MODE_NONE;
-#endif
 	g_SpriteMux_Pinned = 0;
-	g_SpriteMux_Frame = 0;
-#if (SPRITEMUX_USE_ROTATE)
 	g_SpriteMux_Offset = 0;
-#endif
 	g_SpriteMux_BufferSize = 0;
 }
 
@@ -130,42 +116,21 @@ void SpriteMux_Prepare()
 	// Emit them in the order of the current strategy
 	if (num)
 	{
-		switch (g_SpriteMux_Mode)
-		{
-	#if (SPRITEMUX_USE_SWAP)
-		case SPRITEMUX_MODE_SWAP:
-			if (g_SpriteMux_Frame & 1)
-			{
-				for (u8 i = num; i > 0; --i)
-					dst = SpriteMux_Emit(dst, g_SpriteMux_Active[i - 1]);
-				break;
-			}
-			// fallthrough: even frames use the logical order
-	#endif
-
-		case SPRITEMUX_MODE_NONE:
-		default:
-			for (u8 i = 0; i < num; ++i)
-				dst = SpriteMux_Emit(dst, g_SpriteMux_Active[i]);
-			break;
-
-	#if (SPRITEMUX_USE_ROTATE)
-		case SPRITEMUX_MODE_ROTATE:
+		// The first active sprite in priority is j: logical order when the multiplexer is off, rotating otherwise
+		u8 j = 0;
+		if (g_SpriteMux_Mode == SPRITEMUX_MODE_ROTATE)
 		{
 			// The number of active sprites can change from a frame to another
 			while (g_SpriteMux_Offset >= num)
 				g_SpriteMux_Offset -= num;
-			u8 j = g_SpriteMux_Offset;
-			for (u8 i = 0; i < num; ++i)
-			{
-				dst = SpriteMux_Emit(dst, g_SpriteMux_Active[j]);
-				if (++j == num)
-					j = 0;
-			}
+			j = g_SpriteMux_Offset;
 			g_SpriteMux_Offset += SPRITEMUX_ROTATE_STEP;
-			break;
 		}
-	#endif
+		for (u8 i = 0; i < num; ++i)
+		{
+			dst = SpriteMux_Emit(dst, g_SpriteMux_Active[j]);
+			if (++j == num)
+				j = 0;
 		}
 	}
 
@@ -176,8 +141,6 @@ void SpriteMux_Prepare()
 		*dst = SPRITEMUX_HIDDEN;
 		g_SpriteMux_BufferSize++;
 	}
-
-	g_SpriteMux_Frame++;
 }
 
 //-----------------------------------------------------------------------------

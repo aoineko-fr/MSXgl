@@ -12,7 +12,7 @@
 //   4 of them)
 // - Bounce: the balls fly across the screen and bounce on the borders
 //
-// F1: Change ordering strategy (None, Swap, Rotate)
+// F1: Change ordering strategy (None, Rotate)
 // F2: Pin/unpin the player sprite
 // F3: Change scene (Row, Bounce)
 // Arrows: Move the player sprite
@@ -86,7 +86,7 @@ const u8 g_SprtPlayer[32] =
 };
 
 // Ordering strategy names
-const c8* const g_ModeName[SPRITEMUX_MODE_MAX] = { "None  ", "Swap  ", "Rotate" };
+const c8* const g_ModeName[SPRITEMUX_MODE_MAX] = { "None  ", "Rotate" };
 
 // Scene names
 const c8* const g_SceneName[SCENE_MAX] = { "Row   ", "Bounce" };

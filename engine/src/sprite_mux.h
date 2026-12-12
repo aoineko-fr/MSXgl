@@ -19,7 +19,8 @@
 // displayed on alternate frames (flickering) instead of disappearing.
 //
 // Features:
-// - Several ordering strategies (see <SPRITEMUX_MODE>)
+// - The priority order rotates every frame, so the sprites over the 4-per-line
+//   limit take turns instead of always disappearing (see <SPRITEMUX_MODE>)
 // - "Pinned" sprites that are never multiplexed (ex: the player character)
 // - Hidden sprites are skipped so priority is never wasted on empty slots
 // - The table is closed with the end-of-list marker (Y=208) to minimize the
@@ -63,18 +64,6 @@
 	#error SPRITEMUX_MAX must be lower or equal to 32 (number of hardware sprites)
 #endif
 
-// SPRITEMUX_USE_SWAP
-#ifndef SPRITEMUX_USE_SWAP
-	#warning SPRITEMUX_USE_SWAP is not defined in "msxgl_config.h"! Default value will be used: TRUE
-	#define SPRITEMUX_USE_SWAP			TRUE
-#endif
-
-// SPRITEMUX_USE_ROTATE
-#ifndef SPRITEMUX_USE_ROTATE
-	#warning SPRITEMUX_USE_ROTATE is not defined in "msxgl_config.h"! Default value will be used: TRUE
-	#define SPRITEMUX_USE_ROTATE		TRUE
-#endif
-
 // SPRITEMUX_ROTATE_STEP
 #ifndef SPRITEMUX_ROTATE_STEP
 	#warning SPRITEMUX_ROTATE_STEP is not defined in "msxgl_config.h"! Default value will be used: 1
@@ -89,8 +78,7 @@
 enum SPRITEMUX_MODE
 {
 	SPRITEMUX_MODE_NONE = 0, // Logical order is kept (no multiplexing)
-	SPRITEMUX_MODE_SWAP,     // Normal and reversed order on alternate frames (up to 8 sprites per line visible on 2 frames). Needs SPRITEMUX_USE_SWAP
-	SPRITEMUX_MODE_ROTATE,   // The first sprite in priority rotates every frame (fair visibility for any number of sprites per line). Needs SPRITEMUX_USE_ROTATE
+	SPRITEMUX_MODE_ROTATE,   // The first sprite in priority rotates every frame (fair visibility for any number of sprites per line)
 	SPRITEMUX_MODE_MAX,
 };
 
@@ -115,9 +103,6 @@ extern u8 g_SpriteMux_Mode;
 // Number of pinned sprites
 extern u8 g_SpriteMux_Pinned;
 
-// Frame counter (used by ordering strategies)
-extern u8 g_SpriteMux_Frame;
-
 // Is the multiplexer the owner of the hardware sprite attribute table?
 extern bool g_SpriteMux_Enabled;
 
@@ -126,7 +111,7 @@ extern bool g_SpriteMux_Enabled;
 //=============================================================================
 
 // Function: SpriteMux_Initialize
-// Initialize the sprite multiplexer: all sprites are hidden, the multiplexer is enabled, mode is set to <SPRITEMUX_MODE_SWAP> (or <SPRITEMUX_MODE_ROTATE> if only this one is compiled) and no sprite is pinned.
+// Initialize the sprite multiplexer: all sprites are hidden, the multiplexer is enabled, mode is set to <SPRITEMUX_MODE_ROTATE> and no sprite is pinned.
 void SpriteMux_Initialize();
 
 // Function: SpriteMux_SetEnable
@@ -156,22 +141,10 @@ void SpriteMux_HideAll();
 
 // Function: SpriteMux_SetMode
 // Set the ordering strategy.
-// Modes disabled at compile time fall back to <SPRITEMUX_MODE_NONE>.
 //
 // Parameters:
 //   mode - Ordering strategy (see <SPRITEMUX_MODE>)
-inline void SpriteMux_SetMode(u8 mode)
-{
-#if (!SPRITEMUX_USE_SWAP)
-	if (mode == SPRITEMUX_MODE_SWAP)
-		mode = SPRITEMUX_MODE_NONE;
-#endif
-#if (!SPRITEMUX_USE_ROTATE)
-	if (mode == SPRITEMUX_MODE_ROTATE)
-		mode = SPRITEMUX_MODE_NONE;
-#endif
-	g_SpriteMux_Mode = mode;
-}
+inline void SpriteMux_SetMode(u8 mode) { g_SpriteMux_Mode = mode; }
 
 // Function: SpriteMux_GetMode
 // Get the current ordering strategy.
