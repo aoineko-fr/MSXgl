@@ -74,6 +74,7 @@
 #include "MSXtk_types.h"
 #include "MSXtk_string.h"
 #include "MSXtk_data.h"
+#include "MSXtk_command.h"
 
 namespace MSX {
 
@@ -1392,11 +1393,8 @@ public:
 	//-------------------------------------------------------------------------
 	// Options
 
-	/// Parse a command line option. Return false if the option is not one of this compressor.
-	/// On success, i is the index of the last argument used by the option.
-	virtual bool ParseOption(i32 argc, const c8* const argv[], i32& i) { return false; }
-	/// Print the options help ('width' is the width of the option name column)
-	virtual void PrintHelp(u32 width) const {}
+	/// Add the compressor command line options (with their help section) to a command line parser
+	virtual void AddOptions(CLI& cli) {}
 	/// Check the options consistency. Return an error message (empty if options are valid).
 	virtual std::string CheckOptions() const { return ""; }
 	/// Get the data format information of the last packed data (to be written in the file header)
@@ -1439,17 +1437,6 @@ protected:
 	virtual bool OnPack(const std::vector<u8>& in, std::vector<u8>& out) = 0;
 	virtual bool OnUnpack(const std::vector<u8>& in, std::vector<u8>& out) const = 0;
 
-	/// Print one option help line
-	static void PrintOption(u32 width, const c8* option, const c8* desc)
-	{
-		printf(" %-*s%s\n", (i32)width, option, desc);
-	}
-
-	/// Parse an integer value (decimal, or hexadecimal starting with '0x')
-	static u32 ParseValue(const c8* str)
-	{
-		return (u32)strtoul(str, NULL, ((str[0] == '0') && ((str[1] == 'x') || (str[1] == 'X'))) ? 16 : 10);
-	}
 };
 
 //-----------------------------------------------------------------------------
@@ -1467,33 +1454,20 @@ public:
 	const c8* GetDesc() const override { return "RLEp (pattern based run-length encoding)"; }
 	const c8* GetUnpacker() const override { return "RLEp_UnpackToRAM"; }
 
-	bool ParseOption(i32 argc, const c8* const argv[], i32& i) override
+	void AddOptions(CLI& cli) override
 	{
-		if (StrEqual(argv[i], "--def") && (i + 1 < argc))
+		cli.AddGroup("RLEp options:");
+		cli.AddOption("--def", "auto|X", "Default value for type 0 chunk (default: 0)", [this](CLIArgs& a)
 		{
-			i++;
-			DefaultAuto = StrEqual(argv[i], "auto");
-			if (!DefaultAuto)
-				Default = (u8)ParseValue(argv[i]);
-		}
-		else if (StrEqual(argv[i], "--incdef"))
-			IncludeDefault = true;
-		else if (StrEqual(argv[i], "--inczero"))
-			ZeroTerminator = true;
-		else if (StrEqual(argv[i], "--nozero"))
-			ZeroTerminator = false;
-		else
-			return false;
-		return true;
-	}
-
-	void PrintHelp(u32 width) const override
-	{
-		printf("RLEp options:\n");
-		PrintOption(width, "--def auto|X", "Default value for type 0 chunk (default: 0)");
-		PrintOption(width, "--incdef", "Include default value (as first data)");
-		PrintOption(width, "--inczero", ZeroTerminator ? "Include 0 terminator (as last data; default)" : "Include 0 terminator (as last data)");
-		PrintOption(width, "--nozero", ZeroTerminator ? "Don't include 0 terminator" : "Don't include 0 terminator (default)");
+			DefaultAuto = StrEqual(a.Peek().c_str(), "auto");
+			if (DefaultAuto)
+				a.Str();
+			else
+				Default = (u8)a.UInt(255);
+		});
+		cli.AddFlag("--incdef", "Include default value (as first data)", IncludeDefault);
+		cli.AddFlag("--inczero", ZeroTerminator ? "Include 0 terminator (as last data; default)" : "Include 0 terminator (as last data)", ZeroTerminator, true);
+		cli.AddFlag("--nozero", ZeroTerminator ? "Don't include 0 terminator" : "Don't include 0 terminator (default)", ZeroTerminator, false);
 	}
 
 	std::string CheckOptions() const override
@@ -1535,18 +1509,10 @@ public:
 	const c8* GetDesc() const override { return "Pletter v0.5c1 by XL2S Entertainment"; }
 	const c8* GetUnpacker() const override { return "Pletter_UnpackToRAM/VRAM"; }
 
-	bool ParseOption(i32 argc, const c8* const argv[], i32& i) override
+	void AddOptions(CLI& cli) override
 	{
-		if (!StrEqual(argv[i], "--incsize"))
-			return false;
-		IncludeSize = true;
-		return true;
-	}
-
-	void PrintHelp(u32 width) const override
-	{
-		printf("Pletter options:\n");
-		PrintOption(width, "--incsize", "Include unpacked size (as first 2 bytes)");
+		cli.AddGroup("Pletter options:");
+		cli.AddFlag("--incsize", "Include unpacked size (as first 2 bytes)", IncludeSize);
 	}
 
 	void GetInfo(std::vector<std::string>& info) const override
@@ -1602,18 +1568,10 @@ public:
 	const c8* GetDesc() const override { return "ZX0 by Einar Saukas & Urusergi"; }
 	const c8* GetUnpacker() const override { return "ZX0_UnpackToRAM"; }
 
-	bool ParseOption(i32 argc, const c8* const argv[], i32& i) override
+	void AddOptions(CLI& cli) override
 	{
-		if (!StrEqual(argv[i], "--quick"))
-			return false;
-		Quick = true;
-		return true;
-	}
-
-	void PrintHelp(u32 width) const override
-	{
-		printf("ZX0 options:\n");
-		PrintOption(width, "--quick", "Limit offsets to 2176 bytes (faster compression, bigger data)");
+		cli.AddGroup("ZX0 options:");
+		cli.AddFlag("--quick", "Limit offsets to 2176 bytes (faster compression, bigger data)", Quick);
 	}
 
 protected:
@@ -1686,20 +1644,11 @@ inline Packer* FindPacker(const std::string& name)
 /// Check if a compressor is a generic one (handled by a Packer)
 inline bool IsGenericCompressor(Compressor comp) { return GetPacker(comp) != NULL; }
 
-/// Parse a command line option of any tool packer. Return false if the option is not a packer one.
-inline bool ParsePackerOption(i32 argc, const c8* const argv[], i32& i)
+/// Add the command line options of all the tool packers to a command line parser
+inline void AddPackersOptions(CLI& cli)
 {
 	for (const std::unique_ptr<Packer>& p : GetPackers())
-		if (p->ParseOption(argc, argv, i))
-			return true;
-	return false;
-}
-
-/// Print the options help of all the tool packers
-inline void PrintPackersHelp(u32 width)
-{
-	for (const std::unique_ptr<Packer>& p : GetPackers())
-		p->PrintHelp(width);
+		p->AddOptions(cli);
 }
 
 } // namespace MSX

@@ -108,29 +108,6 @@ const std::map<c8, u8> g_HexaMap = {
 	{ 'F', 15 },
 };
 
-// Named values
-const std::map<const c8*, u32> g_NamedValue = {
-	{ "1K",   1024 * 1 },
-	{ "2K",   1024 * 2 },
-	{ "4K",   1024 * 4 },
-	{ "8K",   1024 * 8 },
-	{ "16K",  1024 * 16 },
-	{ "24K",  1024 * 24 },
-	{ "32K",  1024 * 32 },
-	{ "48K",  1024 * 48 },
-	{ "64K",  1024 * 64 },
-	{ "128K", 1024 * 128 },
-	{ "256K", 1024 * 256 },
-	{ "512K", 1024 * 512 },
-	{ "1M",   1024 * 1024 * 1 },
-	{ "2M",   1024 * 1024 * 2 },
-	{ "4M",   1024 * 1024 * 4 },
-	{ "8M",   1024 * 1024 * 8 },
-	{ "16M",  1024 * 1024 * 16 },
-	{ "32M",  1024 * 1024 * 32 },
-	{ "64M",  1024 * 1024 * 64 },
-};
-
 //=============================================================================
 // VARIABLES
 //=============================================================================
@@ -174,23 +151,6 @@ const c8* GetU16(const c8* ptr, u16& word)
 	word += (1 << 4)  * g_HexaMap.at(*ptr++);
 	word += (1 << 0)  * g_HexaMap.at(*ptr++);
 	return ptr;
-}
-
-//-----------------------------------------------------------------------------
-// Get named value
-u32 GetValue(std::string name)
-{
-	// Named value
-	std::map<const c8*, u32>::const_iterator it = g_NamedValue.find(name.c_str());
-	if (it != g_NamedValue.end())
-		return it->second;
-
-	// Hexadecimal
-	if ((name[0] == '0') && (name[1] == 'x'))	
-		return strtol(name.c_str(), NULL, 16);
-
-	// Decimal
-	return atol(name.c_str());
 }
 
 //-----------------------------------------------------------------------------
@@ -324,8 +284,8 @@ bool WriteBytesAtAddress(u32 addr, const std::vector<u8>& data)
 }
 
 //-----------------------------------------------------------------------------
-// Save binary file
-int SaveBinary(std::string outFile)
+// Save binary file. Return false on error.
+bool SaveBinary(std::string outFile)
 {
 	if (g_Log & Log_Verbose)
 	{
@@ -352,21 +312,22 @@ int SaveBinary(std::string outFile)
 	if (file == NULL)
 	{
 		printf("Error: Fail to open output file %s\n", outFile.c_str());
-		return 1;
+		return false;
 	}
 	// Write data
 	if (fwrite(g_BinData.data(), sizeof(u8), g_BinData.size(), file) != g_BinData.size())
 	{
 		printf("Error: Fail to write %i bytes to file %s\n", (int)g_BinData.size(), outFile.c_str());
-		return 1;
+		fclose(file);
+		return false;
 	}
 	fclose(file);
 
-	return 0;
+	return true;
 }
 
 //-----------------------------------------------------------------------------
-//
+// Load a raw data file to add at the given offset. Return false on error.
 bool AddRawData(u32 offset, std::string inFile)
 {
 	//if (g_Log)
@@ -380,7 +341,7 @@ bool AddRawData(u32 offset, std::string inFile)
 	if (file == NULL)
 	{
 		printf("Error: Fail to open input file %s\n", inFile.c_str());
-		return 1;
+		return false;
 	}
 	fseek(file, 0, SEEK_END);
 	u32 fileSize = ftell(file);
@@ -388,6 +349,7 @@ bool AddRawData(u32 offset, std::string inFile)
 	fseek(file, 0, SEEK_SET);
 	if (fread(&raw.Data[0], sizeof(u8), fileSize, file) != fileSize)
 	{
+		fclose(file);
 		printf("Error: Fail to read file %s\n", inFile.c_str());
 		return false;
 	}
@@ -507,170 +469,74 @@ bool ParseHex(std::string inFile)
 }
 
 //-----------------------------------------------------------------------------
-// Display help information
-void PrintHelp()
-{
-	printf("MSXhex %s - Convert Intel HEX file to binary\n", VERSION);
-	printf("--------------------------------------------------------------------------------\n");
-	printf("Usage: msxhex <inputfile> [options]\n\n");
-	printf("Options:\n");
-	printf(" -o <filename>           Output filename (default: use input filename with '.bin')\n");
-	printf(" -e <ext>                Output filename extension (can't be use with -o)\n");
-	printf(" -s <addr>               Starting address (default: 0)\n");
-	printf(" -l <length>             Total data length (default: 0, means autodetect)\n");
-	printf(" -b <length>             Bank size (default: 0, means don't use)\n");
-	printf(" -p <value>              Pading value (default: 0xFF)\n");
-	printf(" -r <offset> <file>      Raw data 'file' to add at a given 'offset'\n");
-	printf(" -f <file>               Additionnal parameters (text) file\n");
-	printf(" --check                 Validate each record using checksum\n");
-	printf(" --log                   Log each record\n");
-	printf(" --segcheck              Check if segment size does not exceed the bank size\n");
-	printf(" --segstrict             Error if a banked segment (other than 0) exceed the bank size\n");
-	printf("                         By default, data continue into the following segments\n");
-	printf(" --segexcept <num>       Don't report oversize for this segment (can be use more than once)\n");
-	printf(" --segaddr <seg> <addr>  Base address of the given segment (can be use more than once)\n");
-	printf("                         If no base address is supplied, autodetection is used\n");
-	printf("                         (first record address aligned on the bank size).\n");
-	printf(" -help                   Display this help\n");
-	printf("\n");
-	printf(" All integers can be decimal or hexadecimal starting with '0x'.\n");
-	printf(" One of the following named values can also be used:\n  ");
-	for (std::map<const c8*, u32>::const_iterator it = g_NamedValue.cbegin(); it != g_NamedValue.cend(); ++it)
-	{
-		printf("%s", it->first);
-		if(std::next(it) != g_NamedValue.end())
-			printf(", ");
-	}
-	printf("\n");
-}
-
-//-----------------------------------------------------------------------------
 //const char* ARGV[] = { "", "../testcases/s_swsprt.ihx", "-e", "rom", "-s", "0x4000", "-l", "131072", "-b", "8192", "--segaddr", "4", "0x0000"};
 //const char* ARGV[] = { "", "../testcases/s_swsprt.ihx", "-f", "../testcases/msxhex_paramst.txt"};
 //#define DEBUG_ARGS
 
 //-----------------------------------------------------------------------------
-// MAIN LOOP 
+// MAIN LOOP
 int main(int argc, const char* argv[])
 {
 #ifdef DEBUG_ARGS
 	argc = sizeof(ARGV) / sizeof(ARGV[0]); argv = ARGV;
 #endif
 
-	// Search for -help option
-	for (i32 i = 1; i < argc; ++i)
-	{
-		if (MSX::StrEqual(argv[i], "-help"))
-		{
-			PrintHelp();
-			return 0;
-		}
-	}
+	// Raw data files (loaded after the parsing)
+	std::vector<std::pair<u32, std::string>> rawFiles;
 
-	// Error check
-	if (argc < 2)
-	{
-		printf("Error: No enough parameters!\n");
-		PrintHelp();
-		return 0;
-	}
+	MSX::CLI cli("MSXhex", VERSION, "Convert Intel HEX file to binary");
+	cli.SetUsage("msxhex <inputfile> [options]");
+	cli.SetWidth(23);
 
-	g_InputFile = argv[1];
-
-	std::vector<std::string> params;
-	for (i32 i = 2; i < argc; ++i)
-		params.push_back(argv[i]);
-
-	// Parse command line parameters
-	for (u32 i = 0; i < params.size(); i++)
-	{
-		// Output filename
-		if (MSX::StdStrEqual(params[i], "-o"))
+	cli.AddGroup("Options:");
+	cli.AddPositional("inputfile", "Input Intel HEX file", [](MSX::CLIArgs& a) { g_InputFile = a.Str(); });
+	cli.AddOption("-o", "<filename>", "Output filename (default: use input filename with '.bin')", [](MSX::CLIArgs& a) { g_OutputFile = a.Str(); });
+	cli.AddOption("-e", "<ext>", "Output filename extension (can't be use with -o)", [](MSX::CLIArgs& a) { g_OutputExt = a.Str(); });
+	cli.AddOption("-s", "<addr>", "Starting address (default: 0)", [](MSX::CLIArgs& a) { g_StartAddress = a.UInt(); });
+	cli.AddOption("-l", "<length>", "Total data length (default: 0, means autodetect)", [](MSX::CLIArgs& a) { g_DataSize = a.UInt(); });
+	cli.AddOption("-b", "<length>", "Bank size (default: 0, means don't use)", [](MSX::CLIArgs& a) { g_BankSize = a.UInt(); });
+	cli.AddOption("-p", "<value>", "Pading value (default: 0xFF)", [](MSX::CLIArgs& a) { g_Padding = (u8)a.UInt(UINT8_MAX); });
+	cli.AddOption("-r", "<offset> <file>", "Raw data 'file' to add at a given 'offset'", [&rawFiles](MSX::CLIArgs& a)
 		{
-			g_OutputFile = params[++i];
-		}
-		// Output filename extension
-		else if (MSX::StdStrEqual(params[i], "-e"))
+			u32 offset = a.UInt();
+			std::string file = a.Str();
+			rawFiles.push_back({ offset, file });
+		});
+	cli.AddOption("-f", "<file>", "Additionnal parameters (text) file", [](MSX::CLIArgs& a)
 		{
-			g_OutputExt = params[++i];
-		}
-		// Starting address
-		else if (MSX::StdStrEqual(params[i], "-s"))
-		{
-			g_StartAddress = GetValue(params[++i]);
-		}
-		// Total data length (size)
-		else if (MSX::StdStrEqual(params[i], "-l"))
-		{
-			g_DataSize = GetValue(params[++i]);
-		}
-		// Bank size
-		else if (MSX::StdStrEqual(params[i], "-b"))
-		{
-			g_BankSize = GetValue(params[++i]);
-		}
-		// Padding value
-		else if (MSX::StdStrEqual(params[i], "-p"))
-		{
-			g_Padding = (u8)GetValue(params[++i]);
-		}
-		// Raw data file
-		else if (MSX::StdStrEqual(params[i], "-r"))
-		{
-			u32 offset = GetValue(params[++i]);
-			std::string file = params[++i];
-			AddRawData(offset, file);
-		}
-		// Additionnal parameters file
-		else if (MSX::StdStrEqual(params[i], "-f"))
-		{
-			MSX::FileData fd(params[++i]);
+			MSX::FileData fd(a.Str());
+			if (a.HasError())
+				return;
 			if (!MSX::File::Load(fd))
 			{
-				printf("Error: Invalid additionnal parameters file!\n");
-				return 1;
+				a.Error(MSX::Format("Invalid additionnal parameters file '%s'", fd.Filename.c_str()));
+				return;
 			}
 			std::vector<std::string> ap; // additionnal parameters
 			ExtractParameters(fd.Data, ap);
-			for (std::vector<std::string>::iterator itap = ap.begin(); itap != ap.cend(); ++itap)
-				params.push_back(*itap);
-		}
-		// Activate record logging
-		else if (MSX::StdStrEqual(params[i], "--log") || MSX::StdStrEqual(params[i], "-log"))
+			a.Append(ap);
+		});
+	cli.AddFlag("--check|-check", "Validate each record using checksum", g_Check);
+	cli.AddOption("--log|-log", "", "Log each record", [](MSX::CLIArgs&) { g_Log |= Log_Records; });
+	cli.AddOption("--segcheck", "", "Check if segment size does not exceed the bank size", [](MSX::CLIArgs&) { g_Log |= Log_Segments; });
+	cli.AddFlag("--segstrict", "Error if a banked segment (other than 0) exceed the bank size\nBy default, data continue into the following segments", g_SegStrict);
+	cli.AddOption("--segexcept", "<num>", "Don't report oversize for this segment (can be use more than once)", [](MSX::CLIArgs& a) { g_SegException.push_back(a.UInt()); });
+	cli.AddOption("--segaddr", "<seg> <addr>", "Base address of the given segment (can be use more than once)\nIf no base address is supplied, autodetection is used\n(first record address aligned on the bank size).", [](MSX::CLIArgs& a)
 		{
-			g_Log |= Log_Records;
-		}
-		// Activate record logging
-		else if (MSX::StdStrEqual(params[i], "--segcheck"))
-		{
-			g_Log |= Log_Segments;
-		}
-		// Activate strict segment size check (error)
-		else if (MSX::StdStrEqual(params[i], "--segstrict"))
-		{
-			g_SegStrict = true;
-		}
-		// Activate record logging
-		else if (MSX::StdStrEqual(params[i], "--segexcept"))
-		{
-			u32 val = GetValue(params[++i]);
-			g_SegException.push_back(val);
-		}
-		// Activate record validation check
-		else if (MSX::StdStrEqual(params[i], "--check") || MSX::StdStrEqual(params[i], "-check"))
-		{
-			g_Check = true;
-		}
-		// Activate record validation check
-		else if (MSX::StdStrEqual(params[i], "--segaddr"))
-		{
-			u32 seg = GetValue(params[++i]);
-			u32 addr = GetValue(params[++i]);
-			if ((u16)g_SegmentInfo.size() < seg + 1)
+			u32 seg = a.UInt(UINT16_MAX - 1);
+			u32 addr = a.UInt(UINT16_MAX);
+			if (a.HasError())
+				return;
+			if ((u32)g_SegmentInfo.size() < seg + 1)
 				g_SegmentInfo.resize(seg + 1);
-			g_SegmentInfo[seg].Base = addr;
-		}
-	}
+			g_SegmentInfo[seg].Base = (u16)addr;
+		});
+	cli.AddReturnSize();
+	cli.AddHelp("-help");
+	cli.AddText(std::string("\n") + MSX::CLI_INTEGER_HELP);
+
+	if (!cli.Parse(argc, argv))
+		return cli.GetExitCode();
 
 	// Generate output filename
 	if (g_OutputFile.empty())
@@ -682,17 +548,25 @@ int main(int argc, const char* argv[])
 			g_OutputFile += "." + g_OutputExt;
 	}
 
+	// Load raw data files
+	for (u32 i = 0; i < rawFiles.size(); i++)
+	{
+		if (!AddRawData(rawFiles[i].first, rawFiles[i].second))
+			return cli.Exit(false);
+	}
+
 	// Parse IHX file
 	if (!ParseHex(g_InputFile))
-		return 1;
+		return cli.Exit(false);
 
 	// Insert raw data
 	for (u32 i = 0; i < g_RawData.size(); i++)
 	{
 		if (!WriteBytesAtOffset(g_RawData[i].Offset, g_RawData[i].Data))
-			return 1;
+			return cli.Exit(false);
 	}
 
 	// Save final binary file
-	return SaveBinary(g_OutputFile);
+	bool bSucceed = SaveBinary(g_OutputFile);
+	return cli.Exit(bSucceed, (u32)g_BinData.size());
 }

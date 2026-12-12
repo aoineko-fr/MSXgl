@@ -76,7 +76,7 @@ MSX::DataSize		DataSize = MSX::DATASIZE_16bits;
 // Number shift for fixed-point number (X * (1 << shift))
 u8					Shift = 0;
 // Prefix of the data table
-const c8*			Prefix = "g_";			
+std::string			Prefix = "g_";
 // Constants used in some formula
 f64					A = 0;					
 f64					B = 0;
@@ -253,7 +253,7 @@ void ExportTable(OPERATOR_SIMPLE tab)
 	}
 
 	// Add table
-	Exporter->BeginTable(MSX::Format("%s%s%d", Prefix, op->Name, Number), DataSize, MSX::Format("%s table. Range [%s%s", op->Name, op->Range, op->IncRange ? "]" : "["));
+	Exporter->BeginTable(MSX::Format("%s%s%d", Prefix.c_str(), op->Name, Number), DataSize, MSX::Format("%s table. Range [%s%s", op->Name, op->Range, op->IncRange ? "]" : "["));
 
 	// Table content
 	for (i32 i = 0; i < maxLoop; i++)
@@ -281,8 +281,8 @@ void ExportTable(OPERATOR_SIMPLE tab)
 
 	if (tab == OP_SINCOS) // Add Sin-cos accessor
 	{
-		Exporter->AddRaw(MSX::Format("\n// Sinus table\n#define %s%s%d\t(&%s%s%d[0])\n", Prefix, "Sinus", Number, Prefix, "SinCos", Number));
-		Exporter->AddRaw(MSX::Format("// Cosinus table\n#define %s%s%d\t(&%s%s%d[%d])\n", Prefix, "Cosinus", Number, Prefix, "SinCos", Number, Number / 4));
+		Exporter->AddRaw(MSX::Format("\n// Sinus table\n#define %s%s%d\t(&%s%s%d[0])\n", Prefix.c_str(), "Sinus", Number, Prefix.c_str(), "SinCos", Number));
+		Exporter->AddRaw(MSX::Format("// Cosinus table\n#define %s%s%d\t(&%s%s%d[%d])\n", Prefix.c_str(), "Cosinus", Number, Prefix.c_str(), "SinCos", Number, Number / 4));
 	}
 }
 
@@ -292,7 +292,7 @@ void ExportTableDouble(OPERATOR_DOUBLE tab)
 	const OperationDouble* op = &DoubleTable[tab];
 
 	// Add table
-	Exporter->BeginTable(MSX::Format("%s%s%d", Prefix, op->Name, Number), DataSize, MSX::Format("%s table [%dx%d]", op->Desc, Number, Number));
+	Exporter->BeginTable(MSX::Format("%s%s%d", Prefix.c_str(), op->Name, Number), DataSize, MSX::Format("%s table [%dx%d]", op->Desc, Number, Number));
 
 	for (i32 ia = 0; ia < Number; ia++)
 	{
@@ -361,53 +361,179 @@ f64 ComputeAngle(f64 x, f64 y)
 	return Angle;
 }
 
-// Display help information
-void PrintHelp()
+#define PROJ_FOCUS true
+
+// X/Y 3d projection according to Z value
+void ExportProjection(const f64* p)
 {
-	printf("MSXmath %s - Mathematics table generator\n", VERSION);
-	printf("Usage: MSXmath [options] [tables]\n");
-	printf("Options:\n");
-	printf("  -o <filename>    Filename of the output file (default: use input filename with .h/.asm/.bin extension)\n");
-	printf("  -num   <N>       Entries Number (Precision. Default=128)\n");
-	printf("  -shift <S>       Shift value (Fixed-point position. Default=4)\n");
-	printf("  -bytes <B>       Bytes Number (1: 8bits, 2: 16 bits, 4: 32 bits. Default=2)\n");
-	printf("  -prefix <str>    Table name prefix (0: Disable. Default=g_)\n");
-	printf("  -format ?        Output file format\n");
-	printf("    auto           Auto-detected using output file extension (default)\n");
-	printf("    c              C header file format\n");
-	printf("    asm            Assembler file format\n");
-	printf("    bin            Raw binary data file\n");
-	printf("  -at     X        Data base address\n");
-	printf("  -nodeco          Don't display ASCII-art decoration\n");
-	printf("  -nodate          Don't display generation date\n");
-	printf("  -help            Display this help\n");
-	printf("Tables:\n");
-	printf("  sin              Sinus table [0:Pi*2]\n");
-	printf("  cos              Cosinus table [0:Pi*2]\n");
-	printf("  sincos           Combined sinus and cosinus table [0:Pi*2]\n");
-	printf("  tan              Tangente table [-Pi/2:Pi/2]\n");
-	printf("  cot              Cotangente table [-Pi/2:Pi/2]\n");
-	printf("  asin             Arc-sinus table [-1:1]\n");
-	printf("  acos             Arc-cosinus table [-1:1]\n");
-	printf("  atan             Arc-tangente table [-num:num]\n");
-	printf("  sq               Square table [0:1]\n");
-	printf("  sqrt             Square-root table [0:num]\n");
-	printf("  pow  A           Power of A [0:num]\n");
-	printf("  exp              Exponential\n");
-	printf("  log              Natural logarithm (to the base e)\n");
-	printf("  log10            Common logarithm (to the base 10)\n");
-	printf("  hdx              Hypotenuse length when dX=1 [0:Pi*2]\n");
-	printf("  hdy              Hypotenuse length when dY=1 [0:Pi*2]\n");
-	printf("  proj N F         3d projection tables (N/F: near/far scale)\n");
-	printf("  rot              Rotation vector table\n");
-	printf("  equa A B C D E   Equation of type y=A+B*(C+x*D)^E\n");
-	printf("  map  A B         Map [0:num[ values to [A:B] space\n");
-	printf("  muls             Full 8-bit signed integer multiplication table (bytes should be 2\n");
-	printf("  mulu             Full 8-bit unsigned integer multiplication table (bytes should be 2)\n");
-	printf("  divs             Full 8-bit signed integer division table\n");
-	printf("  divu             Full 8-bit unsigned integer division table\n");
-	printf("Note: All number can be decimal or hexadecimal starting with '0x', '$' or '#'.\n");
+#if (!PROJ_FOCUS)
+	f64 nearScale = p[0];
+	f64 farScale = p[1];
+	f64 power = p[2];
+#else
+	f64 F = p[0];
+#endif
+
+	// Add table
+#if (!PROJ_FOCUS)
+	Exporter->BeginTable(MSX::Format("%s%s%d", Prefix.c_str(), "Proj", Number), DataSize, MSX::Format("3D projection table. Near: %0.3f, Far: %0.3f, Power: %0.3f", nearScale, farScale, power));
+#else
+	Exporter->BeginTable(MSX::Format("%s%s%d", Prefix.c_str(), "Proj", Number), DataSize, MSX::Format("3D projection table. Focal: %0.3f", F));
+#endif
+
+	f64 multi = pow(2, Shift);
+	for (i32 j = 0; j < Number; j++)
+	{
+#if (!PROJ_FOCUS)
+		f64 k0 = (f64)j / (f64)(Number - 1); // [0:1]
+		k0 = pow(k0, power);
+		f64 K = nearScale * (1.f - k0) + farScale * k0;
+#else
+		f64 K = F / (f64)(j + 1);
+#endif
+
+		Exporter->AddComment(MSX::Format("Z=%d, K=%0.3f", j, K));
+		for (i32 i = 0; i < Number; i++)
+		{
+			if ((i % 8 == 0))
+				Exporter->BeginLine();
+
+			f64 x = ((f64)i - ((f64)Number / 2));
+			x *= K;
+			x += (f64)(Number / 2);
+			x *= multi;
+			x = round(x);
+
+			switch (DataSize)
+			{
+			case MSX::DATASIZE_8bits:
+				x = Clamp(x, 0, UINT8_MAX);
+				Exporter->AddByte(0xFF & (u32)x);
+				break;
+			case MSX::DATASIZE_16bits:
+				x = Clamp(x, 0, UINT16_MAX);
+				Exporter->AddWord(0xFFFF & (u32)x);
+				break;
+			case MSX::DATASIZE_32bits:
+				x = Clamp(x, 0, UINT32_MAX);
+				Exporter->AddDWord((u32)x);
+				break;
+			default:
+				break;
+			}
+
+			if (i % 8 == 7) // 8th column or last
+				Exporter->EndLine();
+		}
+	}
+
+	Exporter->EndTable();
 }
+
+// Legacy tables (not implemented)
+//else if(MSX::StrEqual(argv[argIndex], "proj")) // X/Y 3d projection according to Z value
+//{
+//	// @todo Convert to generic function and add it to operation table
+
+//	f64 yScale = cos(PI * 0.25);
+//	f64 xScale = yScale * Height / Width;
+//	f64 zFar = 0.01;
+//	f64 zNear = 16;
+//	f64 K = zFar / (zFar - zNear) + 1;
+//	f64 multi = (f64)(1 << Shift);
+
+//	// X projection table
+//	printf("static const signed %s %sProjectionX%d[%d] =\n{\n", (Bytes == 1) ? "char" : "short", Prefix, Number, Number);
+//	for(i32 i=0; i< Number; i++)
+//	{
+//		if ((i % 8 == 0))
+//			printf("\t");
+
+//		f64 z = i - (f64)Number/2;
+//		f64 x = multi * xScale / (z * K);
+
+//		if (Bytes == 1)
+//			printf("0x%02X, ", 0xFF & (i32)x);
+//		else
+//			printf("0x%04X, ", 0xFFFF & (i32)x);
+
+//		if ((i % 8 == 7) || (i == Number - 1)) // 8th column or last
+//			printf("\n");
+//	}
+//	printf("};\n");
+
+//	// Y projection table
+//	printf("static const signed %s %sProjectionY%d[%d] =\n{\n", (Bytes == 1) ? "char" : "short", Prefix, Number, Number);
+//	for(i32 i=0; i< Number; i++)
+//	{
+//		if ((i % 8 == 0))
+//			printf("\t");
+
+//		f64 z = i - (f64)Number/2;
+//		f64 x = multi * yScale / (z * K);
+
+//		if (Bytes == 1)
+//			printf("0x%02X, ", 0xFF & (i32)x);
+//		else
+//			printf("0x%04X, ", 0xFFFF & (i32)x);
+
+//		if ((i % 8 == 7) || (i == Number - 1)) // 8th column or last
+//			printf("\n");
+//	}
+//	printf("};\n");
+//}
+//else if(MSX::StrEqual(argv[argIndex], "rot")) // Rotation table
+//{
+//	// @todo Convert to generic function and add it to operation table
+
+//	f64 multi = (f64)(1 << Shift);
+//	printf("static const %s %sRotation%d[%d] =\n{\n\t", (Bytes == 1) ? "char" : "short", Prefix, Number, (2 * Number - 1) * (2 * Number - 1));
+//	for(i32 i = 1 - Number; i < Number; i++)
+//	{
+//		printf("/* x=%d */\n\t", i);
+//		for(i32 j = 1 - Number; j < Number; j++)
+//		{
+//			f64 x = multi * ComputeAngle((f64)i, (f64)j) / PI_2;
+//			x += 0.5; // for nearest approximation
+//			if(Bytes == 1)
+//				printf("0x%02X, ", 0xFF & (i32)x % (i32)multi);
+//			else
+//				printf("0x%04X, ", 0xFFFF & (i32)x % (i32)multi);
+//		}
+//		printf("\n\t");
+//	}
+//	printf("\n};\n");
+//}
+//else if(MSX::StrEqual(argv[argIndex], "equa")) // Equation of type y=A+B*(C+x*D)^E
+//{
+//	A = atof(argv[++argIndex]);
+//	B = atof(argv[++argIndex]);
+//	C = atof(argv[++argIndex]);
+//	D = atof(argv[++argIndex]);
+//	E = atof(argv[++argIndex]);
+//	f64 multi = (f64)(1 << Shift);
+
+//	printf("static const signed %s %sEqua%d[%d] =\n{\n", (Bytes == 1) ? "char" : "short", Prefix, Number, Number);
+//	for(i32 i=0; i<Number; i++)
+//	{
+//		if ((i % 8 == 0))
+//			printf("\t");
+
+//		f64 x = multi * (A + B * pow((C + (f64)i * D), E));
+//		if(Bytes == 1)
+//			printf("0x%02X, ", 0xFF & (i32)x);
+//		else
+//			printf("0x%04X, ", 0xFFFF & (i32)x);
+
+//		if((i % 8 == 7) && (i < Number - 1))
+//			printf("\n");
+//	}
+//	printf("};\n");
+//}
+//else
+//{
+//	printf("\n/* Error: Unknown table type \'%s\'! */\n", argv[argIndex]);
+//}
 
 //const c8* ARGV[] = { "", "-num", "512", "-Bytes", "2",  "-Shift", "6","equa", "0", "1", "1", "-0.001953125", "1.5" };
 //const c8* ARGV[] = { "", "-num", "16", "-Bytes", "1",  "-Shift", "0","map", "0", "100" };
@@ -418,103 +544,113 @@ void PrintHelp()
 //const c8* ARGV[] = { "", "-o", "../testcases/sincos.h", "-num", "128", "-bytes", "2",  "-shift", "8", "sincos" };
 //#define DEBUG_ARGS
 
-
 //-----------------------------------------------------------------------------
-// M A I N   L  O O P 
+// M A I N   L  O O P
 int main(int argc, const c8* argv[])
 {
 #ifdef DEBUG_ARGS
-	argc = numberof(ARGV); 
+	argc = numberof(ARGV);
 	argv = ARGV;
 #endif
-
-	// Search for -help option
-	for (i32 i = 1; i < argc; ++i)
-	{
-		if (MSX::StrEqual(argv[i], "-help"))
-		{
-			PrintHelp();
-			return 0;
-		}
-	}
-
-	// Error check
-	if(argc < 2)
-	{
-		printf("Error: No enough parameters!\n");
-		PrintHelp();
-		return 0;
-	}
 
 	MSX::ExporterConfig conf;
 	conf.Format = MSX::DATAFORMAT_Hexa;
 	conf.Asm = MSX::ASMSYNTAX_Default;
 	conf.Address = MSX::ADDRESS_INVALID;
 
-	// Set paramters
-	for(i32 argIndex = 1; argIndex < argc; argIndex++)
-	{
-		// Output filename
-		if (MSX::StrEqual(argv[argIndex], "-o"))
-		{
-			OutputFile = argv[++argIndex];
-		}
-		else if(MSX::StrEqual(argv[argIndex], "-num"))
-		{
-			Number = MSX::StringToInt(argv[++argIndex]);
-		}
-		else if(MSX::StrEqual(argv[argIndex], "-shift"))
-		{
-			Shift = MSX::StringToInt(argv[++argIndex]);
-		}
-		else if(MSX::StrEqual(argv[argIndex], "-bytes"))
-		{
-			Bytes = MSX::StringToInt(argv[++argIndex]);
-			switch (Bytes)
-			{
-			case 1: DataSize = MSX::DATASIZE_8bits;  break;
-			case 2: DataSize = MSX::DATASIZE_16bits; break;
-			case 4: DataSize = MSX::DATASIZE_32bits; break;
-			}
-		}
-		else if (MSX::StrEqual(argv[argIndex], "-prefix"))
-		{
-			Prefix = argv[++argIndex];
-			if (MSX::StrEqual(Prefix, "0"))
-				Prefix = "";
-		}
-		else if (MSX::StrEqual(argv[argIndex], "-format"))
-		{
-			const c8* format = argv[++argIndex];
-			if (MSX::StrEqual(format, "c"))
-				OutputFormat = MSX::EXPORT_C;
-			else if (MSX::StrEqual(format, "asm"))
-				OutputFormat = MSX::EXPORT_Asm;
-			else if (MSX::StrEqual(format, "bin"))
-				OutputFormat = MSX::EXPORT_Bin;
-			else if (MSX::StrEqual(format, "basic"))
-				OutputFormat = MSX::EXPORT_BASIC;
-		}
-		else if (MSX::StrEqual(argv[argIndex], "-at")) // Starting address
-		{
-			conf.Address = MSX::StringToInt(argv[++argIndex]);
-		}
-		else if (MSX::StrEqual(argv[argIndex], "-nodeco")) // Don't display ASCII-art decoration
-		{
-			bDecoration = false;
-		}
-		else if (MSX::StrEqual(argv[argIndex], "-nodate")) // Don't display generation date
-		{
-			bDate = false;
-		}
-	}
+	// Tables are generated after the parsing, once all the options are known
+	std::vector<std::function<void()>> tables;
 
+	MSX::CLI cli("MSXmath", VERSION, "Mathematics table generator");
+	cli.SetUsage("MSXmath [options] [tables]");
+	cli.SetWidth(16);
+
+	cli.AddGroup("Options:");
+	cli.AddOption("-o", "filename", "Filename of the output file", [](MSX::CLIArgs& a) { OutputFile = a.Str(); });
+	cli.AddOption("-num", "N", "Entries Number (Precision. Default=128)", [](MSX::CLIArgs& a) { Number = (i16)a.Int(1, INT16_MAX); });
+	cli.AddOption("-shift", "S", "Shift value (Fixed-point position. Default=0)", [](MSX::CLIArgs& a) { Shift = (u8)a.UInt(UINT8_MAX); });
+	cli.AddOption("-bytes", "B", "Bytes Number (Default=2)")
+		.Value("1", "8 bits",  [](MSX::CLIArgs&) { Bytes = 1; DataSize = MSX::DATASIZE_8bits; })
+		.Value("2", "16 bits", [](MSX::CLIArgs&) { Bytes = 2; DataSize = MSX::DATASIZE_16bits; })
+		.Value("4", "32 bits", [](MSX::CLIArgs&) { Bytes = 4; DataSize = MSX::DATASIZE_32bits; });
+	cli.AddOption("-prefix", "str", "Table name prefix (0: Disable. Default=g_)", [](MSX::CLIArgs& a)
+		{
+			Prefix = a.Str();
+			if (Prefix == "0")
+				Prefix.clear();
+		});
+	cli.AddOption("-format", "?", "Output file format")
+		.Value("auto", "Auto-detected using output file extension (default)", [](MSX::CLIArgs&) { OutputFormat = MSX::EXPORT_None; })
+		.Value("c", "C header file format", [](MSX::CLIArgs&) { OutputFormat = MSX::EXPORT_C; })
+		.Value("asm", "Assembler file format", [](MSX::CLIArgs&) { OutputFormat = MSX::EXPORT_Asm; })
+		.Value("bin", "Raw binary data file", [](MSX::CLIArgs&) { OutputFormat = MSX::EXPORT_Bin; })
+		.Value("basic", "MSX-BASIC file format", [](MSX::CLIArgs&) { OutputFormat = MSX::EXPORT_BASIC; });
+	cli.AddOption("-at", "X", "Data base address", [&conf](MSX::CLIArgs& a) { conf.Address = a.UInt(); });
+	cli.AddFlag("-nodeco", "Don't display ASCII-art decoration", bDecoration, false);
+	cli.AddFlag("-nodate", "Don't display generation date", bDate, false);
+	cli.AddReturnSize();
+	cli.AddHelp("-help");
+
+	cli.AddGroup("Tables:");
+	cli.AddOption("sin", "", "Sinus table [0:Pi*2]", [&tables](MSX::CLIArgs&) { tables.push_back([]() { ExportTable(OP_SINUS); }); });
+	cli.AddOption("cos", "", "Cosinus table [0:Pi*2]", [&tables](MSX::CLIArgs&) { tables.push_back([]() { ExportTable(OP_COSINUS); }); });
+	cli.AddOption("sincos", "", "Combined sinus and cosinus table [0:Pi*2]", [&tables](MSX::CLIArgs&) { tables.push_back([]() { ExportTable(OP_SINCOS); }); });
+	cli.AddOption("tan", "", "Tangente table [-Pi/2:Pi/2]", [&tables](MSX::CLIArgs&) { tables.push_back([]() { ExportTable(OP_TANGENT); }); });
+	cli.AddOption("cot", "", "Cotangente table [-Pi/2:Pi/2]", [&tables](MSX::CLIArgs&) { tables.push_back([]() { ExportTable(OP_COTANGENT); }); });
+	cli.AddOption("asin", "", "Arc-sinus table [-1:1]", [&tables](MSX::CLIArgs&) { tables.push_back([]() { ExportTable(OP_ARCSIN); }); });
+	cli.AddOption("acos", "", "Arc-cosinus table [-1:1]", [&tables](MSX::CLIArgs&) { tables.push_back([]() { ExportTable(OP_ARCCOS); }); });
+	cli.AddOption("atan", "", "Arc-tangente table [-num:num]", [&tables](MSX::CLIArgs&) { tables.push_back([]() { ExportTable(OP_ARCTAN); }); });
+	cli.AddOption("sq", "", "Square table [0:1]", [&tables](MSX::CLIArgs&) { tables.push_back([]() { ExportTable(OP_SQUARE); }); });
+	cli.AddOption("sqrt", "", "Square-root table [0:num]", [&tables](MSX::CLIArgs&) { tables.push_back([]() { ExportTable(OP_SQUAREROOT); }); });
+	cli.AddOption("pow", "A", "Power of A [0:num]", [&tables](MSX::CLIArgs& a)
+		{
+			f64 a0 = a.Float();
+			tables.push_back([a0]() { A = a0; ExportTable(OP_POWER); });
+		});
+	cli.AddOption("exp", "", "Exponential", [&tables](MSX::CLIArgs&) { tables.push_back([]() { ExportTable(OP_EXP); }); });
+	cli.AddOption("log", "", "Natural logarithm (to the base e)", [&tables](MSX::CLIArgs&) { tables.push_back([]() { ExportTable(OP_LOG); }); });
+	cli.AddOption("log10", "", "Common logarithm (to the base 10)", [&tables](MSX::CLIArgs&) { tables.push_back([]() { ExportTable(OP_LOG10); }); });
+	cli.AddOption("hdx", "", "Hypotenuse length when dX=1 [0:Pi*2]", [&tables](MSX::CLIArgs&) { tables.push_back([]() { ExportTable(OP_HYPO_DX); }); });
+	cli.AddOption("hdy", "", "Hypotenuse length when dY=1 [0:Pi*2]", [&tables](MSX::CLIArgs&) { tables.push_back([]() { ExportTable(OP_HYPO_DY); }); });
+#if (PROJ_FOCUS)
+	cli.AddOption("proj", "F", "3d projection table (F: focal)", [&tables](MSX::CLIArgs& a)
+		{
+			std::vector<f64> p = { a.Float() };
+			tables.push_back([p]() { ExportProjection(p.data()); });
+		});
+#else
+	cli.AddOption("proj", "N F P", "3d projection table (N/F: near/far scale, P: power)", [&tables](MSX::CLIArgs& a)
+		{
+			std::vector<f64> p = { a.Float(), a.Float(), a.Float() };
+			tables.push_back([p]() { ExportProjection(p.data()); });
+		});
+#endif
+	cli.AddOption("map", "A B", "Map [0:num[ values to [A:B] space", [&tables](MSX::CLIArgs& a)
+		{
+			f64 a0 = a.Float();
+			f64 b0 = a.Float();
+			tables.push_back([a0, b0]() { A = a0; B = b0; ExportTable(OP_MAP); });
+		});
+	cli.AddOption("muls", "", "Full 8-bit signed integer multiplication table (bytes should be 2)", [&tables](MSX::CLIArgs&) { tables.push_back([]() { ExportTableDouble(OP_MULS); }); });
+	cli.AddOption("mulu", "", "Full 8-bit unsigned integer multiplication table (bytes should be 2)", [&tables](MSX::CLIArgs&) { tables.push_back([]() { ExportTableDouble(OP_MULU); }); });
+	cli.AddOption("divs", "", "Full 8-bit signed integer division table", [&tables](MSX::CLIArgs&) { tables.push_back([]() { ExportTableDouble(OP_DIVS); }); });
+	cli.AddOption("divu", "", "Full 8-bit unsigned integer division table", [&tables](MSX::CLIArgs&) { tables.push_back([]() { ExportTableDouble(OP_DIVU); }); });
+	cli.AddText(std::string("\n") + MSX::CLI_INTEGER_HELP);
+
+	if (!cli.Parse(argc, argv))
+		return cli.GetExitCode();
+
+	if (OutputFile.empty())
+	{
+		printf("Error: Missing output file (use -o option)!\n");
+		return cli.Exit(false);
+	}
 	if (OutputFormat == MSX::EXPORT_None)
 		OutputFormat = MSX::GetExportTarget(OutputFile, MSX::EXPORT_None);
 	if (OutputFormat == MSX::EXPORT_None)
 	{
 		printf("Error: Unknown output format for '%s'!\n", OutputFile.c_str());
-		return -1;
+		return cli.Exit(false);
 	}
 
 	conf.Target = OutputFormat;
@@ -533,273 +669,12 @@ int main(int argc, const c8* argv[])
 	Exporter->Header.Params.push_back(MSX::Format("Entries=%d, Bytes=%d (%i-bits), Shift=%d (Q%i.%i)", Number, Bytes, Bytes * 8, Shift, Bytes * 8 - Shift, Shift));
 
 	// Create tables
-	for(i32 argIndex = 1; argIndex < argc; argIndex++)
-	{
-		if(MSX::StrEqual(argv[argIndex], "sin")) // Sinus
-		{
-			ExportTable(OP_SINUS);
-		}
-		else if(MSX::StrEqual(argv[argIndex], "cos")) // Cosinus
-		{
-			ExportTable(OP_COSINUS);
-		}
-		else if(MSX::StrEqual(argv[argIndex], "tan")) // Tangent
-		{
-			ExportTable(OP_TANGENT);
-		}
-		else if (MSX::StrEqual(argv[argIndex], "cot")) // Cotangent
-		{
-			ExportTable(OP_COTANGENT);
-		}
-		else if(MSX::StrEqual(argv[argIndex], "asin")) // Arc-sinus
-		{
-			ExportTable(OP_ARCSIN);
-		}
-		else if(MSX::StrEqual(argv[argIndex], "acos")) // Arc-cosinus
-		{
-			ExportTable(OP_ARCCOS);
-		}
-		else if(MSX::StrEqual(argv[argIndex], "atan")) // Arc-tangent
-		{
-			ExportTable(OP_ARCTAN);
-		}
-		else if (MSX::StrEqual(argv[argIndex], "sq")) // Square
-		{
-			ExportTable(OP_SQUARE);
-		}
-		else if (MSX::StrEqual(argv[argIndex], "sqrt")) // Square-root
-		{
-			ExportTable(OP_SQUAREROOT);
-		}
-		else if (MSX::StrEqual(argv[argIndex], "map")) // Mapping
-		{
-			A = atof(argv[++argIndex]);
-			B = atof(argv[++argIndex]);
-			ExportTable(OP_MAP);
-		}
-		else if (MSX::StrEqual(argv[argIndex], "pow")) // Power: x^A
-		{
-			A = atof(argv[++argIndex]);
-			ExportTable(OP_POWER);
-		}
-		else if (MSX::StrEqual(argv[argIndex], "exp")) // Exponential
-		{
-			ExportTable(OP_EXP);
-		}
-		else if (MSX::StrEqual(argv[argIndex], "log")) // Natural logarithm (to the base e)
-		{
-			ExportTable(OP_LOG);
-		}
-		else if (MSX::StrEqual(argv[argIndex], "log10")) // Common logarithm (to the base 10)
-		{
-			ExportTable(OP_LOG10);
-		}
-		else if (MSX::StrEqual(argv[argIndex], "hdx")) // Hypotenuse length when dX=1
-		{
-			ExportTable(OP_HYPO_DX);
-		}
-		else if (MSX::StrEqual(argv[argIndex], "hdy")) // Hypotenuse length when dY=1
-		{
-			ExportTable(OP_HYPO_DY);
-		}
-		else if (MSX::StrEqual(argv[argIndex], "sincos")) // Combined sinus-cosinus table
-		{
-			ExportTable(OP_SINCOS);
-		}
-		else if (MSX::StrEqual(argv[argIndex], "muls")) // Full 8-bit signed integer multiplication table
-		{
-			ExportTableDouble(OP_MULS);
-		}
-		else if (MSX::StrEqual(argv[argIndex], "mulu")) // Full 8-bit unsigned integer multiplication table
-		{
-			ExportTableDouble(OP_MULU);
-		}
-		else if (MSX::StrEqual(argv[argIndex], "divs")) // Full 8-bit signed integer division table
-		{
-			ExportTableDouble(OP_DIVS);
-		}
-		else if (MSX::StrEqual(argv[argIndex], "divu")) // Full 8-bit unsigned integer division table
-		{
-			ExportTableDouble(OP_DIVU);
-		}
-		else if (MSX::StrEqual(argv[argIndex], "proj")) // X/Y 3d projection according to Z value
-		{
-#define PROJ_FOCUS true
+	for (auto& table : tables)
+		table();
 
-#if (!PROJ_FOCUS)
-			f64 nearScale = atof(argv[++argIndex]);
-			f64 farScale = atof(argv[++argIndex]);
-			f64 power = atof(argv[++argIndex]);
-#else
-			f64 F = atof(argv[++argIndex]);
-#endif
-
-			// Add table
-#if (!PROJ_FOCUS)
-			Exporter->BeginTable(MSX::Format("%s%s%d", Prefix, "Proj", Number), DataSize, MSX::Format("3D projection table. Near: %0.3f, Far: %0.3f, Power: %0.3f", nearScale, farScale, power));
-#else
-			Exporter->BeginTable(MSX::Format("%s%s%d", Prefix, "Proj", Number), DataSize, MSX::Format("3D projection table. Focal: %0.3f", F));
-#endif
-
-			f64 multi = pow(2, Shift);
-			for (i32 j = 0; j < Number; j++)
-			{
-#if (!PROJ_FOCUS)
-				f64 k0 = (f64)j / (f64)(Number - 1); // [0:1]
-				k0 = pow(k0, power);
-				f64 K = nearScale * (1.f - k0) + farScale * k0;
-#else
-				f64 K = F / (f64)(j + 1);
-#endif
-
-				Exporter->AddComment(MSX::Format("Z=%d, K=%0.3f", j, K));
-				for (i32 i = 0; i < Number; i++)
-				{
-					if ((i % 8 == 0))
-						Exporter->BeginLine();
-
-					f64 x = ((f64)i - ((f64)Number / 2));
-					x *= K;
-					x += (f64)(Number / 2);
-					x *= multi;
-					x = round(x);
-
-					switch (DataSize)
-					{
-					case MSX::DATASIZE_8bits:
-						x = Clamp(x, 0, UINT8_MAX);
-						Exporter->AddByte(0xFF & (u32)x);
-						break;
-					case MSX::DATASIZE_16bits:
-						x = Clamp(x, 0, UINT16_MAX);
-						Exporter->AddWord(0xFFFF & (u32)x);
-						break;
-					case MSX::DATASIZE_32bits:
-						x = Clamp(x, 0, UINT32_MAX);
-						Exporter->AddDWord((u32)x);
-						break;
-					default:
-						break;
-					}
-
-					if (i % 8 == 7) // 8th column or last
-						Exporter->EndLine();
-				}
-			}
-
-			Exporter->EndTable();
-		}
-		//else if(MSX::StrEqual(argv[argIndex], "proj")) // X/Y 3d projection according to Z value
-		//{
-		//	// @todo Convert to generic function and add it to operation table
-
-		//	f64 yScale = cos(PI * 0.25);
-		//	f64 xScale = yScale * Height / Width;
-		//	f64 zFar = 0.01;
-		//	f64 zNear = 16;
-		//	f64 K = zFar / (zFar - zNear) + 1;
-		//	f64 multi = (f64)(1 << Shift);
-
-		//	// X projection table
-		//	printf("static const signed %s %sProjectionX%d[%d] =\n{\n", (Bytes == 1) ? "char" : "short", Prefix, Number, Number);
-		//	for(i32 i=0; i< Number; i++)
-		//	{
-		//		if ((i % 8 == 0))
-		//			printf("\t");
-
-		//		f64 z = i - (f64)Number/2;
-		//		f64 x = multi * xScale / (z * K);
-
-		//		if (Bytes == 1)
-		//			printf("0x%02X, ", 0xFF & (i32)x);
-		//		else
-		//			printf("0x%04X, ", 0xFFFF & (i32)x);
-
-		//		if ((i % 8 == 7) || (i == Number - 1)) // 8th column or last
-		//			printf("\n");
-		//	}
-		//	printf("};\n");
-
-		//	// Y projection table
-		//	printf("static const signed %s %sProjectionY%d[%d] =\n{\n", (Bytes == 1) ? "char" : "short", Prefix, Number, Number);
-		//	for(i32 i=0; i< Number; i++)
-		//	{
-		//		if ((i % 8 == 0))
-		//			printf("\t");
-
-		//		f64 z = i - (f64)Number/2;
-		//		f64 x = multi * yScale / (z * K);
-
-		//		if (Bytes == 1)
-		//			printf("0x%02X, ", 0xFF & (i32)x);
-		//		else
-		//			printf("0x%04X, ", 0xFFFF & (i32)x);
-
-		//		if ((i % 8 == 7) || (i == Number - 1)) // 8th column or last
-		//			printf("\n");
-		//	}
-		//	printf("};\n");
-		//}
-		//else if(MSX::StrEqual(argv[argIndex], "rot")) // Rotation table
-		//{
-		//	// @todo Convert to generic function and add it to operation table
-
-		//	f64 multi = (f64)(1 << Shift);
-		//	printf("static const %s %sRotation%d[%d] =\n{\n\t", (Bytes == 1) ? "char" : "short", Prefix, Number, (2 * Number - 1) * (2 * Number - 1));
-		//	for(i32 i = 1 - Number; i < Number; i++)
-		//	{
-		//		printf("/* x=%d */\n\t", i);
-		//		for(i32 j = 1 - Number; j < Number; j++)
-		//		{
-		//			f64 x = multi * ComputeAngle((f64)i, (f64)j) / PI_2;
-		//			x += 0.5; // for nearest approximation
-		//			if(Bytes == 1)
-		//				printf("0x%02X, ", 0xFF & (i32)x % (i32)multi);
-		//			else
-		//				printf("0x%04X, ", 0xFFFF & (i32)x % (i32)multi);
-		//		}
-		//		printf("\n\t");
-		//	}
-		//	printf("\n};\n");
-		//}
-		//else if(MSX::StrEqual(argv[argIndex], "equa")) // Equation of type y=A+B*(C+x*D)^E
-		//{
-		//	A = atof(argv[++argIndex]);
-		//	B = atof(argv[++argIndex]);
-		//	C = atof(argv[++argIndex]);
-		//	D = atof(argv[++argIndex]);
-		//	E = atof(argv[++argIndex]);
-		//	f64 multi = (f64)(1 << Shift);
-
-		//	printf("static const signed %s %sEqua%d[%d] =\n{\n", (Bytes == 1) ? "char" : "short", Prefix, Number, Number);
-		//	for(i32 i=0; i<Number; i++)
-		//	{
-		//		if ((i % 8 == 0))
-		//			printf("\t");
-
-		//		f64 x = multi * (A + B * pow((C + (f64)i * D), E));
-		//		if(Bytes == 1)
-		//			printf("0x%02X, ", 0xFF & (i32)x);
-		//		else
-		//			printf("0x%04X, ", 0xFFFF & (i32)x);
-
-		//		if((i % 8 == 7) && (i < Number - 1))
-		//			printf("\n");
-		//	}
-		//	printf("};\n");
-		//}
-		//else
-		//{
-		//	printf("\n/* Error: Unknown table type \'%s\'! */\n", argv[argIndex]);
-		//}
-	}
-
-	Exporter->AddComment(MSX::Format("Size: %d bytes", Exporter->GetTotalSize()));
-	if (!Exporter->Export(OutputFile))
-		return -1;
-
-	u32 retAddr = Exporter->GetTotalSize();
-	if (conf.Address != MSX::ADDRESS_INVALID)
-		retAddr += conf.Address;
-	return retAddr;
+	u32 size = Exporter->GetTotalSize();
+	Exporter->AddComment(MSX::Format("Size: %d bytes", size));
+	bool bSucceed = Exporter->Export(OutputFile);
+	delete Exporter;
+	return cli.Exit(bSucceed, size);
 }

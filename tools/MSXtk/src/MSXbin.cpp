@@ -114,15 +114,15 @@ u32 ReadValue(const std::vector<u8>& data, u32 pos, u32 size)
 	return value;
 }
 
-//
-i32 Export()
+// Export the binary file. Return false on error.
+bool Export(u32& total)
 {
 	// Read binary file
 	FILE* file = fopen(g_InputFile.c_str(), "rb");
 	if (file == NULL)
 	{
 		printf("Error: Fail to open file %s\n", g_InputFile.c_str());
-		return 0;
+		return false;
 	}
 	fseek(file, 0, SEEK_END);
 	u32 fileSize = ftell(file);
@@ -132,7 +132,7 @@ i32 Export()
 	{
 		fclose(file);
 		printf("Error: Fail to read file %s\n", g_InputFile.c_str());
-		return 0;
+		return false;
 	}
 	fclose(file);
 
@@ -191,7 +191,7 @@ i32 Export()
 	std::string ascii;
 	u32 bytes = 0;
 	u32 count = 0;
-	u32 total = 0;
+	total = 0;
 	u32 offset = 0;
 	bool bLine = false;
 	while (bytes < fileSize)
@@ -240,182 +240,82 @@ i32 Export()
 	exp.EndTable();
 	exp.AddComment(MSX::Format("Total bytes: %d", total));
 
-	if (!exp.Export(g_OutputFile))
-		return 0;
-	return total;
-}
-
-//-----------------------------------------------------------------------------
-// Display help information
-void PrintHelp()
-{
-	printf("MSXbin %s - Convert a binary file for use in MSX development\n", VERSION);
-	printf("Usage: msxbin <inputfile> [options]\n");
-	printf("Options:\n");
-	printf("  -o output     Filename of the output file (default: use input filename with .h/.asm extension)\n");
-	printf("  -t name       Data table name (default: use input filename)\n");
-	printf("  -8b           8-bits data size (default)\n");
-	printf("  -16b          16-bits data size\n");
-	printf("  -32b          32-bits data size\n");
-	printf("  -dec          Decimal data format\n");
-	printf("  -hex          Hexadecimal data format (default)\n");
-	printf("  -bin          Binary data format\n");
-	printf("  -c            C language data (default)\n");
-	printf("  -asm          Assembler language data\n");
-	printf("  -n X          Number of data per line (default: 16)\n");
-	printf("                (0: means only one line)\n");
-	printf("  -skip F S     Skip binary data from 'F' address to a 'S' size\n");
-	printf("                Value can be hexadecimal (format: 0xFFFF) or decimal\n");
-	printf("                Can be invoked multiple times to skip several sections\n");
-	printf("  -ascii        Display ASCII code of each line (only for 8-bits data. default: false)\n");
-	printf("  -ad           Display decimal address offset of the first element of each line\n");
-	printf("  -ax           Display hexadecimal address offset of the first element of each line\n");
-	printf("  -pt3			Extract PT3 header information and add it as comment (default: false)\n");
-	printf("  -at X         Data starting address (can be decimal or hexadecimal starting with '0x')\n");
-	printf("  -def			Add define before data structure (only for C language. default: false)\n");
-	printf("  -size			Add size define after data structure (only for C language. default: false)\n");
-	printf("  -nodeco       Don't display header decoration (default: false)\n");
-	printf("  -nodate       Don't display generation date (default: false)\n");
-	printf("  -copy file    Add copyright information from text file\n");
-	printf("  -help         Display this help\n");
+	return exp.Export(g_OutputFile);
 }
 
 //const char* ARGV[] = { "", "testcases/pt3/Beg!nsum.pt3", "-n", "16", "-skip", "0", "100", "-ascii", "-ax" };
 //#define DEBUG_ARGS
 
 //-----------------------------------------------------------------------------
-// MAIN LOOP 
+// MAIN LOOP
 int main(int argc, const char* argv[])
 {
 #ifdef DEBUG_ARGS
 	argc = sizeof(ARGV) / sizeof(ARGV[0]); argv = ARGV;
 #endif
 
-	// Search for -help option
-	for (i32 i = 1; i < argc; ++i)
-	{
-		if (MSX::StrEqual(argv[i], "-help"))
+	bool bCopyDefault = false;
+
+	MSX::CLI cli("MSXbin", VERSION, "Convert a binary file for use in MSX development");
+	cli.SetUsage("msxbin <inputfile> [options]");
+	cli.SetWidth(14);
+
+	cli.AddGroup("Options:");
+	cli.AddPositional("inputfile", "Input binary file", [](MSX::CLIArgs& a) { g_InputFile = a.Str(); });
+	cli.AddOption("-o", "output", "Filename of the output file (default: use input filename with .h/.asm extension)", [](MSX::CLIArgs& a) { g_OutputFile = a.Str(); });
+	cli.AddOption("-t", "name", "Data table name (default: use input filename)", [](MSX::CLIArgs& a)
 		{
-			PrintHelp();
-			return 0;
-		}
-	}
-
-	// Error check
-	if (argc < 2)
-	{
-		printf("Error: No enough parameters!\n");
-		PrintHelp();
-		return 0;
-	}
-
-	g_InputFile = argv[1];
-
-	// Parse command line parameters
-	for (i32 i = 2; i < argc; ++i)
-	{
-		// Output filename
-		if (MSX::StrEqual(argv[i], "-o"))
-			g_OutputFile = argv[++i];
-		// Data table name
-		else if (MSX::StrEqual(argv[i], "-t"))
-		{
-			g_TableName = ConvertToAlphaNum(argv[++i]);
+			g_TableName = ConvertToAlphaNum(a.Str());
 			if ((g_TableName[0] >= '0') && (g_TableName[0] <= '9'))
 				g_TableName = "g_" + g_TableName;
-		}
-		// Data size
-		else if (MSX::StrEqual(argv[i], "-8b"))
-			g_Size = DATA_SIZE_8B;
-		else if (MSX::StrEqual(argv[i], "-16b"))
-			g_Size = DATA_SIZE_16B;
-		else if (MSX::StrEqual(argv[i], "-32b"))
-			g_Size = DATA_SIZE_32B;
-		// Data format
-		else if (MSX::StrEqual(argv[i], "-dec"))
-			g_Format = DATA_FORMAT_DEC;
-		else if (MSX::StrEqual(argv[i], "-hex"))
-			g_Format = DATA_FORMAT_HEXA;
-		else if (MSX::StrEqual(argv[i], "-bin"))
-			g_Format = DATA_FORMAT_BIN;
-		// Starting address
-		else if (MSX::StrEqual(argv[i], "-at"))
-		{
-			g_AddStartAddr = true;
-			i++;
-			sscanf(argv[i], "%i", &g_StartAddr);
-		}
-		// Data language
-		else if (MSX::StrEqual(argv[i], "-c"))
-			g_Lang = DATA_LANG_C;
-		else if (MSX::StrEqual(argv[i], "-asm"))
-			g_Lang = DATA_LANG_ASM;
-		// Value per line
-		else if (MSX::StrEqual(argv[i], "-n"))
-			g_ValuePerLine = atoi(argv[++i]);
-		// Display ASCII
-		else if (MSX::StrEqual(argv[i], "-ascii"))
-			g_ASCII = true;
-		// Extract PT3 info
-		else if (MSX::StrEqual(argv[i], "-pt3"))
-			g_PT3 = true;
-		// Add C define 
-		else if (MSX::StrEqual(argv[i], "-def"))
-			g_AddDefine = true;
-		// Add size define 
-		else if (MSX::StrEqual(argv[i], "-size"))
-			g_AddSize = true;
-		// Display address
-		else if (MSX::StrEqual(argv[i], "-ad"))
-			g_Address = ADDR_DEC;
-		else if (MSX::StrEqual(argv[i], "-ax"))
-			g_Address = ADDR_HEXA;
-		// Skip area
-		else if (MSX::StrEqual(argv[i], "-skip"))
+		});
+	cli.AddOption("-8b", "", "8-bits data size (default)", [](MSX::CLIArgs&) { g_Size = DATA_SIZE_8B; });
+	cli.AddOption("-16b", "", "16-bits data size", [](MSX::CLIArgs&) { g_Size = DATA_SIZE_16B; });
+	cli.AddOption("-32b", "", "32-bits data size", [](MSX::CLIArgs&) { g_Size = DATA_SIZE_32B; });
+	cli.AddOption("-dec", "", "Decimal data format", [](MSX::CLIArgs&) { g_Format = DATA_FORMAT_DEC; });
+	cli.AddOption("-hex", "", "Hexadecimal data format (default)", [](MSX::CLIArgs&) { g_Format = DATA_FORMAT_HEXA; });
+	cli.AddOption("-bin", "", "Binary data format", [](MSX::CLIArgs&) { g_Format = DATA_FORMAT_BIN; });
+	cli.AddOption("-c", "", "C language data (default)", [](MSX::CLIArgs&) { g_Lang = DATA_LANG_C; });
+	cli.AddOption("-asm", "", "Assembler language data", [](MSX::CLIArgs&) { g_Lang = DATA_LANG_ASM; });
+	cli.AddOption("-n", "X", "Number of data per line (default: 16)\n(0: means only one line)", [](MSX::CLIArgs& a) { g_ValuePerLine = (i32)a.UInt(INT32_MAX); });
+	cli.AddOption("-skip", "F S", "Skip binary data from 'F' address to a 'S' size\nCan be invoked multiple times to skip several sections", [](MSX::CLIArgs& a)
 		{
 			SkipData s;
-			i++;
-			if ((argv[i][0] == '0') && (argv[i][1] == 'x'))	// hexadecimal
-				s.From = strtol(argv[i], NULL, 16);
-			else											// decimal
-				s.From = atoi(argv[i]);
-			i++;
-			if ((argv[i][0] == '0') && (argv[i][1] == 'x'))	// hexadecimal
-				s.Size = strtol(argv[i], NULL, 16);
-			else											// decimal
-				s.Size = atoi(argv[i]);
+			s.From = a.UInt();
+			s.Size = a.UInt();
 			g_Skip.push_back(s);
-		}
-		// No decoraction
-		else if (MSX::StrEqual(argv[i], "-nodeco"))
+		});
+	cli.AddFlag("-ascii", "Display ASCII code of each line (only for 8-bits data. default: false)", g_ASCII);
+	cli.AddOption("-ad", "", "Display decimal address offset of the first element of each line", [](MSX::CLIArgs&) { g_Address = ADDR_DEC; });
+	cli.AddOption("-ax", "", "Display hexadecimal address offset of the first element of each line", [](MSX::CLIArgs&) { g_Address = ADDR_HEXA; });
+	cli.AddFlag("-pt3", "Extract PT3 header information and add it as comment (default: false)", g_PT3);
+	cli.AddOption("-at", "X", "Data starting address", [](MSX::CLIArgs& a) { g_AddStartAddr = true; g_StartAddr = a.UInt(); });
+	cli.AddFlag("-def", "Add define before data structure (only for C language. default: false)", g_AddDefine);
+	cli.AddFlag("-size", "Add size define after data structure (only for C language. default: false)", g_AddSize);
+	cli.AddFlag("-nodeco", "Don't display header decoration (default: false)", g_Decoration, false);
+	cli.AddFlag("-nodate", "Don't display generation date (default: false)", g_Date, false);
+	cli.AddOption("-copy", "[file]", "Add copyright information from text file\n(default: use input filename with .txt extension)", [&bCopyDefault](MSX::CLIArgs& a)
 		{
-			g_Decoration = false;
-		}
-		// No date
-		else if (MSX::StrEqual(argv[i], "-nodate"))
-		{
-			g_Date = false;
-		}
-		// Copyright file
-		else if (MSX::StrEqual(argv[i], "-copy"))
-		{
-			if ((i < argc - 1) && *argv[i + 1] != '-')
-			{
-				g_CopyFile = argv[++i];
-			}
+			if (a.HasValue())
+				g_CopyFile = a.Str();
 			else
-			{
-				g_CopyFile = MSX::RemoveExt(g_InputFile) + ".txt";
-			}
-			if (!MSX::File::Exists(g_CopyFile))
-			{
-				printf("Error: Copyright file not found (%s)!\n", g_CopyFile.c_str());
-				return 1;
-			}
-		}
-	}
+				bCopyDefault = true;
+		});
+	cli.AddReturnSize();
+	cli.AddHelp("-help");
+	cli.AddText(std::string("\n") + MSX::CLI_INTEGER_HELP);
+
+	if (!cli.Parse(argc, argv))
+		return cli.GetExitCode();
 
 	// Validate parameters
+	if (bCopyDefault)
+		g_CopyFile = MSX::RemoveExt(g_InputFile) + ".txt";
+	if (!g_CopyFile.empty() && !MSX::File::Exists(g_CopyFile))
+	{
+		printf("Error: Copyright file not found (%s)!\n", g_CopyFile.c_str());
+		return cli.Exit(false);
+	}
 	if (g_OutputFile.empty())
 	{
 		g_OutputFile = MSX::RemoveExt(g_InputFile);
@@ -433,5 +333,7 @@ int main(int argc, const char* argv[])
 		g_TableName = "g_" + ConvertToAlphaNum(g_TableName);
 	}
 
-	return g_StartAddr + Export();
+	u32 total = 0;
+	bool bSucceed = Export(total);
+	return cli.Exit(bSucceed, total);
 }

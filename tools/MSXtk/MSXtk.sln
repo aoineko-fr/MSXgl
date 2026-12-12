@@ -14,6 +14,7 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "inc", "inc", "{8DED7E11-AF9
 		src\lVGM.h = src\lVGM.h
 		src\MGLV.h = src\MGLV.h
 		src\MSXtk.h = src\MSXtk.h
+		src\MSXtk_command.h = src\MSXtk_command.h
 		src\MSXtk_compress.h = src\MSXtk_compress.h
 		src\MSXtk_data.h = src\MSXtk_data.h
 		src\MSXtk_exporter.h = src\MSXtk_exporter.h

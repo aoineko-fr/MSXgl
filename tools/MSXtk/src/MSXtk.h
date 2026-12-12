@@ -17,3 +17,4 @@
 #include "MSXtk_compress.h"
 #include "MSXtk_file.h"
 #include "MSXtk_helper.h"
+#include "MSXtk_command.h"
