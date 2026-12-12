@@ -172,12 +172,10 @@ void PawnSprite_Initialize(u8 sprtIdx)
 	VDP_SetSpriteUniColor(sprtIdx, color);
 	#endif
 
-	#if (PAWN_USE_RT_LOAD)
-		#if (PAWN_USE_SPRITEMUX)
+	#if (PAWN_USE_RT_LOAD && PAWN_USE_SPRITEMUX)
 	SpriteMux_SetPattern(sprtIdx, sprtIdx * PAWN_PATTERN_NUM);
-		#else
+	#elif (PAWN_USE_RT_LOAD)
 	VDP_SetSpritePattern(sprtIdx, sprtIdx * PAWN_PATTERN_NUM);
-		#endif
 	#endif
 #endif
 }
