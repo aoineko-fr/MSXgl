@@ -125,8 +125,9 @@ int main(int argc, const char* argv[])
 			{ "50", LVGM_FREQ_50HZ, "50 Hz" },
 			{ "60", LVGM_FREQ_60HZ, "60 Hz (default)" } }) },
 		{ "--nohead",     "",  "Don't include header",                         MSX::Flag(g_lVGM_AddHeader, false) },
-		{ "--reorder",    "",  "Reorder register writes",                      MSX::Set(g_lVGM_Simplify, LVGM_SIMPLIFY_ORDER) },
-		{ "--simplify",   "",  "Reorder register writes and remove duplicate", MSX::Set(g_lVGM_Simplify, LVGM_SIMPLIFY_DUPLICATE) },
+		// Disabled until Simplify() is restored in lVGM.cpp
+		// { "--reorder",    "",  "Reorder register writes",                      MSX::Set(g_lVGM_Simplify, LVGM_SIMPLIFY_ORDER) },
+		// { "--simplify",   "",  "Reorder register writes and remove duplicate", MSX::Set(g_lVGM_Simplify, LVGM_SIMPLIFY_DUPLICATE) },
 		{ "--split",      "X", "Split data in X bytes chunk",                  MSX::Bind(g_lVGM_Split) },
 		{ "--noreplay",   "",  "Don't use replay opcode (FB)",                 MSX::Flag(g_lVGM_Replay, false) },
 		MSX::CLIIntegerHelp(),

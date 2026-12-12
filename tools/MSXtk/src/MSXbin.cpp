@@ -138,16 +138,26 @@ bool Export(u32& total)
 	exp.Header.CopyFile = g_CopyFile;
 	exp.Header.Params.push_back(MSX::Format("Source file: %s", g_InputFile.c_str()));
 	for (u32 i = 0; i < g_Skip.size(); i++)
-		exp.Header.Params.push_back(MSX::Format("Skip area: from=%i size=%i", g_Skip[i].From, g_Skip[i].Size));
+		exp.Header.Params.push_back(MSX::Format("Skip area: from=%u size=%u", g_Skip[i].From, g_Skip[i].Size));
 
-	if (g_PT3 && (fileSize >= 100))
+	if (g_PT3 && (fileSize < 100))
+		printf("Warning: File too small for a PT3 header (%u bytes)! PT3 information ignored.\n", fileSize);
+	else if (g_PT3)
 	{
-		std::string str((const c8*)binData.data() + 0, 14);
-		exp.Header.Params.push_back("PT3 version: " + str);
-		str.assign((const c8*)binData.data() + 30, 32);
-		exp.Header.Params.push_back("PT3 module:  " + str);
-		str.assign((const c8*)binData.data() + 66, 32);
-		exp.Header.Params.push_back("PT3 author:  " + str);
+		// Read a PT3 header text (non-printable and non-ASCII characters are replaced by spaces)
+		auto pt3Text = [&binData](u32 pos, u32 len)
+		{
+			std::string str;
+			for (u32 i = 0; i < len; i++)
+			{
+				u8 c = binData[pos + i];
+				str += ((c >= 32) && (c < 127)) ? (c8)c : ' ';
+			}
+			return str;
+		};
+		exp.Header.Params.push_back("PT3 version: " + pt3Text(0, 14));
+		exp.Header.Params.push_back("PT3 module:  " + pt3Text(30, 32));
+		exp.Header.Params.push_back("PT3 author:  " + pt3Text(66, 32));
 		switch (binData[99])
 		{
 		case 0:		exp.Header.Params.push_back("PT3 freq:    (0) Pro Tracker");	break;
@@ -161,45 +171,48 @@ bool Export(u32& total)
 	u32 elemSize = (g_Size == DATA_SIZE_32B) ? 4 : (g_Size == DATA_SIZE_16B) ? 2 : 1;
 	exp.BeginTable(g_TableName, (u8)elemSize);
 
+	// Remove the skipped areas (at any position, even inside a 16/32-bits value)
+	std::vector<bool> skipped(fileSize, false);
+	for (u32 i = 0; i < g_Skip.size(); i++)
+	{
+		u64 end = std::min<u64>((u64)g_Skip[i].From + g_Skip[i].Size, fileSize);
+		for (u64 j = g_Skip[i].From; j < end; j++)
+			skipped[(u32)j] = true;
+	}
+	std::vector<u8> data;
+	data.reserve(fileSize);
+	for (u32 i = 0; i < fileSize; i++)
+		if (!skipped[i])
+			data.push_back(binData[i]);
+	u32 dataSize = (u32)data.size();
+
 	// Parse binary data
 	std::string ascii;
-	u32 bytes = 0;
 	u32 count = 0;
 	total = 0;
 	u32 offset = 0;
 	bool bLine = false;
-	while (bytes < fileSize)
+	for (u32 bytes = 0; bytes < dataSize; bytes += elemSize)
 	{
-		bool bSkip = false;
-		for (u32 i = 0; i < g_Skip.size(); i++)
-		{
-			if (bytes == g_Skip[i].From)
-			{
-				bytes += g_Skip[i].Size;
-				bSkip = true;
-			}
-		}
-		if (bSkip)
-			continue;
-
 		if (!bLine)
 		{
 			exp.BeginLine();
 			bLine = true;
 		}
-		u32 value = ReadValue(binData, bytes, elemSize);
+		u32 value = ReadValue(data, bytes, elemSize);
 		exp.Add(value);
 		if (g_ASCII && (elemSize == 1))
 			ascii += ((value >= 32) && (value < 127)) ? (c8)value : ' ';
-		bytes += elemSize;
 		total += elemSize;
+		count++;
 
-		if ((g_ValuePerLine > 0) && ((((count + 1) % g_ValuePerLine) == 0) || (bytes >= fileSize)))
+		// End the line when it is full or at the end of the data (with -n 0, only one line)
+		if (((g_ValuePerLine > 0) && ((count % g_ValuePerLine) == 0)) || (bytes + elemSize >= dataSize))
 		{
 			std::string comment;
 			if (g_Address != ADDR_NONE)
 			{
-				comment = MSX::Format((g_Address == ADDR_HEXA) ? "%08X" : "%6d", offset);
+				comment = MSX::Format((g_Address == ADDR_HEXA) ? "%08X" : "%6u", offset);
 				offset = total;
 			}
 			if (g_ASCII && (elemSize == 1))
@@ -208,8 +221,6 @@ bool Export(u32& total)
 			ascii.clear();
 			bLine = false;
 		}
-
-		count++;
 	}
 	exp.EndTable();
 	exp.AddComment(MSX::Format("Total bytes: %d", total));

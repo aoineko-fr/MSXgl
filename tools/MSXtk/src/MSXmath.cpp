@@ -12,6 +12,7 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include <math.h>
+#include <cmath>
 #include <string.h>
 #include <ctime>
 #include <limits>
@@ -25,9 +26,9 @@
 
 const c8* VERSION = "1.8.2";
 
-const f64 PI = 3.14159265358979323846f;
-const f64 PI_2 = 2.0f * PI;
-const f64 PIdiv2 = 0.5f * PI;
+const f64 PI = 3.14159265358979323846;
+const f64 PI_2 = 2.0 * PI;
+const f64 PIdiv2 = 0.5 * PI;
 
 
 // Operator functions
@@ -172,7 +173,7 @@ f64 ComputeHypoDY(f64 x)     { return (sin(x) == 0) ? DBL_MAX : sqrt(1.0 + pow(c
 
 // Double operation functions
 f64 ComputeMul(f64 x, f64 y) { return x * y; }
-f64 ComputeDiv(f64 x, f64 y) { return x / y; }
+f64 ComputeDiv(f64 x, f64 y) { return (y == 0) ? ((x == 0) ? 0 : (x > 0) ? DBL_MAX : -DBL_MAX) : x / y; } // Division by zero gives the max value (clamped by ConverNumber)
 
 
 // Print a generic table using operation pointer function
@@ -188,6 +189,8 @@ f64 Clamp(f64 x, f64 min, f64 max)
 // Convert number
 u32 ConverNumber(f64 x, bool bSigned = false)
 {
+	if (std::isnan(x)) // Undefined result (ex: 0/0)
+		x = 0;
 	f64 multi = pow(2, Shift);
 	x *= multi;
 	x = round(x);
@@ -214,9 +217,10 @@ void ExportTable(OPERATOR_SIMPLE tab)
 	const Operation* op = &OpTable[tab];
 
 	// Initialize variables
+	// Range divisor: N steps for [min:max[, N-1 steps for [min:max] so the last entry is the max value
 	i32 maxNumber = Number;
-	if (op->IncRange)
-		maxNumber++;
+	if (op->IncRange && (Number > 1))
+		maxNumber--;
 	i32 maxLoop = Number;
 	if (tab == OP_SINCOS) // Add half the 
 		maxLoop += Number / 4;
@@ -271,7 +275,7 @@ void ExportTable(OPERATOR_SIMPLE tab)
 		default: break;
 		}
 
-		if ((i % 8 == 7) || (i == maxNumber - 1)) // 8th column or last
+		if ((i % 8 == 7) || (i == maxLoop - 1)) // 8th column or last
 			Exporter->EndLine();
 	}
 
@@ -327,7 +331,7 @@ void ExportTableDouble(OPERATOR_DOUBLE tab)
 			default: break;
 			}
 
-			if (ib % 8 == 7) // 8th column or last
+			if ((ib % 8 == 7) || (ib == Number - 1)) // 8th column or last
 				Exporter->EndLine();
 		}
 	}
@@ -420,7 +424,7 @@ void ExportProjection(const f64* p)
 				break;
 			}
 
-			if (i % 8 == 7) // 8th column or last
+			if ((i % 8 == 7) || (i == Number - 1)) // 8th column or last
 				Exporter->EndLine();
 		}
 	}

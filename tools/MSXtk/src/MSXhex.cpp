@@ -57,6 +57,7 @@ struct Segment
 struct RawData
 {
 	u32 Offset;
+	std::string File;
 	std::vector<u8> Data;
 
 	RawData() : Offset(0) {}
@@ -345,7 +346,7 @@ bool SaveBinary(std::string outFile)
 // Load a raw data file to add at the given offset. Return false on error.
 bool AddRawData(u32 offset, std::string inFile)
 {
-	//if (g_Log)
+	if (g_Log & Log_Verbose)
 		printf("Log: Add file '%s' at offset %08Xh\n", inFile.c_str(), offset);
 
 	// Read binary file
@@ -355,6 +356,7 @@ bool AddRawData(u32 offset, std::string inFile)
 
 	RawData raw;
 	raw.Offset = offset;
+	raw.File = inFile;
 	raw.Data = file.Data;
 	g_RawData.push_back(raw);
 	return true;
@@ -572,7 +574,10 @@ int main(int argc, const char* argv[])
 	for (u32 i = 0; i < g_RawData.size(); i++)
 	{
 		if (!WriteBytesAtOffset(g_RawData[i].Offset, g_RawData[i].Data))
+		{
+			printf("Error: Can't add raw data file '%s' (offset=%08Xh size=%u)!\n", g_RawData[i].File.c_str(), g_RawData[i].Offset, (u32)g_RawData[i].Data.size());
 			return cli.Exit(false);
+		}
 	}
 
 	// Save final binary file

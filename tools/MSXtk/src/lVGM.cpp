@@ -1297,8 +1297,9 @@ bool ExportlVGM(std::string name, MSX::Exporter* exp, const std::vector<u8>& dat
 		printf("Error: VGM header expected, but not found!\n");
 		return false;
 	}
-	u32 dataOffset = ReadVGM32(&data[0x34]);
-	dataOffset = dataOffset ? 0x34 + dataOffset : VGM_HEADER_MIN; // Before 1.50, data always start at 0x40
+	u32 version = ReadVGM32(&data[0x08]);
+	u32 dataOffset = (version >= 0x0150) ? ReadVGM32(&data[0x34]) : 0; // Before 1.50, the field is not defined and data always start at 0x40
+	dataOffset = dataOffset ? 0x34 + dataOffset : VGM_HEADER_MIN;
 	if ((dataOffset < VGM_HEADER_MIN) || (dataOffset > data.size()))
 	{
 		printf("Error: Invalid VGM data offset! (0x%X)\n", dataOffset);
