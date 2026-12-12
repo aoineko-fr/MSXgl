@@ -156,6 +156,18 @@ bool ExportCompressed(ExportParameters* param, ExporterImg* exp, const std::vect
 }
 
 //-----------------------------------------------------------------------------
+// Check that a rectangle is inside the image (display an error if not)
+bool CheckImageRect(const c8* name, i64 x, i64 y, i64 width, i64 height, i32 imageX, i32 imageY)
+{
+	if ((x < 0) || (y < 0) || (width < 0) || (height < 0) || (x + width > imageX) || (y + height > imageY))
+	{
+		printf("Error: %s (x=%lld y=%lld w=%lld h=%lld) is outside the image bounds (%ix%i).\n", name, (long long)x, (long long)y, (long long)width, (long long)height, imageX, imageY);
+		return false;
+	}
+	return true;
+}
+
+//-----------------------------------------------------------------------------
 // Prepare image for export
 FIBITMAP* GetPreparedImage(std::string filename, ExportParameters* param, bool bCrop)
 {
@@ -215,12 +227,8 @@ FIBITMAP* GetPreparedImage(std::string filename, ExportParameters* param, bool b
 		}
 		i32 imageX = FreeImage_GetWidth(dib.get());
 		i32 imageY = FreeImage_GetHeight(dib.get());
-		if ((param->posX < 0) || (param->posY < 0) || (param->sizeX < 0) || (param->sizeY < 0) ||
-			((i64)param->posX + param->sizeX > imageX) || ((i64)param->posY + param->sizeY > imageY))
-		{
-			printf("Error: Crop rectangle is outside the image bounds.\n");
+		if (!CheckImageRect("Crop rectangle", param->posX, param->posY, param->sizeX, param->sizeY, imageX, imageY))
 			return NULL;
-		}
 		std::unique_ptr<FIBITMAP, decltype(&FreeImage_Unload)> dibCrop(
 			FreeImage_Copy(dib.get(), param->posX, param->posY, param->posX + param->sizeX, param->posY + param->sizeY), FreeImage_Unload);
 		if (!dibCrop)

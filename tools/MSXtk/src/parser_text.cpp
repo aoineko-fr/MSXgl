@@ -135,6 +135,8 @@ bool ExportText(ExportParameters* param, ExporterImg* exp)
 		param->sizeX = imageX;
 		param->sizeY = imageY;
 	}
+	if (!CheckImageRect("Text area", param->posX, param->posY, param->sizeX, param->sizeY, imageX, imageY))
+		return false;
 
 	// File header
 	exp->WriteHeader();

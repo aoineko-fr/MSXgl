@@ -134,23 +134,21 @@ std::vector<u32>     g_SegException;
 //=============================================================================
 
 //-----------------------------------------------------------------------------
-// Get 8-bit unsigned integer
-const c8* GetU8(const c8* ptr, u8& byte)
+// Read an hexadecimal value of 'digits' characters at 'pos' (moved after the value).
+// Return false if the end of the data is reached or if a character is not hexadecimal.
+bool GetHex(const std::vector<u8>& data, u32& pos, u32 digits, u32& value)
 {
-	byte =  (1 << 4) * g_HexaMap.at(*ptr++);
-	byte += (1 << 0) * g_HexaMap.at(*ptr++);
-	return ptr;
-}
-
-//-----------------------------------------------------------------------------
-// Get 16-bit unsigned integer
-const c8* GetU16(const c8* ptr, u16& word)
-{
-	word =  (1 << 12) * g_HexaMap.at(*ptr++);
-	word += (1 << 8)  * g_HexaMap.at(*ptr++);
-	word += (1 << 4)  * g_HexaMap.at(*ptr++);
-	word += (1 << 0)  * g_HexaMap.at(*ptr++);
-	return ptr;
+	value = 0;
+	for (u32 i = 0; i < digits; i++)
+	{
+		if (pos >= data.size())
+			return false;
+		std::map<c8, u8>::const_iterator it = g_HexaMap.find((c8)data[pos++]);
+		if (it == g_HexaMap.end())
+			return false;
+		value = (value << 4) + it->second;
+	}
+	return true;
 }
 
 //-----------------------------------------------------------------------------
@@ -186,15 +184,24 @@ void ExtractParameters(std::vector<u8>& data, std::vector<std::string>& params)
 // 
 bool WriteBytesAtOffset(u32 offsetStart, const std::vector<u8>& data)
 {
-	// Get file offset
-	u32 offsetEnd = offsetStart + (u32)data.size() - 1;
+	if (data.empty())
+		return true;
+
+	// Get file offset (computed on 64 bits to detect the overflow)
+	u64 end = (u64)offsetStart + data.size(); // Offset of the last byte + 1
 
 	// Check max size
-	if ((g_DataSize != 0) && (offsetEnd > g_DataSize - 1))
+	if ((g_DataSize != 0) && (end > g_DataSize))
 	{
-		printf("Error: Try to write value outside defined data length! (Max=%08Xh Destination=%08Xh)\n", g_DataSize - 1, offsetEnd);
+		printf("Error: Try to write value outside defined data length! (Max=%08Xh Destination=%08llXh)\n", g_DataSize - 1, (unsigned long long)(end - 1));
 		return false;
 	}
+	if (end > UINT32_MAX)
+	{
+		printf("Error: Try to write value outside the 4 GB address space! (Destination=%08llXh)\n", (unsigned long long)(end - 1));
+		return false;
+	}
+	u32 offsetEnd = (u32)(end - 1);
 
 	// Resize data if needed
 	if (offsetEnd + 1 > (u32)g_BinData.size())
@@ -333,28 +340,14 @@ bool AddRawData(u32 offset, std::string inFile)
 	//if (g_Log)
 		printf("Log: Add file '%s' at offset %08Xh\n", inFile.c_str(), offset);
 
+	// Read binary file
+	MSX::FileData file(inFile);
+	if (!MSX::File::Load(file))
+		return false;
+
 	RawData raw;
 	raw.Offset = offset;
-
-	// Read binary file
-	FILE* file = fopen(inFile.c_str(), "rb");
-	if (file == NULL)
-	{
-		printf("Error: Fail to open input file %s\n", inFile.c_str());
-		return false;
-	}
-	fseek(file, 0, SEEK_END);
-	u32 fileSize = ftell(file);
-	raw.Data.resize(fileSize);
-	fseek(file, 0, SEEK_SET);
-	if (fread(&raw.Data[0], sizeof(u8), fileSize, file) != fileSize)
-	{
-		fclose(file);
-		printf("Error: Fail to read file %s\n", inFile.c_str());
-		return false;
-	}
-	fclose(file);
-
+	raw.Data = file.Data;
 	g_RawData.push_back(raw);
 	return true;
 }
@@ -363,8 +356,6 @@ bool AddRawData(u32 offset, std::string inFile)
 // Load and parse Intel HEX file
 bool ParseHex(std::string inFile)
 {
-	std::string strData;
-	u8* binData;
 	u32 baseAddr = 0x00000000, lowAddr = 0xFFFFFFFF;
 
 	// Display header
@@ -372,47 +363,52 @@ bool ParseHex(std::string inFile)
 	if (g_Log & Log_Verbose)
 		printf(" Start=%08Xh Size=%08Xh Bank=%08Xh Pad=%02Xh\n", g_StartAddress, g_DataSize, g_BankSize, g_Padding);
 
-	// Read binary file
-	FILE* file = fopen(inFile.c_str(), "rb");
-	if (file == NULL)
-	{
-		printf("Error: Fail to open input file %s\n", inFile.c_str());
+	// Read text file
+	MSX::FileData file(inFile);
+	if (!MSX::File::Load(file))
 		return false;
-	}
-	fseek(file, 0, SEEK_END);
-	u32 fileSize = ftell(file);
-	binData = (u8*)malloc(fileSize);
-	fseek(file, 0, SEEK_SET);
-	if (fread(binData, sizeof(u8), fileSize, file) != fileSize)
-	{
-		free(binData);
-		printf("Error: Fail to read file %s\n", inFile.c_str());
-		return false;
-	}
-	fclose(file);
+	const std::vector<u8>& data = file.Data;
 
 	// Parse data
-	const c8* ptr = (const c8*)binData;
+	u32 pos = 0;
 	u32 index = 0;
 	while (1)
 	{
 		// Skip to next record
-		while (*ptr != ':')
-			ptr++;
-		ptr++;
+		while ((pos < data.size()) && (data[pos] != ':'))
+			pos++;
+		if (pos >= data.size())
+		{
+			printf("Error: End of file record not found!\n");
+			return false;
+		}
+		pos++;
 
 		// Read record
 		Record rec;
-		ptr = GetU8(ptr, rec.Count);
-		ptr = GetU16(ptr, rec.Address);
-		ptr = GetU8(ptr, rec.Type);
-		for (u8 i = 0; i < rec.Count; i++)
+		u32 count, address, type, checksum;
+		bool bValid = GetHex(data, pos, 2, count) && GetHex(data, pos, 4, address) && GetHex(data, pos, 2, type);
+		rec.Count = (u8)count;
+		rec.Address = (u16)address;
+		rec.Type = (u8)type;
+		for (u32 i = 0; bValid && (i < rec.Count); i++)
 		{
-			u8 byte;
-			ptr = GetU8(ptr, byte);
-			rec.Data.push_back(byte);
+			u32 byte;
+			bValid = GetHex(data, pos, 2, byte);
+			rec.Data.push_back((u8)byte);
 		}
-		ptr = GetU8(ptr, rec.Checksum);
+		bValid = bValid && GetHex(data, pos, 2, checksum);
+		rec.Checksum = (u8)checksum;
+		if (!bValid)
+		{
+			printf("Error: Record[%i] is truncated or contains a non-hexadecimal character!\n", index);
+			return false;
+		}
+		if (((rec.Type == Type_ExtendedSegmentAddress) || (rec.Type == Type_ExtendedLinearAddress)) && (rec.Data.size() < 2))
+		{
+			printf("Error: Record[%i] address extension must have 2 data bytes!\n", index);
+			return false;
+		}
 
 		// Check checksum validation
 		if (g_Check)
@@ -444,7 +440,6 @@ bool ParseHex(std::string inFile)
 		case Type_EndOfFile:
 			if (g_Log & Log_Records)
 				printf("Log: End of file\n");
-			free(binData);
 			return true;
 		case Type_ExtendedSegmentAddress:
 			baseAddr = (rec.Data[0] << 12) + (rec.Data[1] << 4);

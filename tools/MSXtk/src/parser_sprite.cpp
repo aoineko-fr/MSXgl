@@ -56,11 +56,11 @@ void ExportSpriteData(ExportParameters* param, ExporterImg* exp, Layer& layer, i
 	for (i32 j = 0; j < 8; j++)
 	{
 		u8 byte = 0;
-		if (((y + j) >= 0) || ((y + j) < imageY))
+		if (((y + j) >= 0) && ((y + j) < imageY)) // Pixels outside the image are empty
 		{
 			for (i32 i = 0; i < 8; i++)
 			{
-				if (((x + i) >= 0) || ((x + i) < imageX))
+				if (((x + i) >= 0) && ((x + i) < imageX))
 				{
 					i32 idx = (x + i) + ((y + j) * imageX);
 					u32 c24 = 0xFFFFFF & ((u32*)rawData)[idx];

@@ -257,6 +257,8 @@ bool ExportGM1(ExportParameters* param, ExporterImg* exp)
 	FreeImage_Unload(dib32);
 
 	// Check image size
+	if (!CheckImageRect("Start position", param->posX, param->posY, 0, 0, imageX, imageY))
+		return false;
 	if ((param->sizeX == 0) || (param->sizeY == 0))
 	{
 		param->sizeX = imageX - param->posX;
@@ -289,6 +291,8 @@ bool ExportGM1(ExportParameters* param, ExporterImg* exp)
 
 		u32 numX = layer->numX / 8;
 		u32 numY = layer->numY / 8;
+		if (!CheckImageRect("Layer", layer->posX, layer->posY, (i64)numX * 8, (i64)numY * 8, imageX, imageY))
+			return false;
 
 		// Parse image
 		std::vector<u8> layoutTable;
@@ -500,6 +504,8 @@ bool ExportGM2(ExportParameters* param, ExporterImg* exp)
 	FreeImage_Unload(dib32);
 
 	// Check image size
+	if (!CheckImageRect("Start position", param->posX, param->posY, 0, 0, imageX, imageY))
+		return false;
 	if ((param->sizeX == 0) || (param->sizeY == 0))
 	{
 		param->sizeX = imageX - param->posX;
@@ -532,6 +538,8 @@ bool ExportGM2(ExportParameters* param, ExporterImg* exp)
 
 		u32 numX = layer->numX / 8;
 		u32 numY = layer->numY / 8;
+		if (!CheckImageRect("Layer", layer->posX, layer->posY, (i64)numX * 8, (i64)numY * 8, imageX, imageY))
+			return false;
 
 		// Parse image
 		std::vector<u8> layoutTable;

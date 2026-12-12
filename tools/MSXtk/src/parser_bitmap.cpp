@@ -117,7 +117,7 @@ void FillPalette(RGBQUAD* inPal, u32* outPal, ExportParameters* param)
 			outPal[idx++] = 0;
 		for (i32 c = 0; c < param->palInCount; c++)
 			outPal[idx++] = ReducePaletteColor(param->palInput[c], param);
-		for (i32 c = 0; c < param->palOutCount; c++)
+		for (i32 c = 0; (c < param->palOutCount) && (idx < param->palOffset + param->palOutCount); c++) // Only the exported entries are filled
 		{
 			u32 col = ((u32*)inPal)[c];
 			if (!IsColorInPalette(col, outPal, idx))
@@ -152,11 +152,11 @@ u8 ConvertComponent(u8 val, const PaletteMod* mod)
 //
 void ExportPalette(ExportParameters* param, ExporterImg* exp, const PaletteMod* mod)
 {
-	char strData[BUFFER_SIZE];
+	std::string strData;
 	if (mod)
-		sprintf(strData, "%s_palette_mod%i", param->tabName.c_str(), mod->id);
+		strData = MSX::Format("%s_palette_mod%i", param->tabName.c_str(), mod->id);
 	else
-		sprintf(strData, "%s_palette", param->tabName.c_str());
+		strData = MSX::Format("%s_palette", param->tabName.c_str());
 	if (param->pal24)
 	{
 		exp->WriteTableBegin(TABLE_U8, strData, "Custom palette | Format: [x:3|R:5] [x:3|G:5] [x:3|B:5] (v9990)");
@@ -175,7 +175,7 @@ void ExportPalette(ExportParameters* param, ExporterImg* exp, const PaletteMod* 
 			exp->Write1ByteData(color.R >> 3);
 			exp->Write1ByteData(color.G >> 3);
 			exp->Write1ByteData(color.B >> 3);
-			sprintf(strData, "[%2i] #%06X", i, CustomPalette[i]);
+			strData = MSX::Format("[%2i] #%06X", i, CustomPalette[i]);
 			exp->WriteCommentLine(strData);
 		}
 	}
@@ -195,7 +195,7 @@ void ExportPalette(ExportParameters* param, ExporterImg* exp, const PaletteMod* 
 			}
 			u8 c1 = ((color.R >> 5) << 4) + (color.B >> 5);
 			u8 c2 = (color.G >> 5);
-			sprintf(strData, "[%2i] #%06X", i, CustomPalette[i]);
+			strData = MSX::Format("[%2i] #%06X", i, CustomPalette[i]);
 			exp->Write2BytesLine(u8(c1), u8(c2), strData);
 		}
 	}
@@ -398,7 +398,7 @@ bool ExportBitmap(ExportParameters * param, ExporterImg * exp)
 	RGB24 c24;
 	GRB16 c16;
 	u8 c2, c4, byte = 0;
-	char strData[BUFFER_SIZE];
+	std::string strData;
 	bool bReduceColor = !param->pal24 && !IsYJKColorMode(param->colorMode) && (param->colorMode != COLORMODE_RGB16); // 16-bit RGB and YJK/YUV modes need full precision source colors
 	u32 transRGB = 0x00FFFFFF & (bReduceColor ? ColorRGB(param->transColor, param) : param->transColor);
 	std::vector<u16> sprtAddr;
@@ -580,7 +580,7 @@ bool ExportBitmap(ExportParameters * param, ExporterImg * exp)
 
 	if (param->bAddHeader)
 	{
-		sprintf(strData, "%s_header", param->tabName.c_str());
+		strData = MSX::Format("%s_header", param->tabName.c_str());
 		exp->WriteTableBegin(TABLE_Header, strData, "Header table");
 
 		exp->Write2WordsLine((u16)param->sizeX, (u16)param->sizeY, "Sprite size (X Y)");
@@ -604,9 +604,9 @@ bool ExportBitmap(ExportParameters * param, ExporterImg * exp)
 		exp->WriteCommentLine("Font header data");
 		exp->Write1ByteLine((u8)((8 << 4) + (param->sizeY & 0x0F)), "Data size [x|y]");
 		exp->Write1ByteLine((u8)(((param->fontX & 0x0F) << 4) + (param->fontY & 0x0F)), "Font size [x|y]");
-		sprintf(strData, "First character ASCII code (%c)", param->fontFirst);
+		strData = MSX::Format("First character ASCII code (%c)", param->fontFirst);
 		exp->Write1ByteLine((u8)param->fontFirst, strData);
-		sprintf(strData, "Last character ASCII code (%c)", param->fontLast);
+		strData = MSX::Format("Last character ASCII code (%c)", param->fontLast);
 		exp->Write1ByteLine((u8)param->fontLast, strData);
 	}
 
@@ -1086,7 +1086,7 @@ bool ExportBitmap(ExportParameters * param, ExporterImg * exp)
 			}
 		}
 	}
-	sprintf(strData, "Total size : %i bytes", exp->GetTotalBytes());
+	strData = MSX::Format("Total size : %i bytes", exp->GetTotalBytes());
 	exp->WriteTableEnd(strData);
 
 	//-------------------------------------------------------------------------
@@ -1094,7 +1094,7 @@ bool ExportBitmap(ExportParameters * param, ExporterImg * exp)
 
 	if (param->bAddIndex)
 	{
-		sprintf(strData, "%s_index", param->tabName.c_str());
+		strData = MSX::Format("%s_index", param->tabName.c_str());
 		exp->WriteTableBegin(TABLE_U16, strData, "Images index");
 		for (i32 i = 0; i < (i32)sprtAddr.size(); i++)
 		{

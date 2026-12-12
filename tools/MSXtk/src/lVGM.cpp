@@ -162,7 +162,8 @@ u8 lVGM_CheckRegOPNA(u16 reg);
 //=============================================================================
 
 // VGM variables
-const VGM_Header*       g_VGM_Header;
+VGM_Header              g_VGM_HeaderCopy; // Copy of the source header (fields after the end of the actual header are 0)
+const VGM_Header*       g_VGM_Header = &g_VGM_HeaderCopy;
 const u8*               g_VGM_Pointer;
 const u8*               g_VGM_Loop;
 u16                     g_VGM_Wait;
@@ -1227,29 +1228,101 @@ bool ShouldExport(u8 chip, u8 port, u8 reg, u8 val)
 }
 
 //-----------------------------------------------------------------------------
+// Size of the VGM commands, by range of command bytes (command byte included; data block size is added to the given size)
+struct VGM_CommandSize
+{
+	u8 First; // First command byte of the range
+	u8 Last;  // Last command byte of the range
+	u8 Size;  // Size of the command
+};
+
+const VGM_CommandSize g_VGM_CommandSize[] =
+{
+	{ 0x30, 0x3F, 2 },  // dd             | Second chip of 0x50-0x5F
+	{ 0x40, 0x4E, 3 },  // aa dd          | Mikey, K007232...
+	{ 0x4F, 0x50, 2 },  // dd             | Game Gear PSG stereo, SN76489
+	{ 0x51, 0x5F, 3 },  // aa dd          | YM2413, YM2203, YM2608, Y8950, YM3812, YMF262...
+	{ 0x61, 0x61, 3 },  // nn nn          | Wait n samples
+	{ 0x62, 0x63, 1 },  //                | Wait 1/60s or 1/50s
+	{ 0x66, 0x66, 1 },  //                | End of sound data
+	{ 0x67, 0x67, 7 },  // 66 tt ss ss ss ss data[ss] | Data block
+	{ 0x68, 0x68, 12 }, // 66 cc oo oo oo dd dd dd ss ss ss | PCM RAM write
+	{ 0x70, 0x8F, 1 },  //                | Wait n+1 samples, YM2612 DAC write and wait
+	{ 0x90, 0x91, 5 },  // ss tt pp cc    | DAC stream setup and data
+	{ 0x92, 0x92, 6 },  // ss ff ff ff ff | DAC stream frequency
+	{ 0x93, 0x93, 11 }, // ss aa aa aa aa mm ll ll ll ll | DAC stream start
+	{ 0x94, 0x94, 2 },  // ss             | DAC stream stop
+	{ 0x95, 0x95, 5 },  // ss bb bb ff    | DAC stream fast start
+	{ 0xA0, 0xBF, 3 },  // aa dd          | AY8910, second chip of 0x5x...
+	{ 0xC0, 0xDF, 4 },  // pp aa dd       | YMF278B, SCC...
+	{ 0xE0, 0xFF, 5 },  // dd dd dd dd    | PCM seek...
+};
+
+//-----------------------------------------------------------------------------
+// Read a 32-bit little-endian value
+u32 ReadVGM32(const u8* ptr)
+{
+	return (u32)ptr[0] | ((u32)ptr[1] << 8) | ((u32)ptr[2] << 16) | ((u32)ptr[3] << 24);
+}
+
+//-----------------------------------------------------------------------------
+// Get the size of the VGM command at 'ptr' (command byte included). 'avail' is the number of bytes available from 'ptr'.
+// Unknown commands have a size of 1.
+u32 GetVGMCommandSize(const u8* ptr, u32 avail)
+{
+	u8 cmd = *ptr;
+	for (const VGM_CommandSize& c : g_VGM_CommandSize)
+	{
+		if ((cmd >= c.First) && (cmd <= c.Last))
+		{
+			if ((cmd == VGM_CMD_BLOCK) && (avail >= c.Size))
+				return c.Size + (ReadVGM32(ptr + 3) & 0x7FFFFFFF);
+			return c.Size;
+		}
+	}
+	return 1;
+}
+
+//-----------------------------------------------------------------------------
 // Convert VGM data to lVGM format and export it through the given exporter
 // Parse the VGM commands into a chunk list (register writes, frame waits, loop and end markers), then encode each chunk
 // Returns false if the input is not a valid VGM or if no supported chip is found
 bool ExportlVGM(std::string name, MSX::Exporter* exp, const std::vector<u8>& data)
 {
-	g_VGM_Header = (const VGM_Header*)&data[0];
-
-	if ((u32)g_VGM_Header->Ident != (u32)VGM_IDENT)
+	// Check the header ident and data position (offsets are relative to their own field)
+	const u32 VGM_HEADER_MIN = 0x40; // Header size of the versions before 1.50
+	u32 ident = (data.size() >= VGM_HEADER_MIN) ? ReadVGM32(&data[0]) : 0;
+	if (ident != (u32)VGM_IDENT)
 	{
 		printf("Error: VGM header expected, but not found!\n");
 		return false;
 	}
-
-	g_VGM_Pointer = (const u8*)&g_VGM_Header->Data_offset;
-	g_VGM_Pointer += g_VGM_Header->Data_offset;
-
-	if (g_VGM_Header->Loop_offset)
+	u32 dataOffset = ReadVGM32(&data[0x34]);
+	dataOffset = dataOffset ? 0x34 + dataOffset : VGM_HEADER_MIN; // Before 1.50, data always start at 0x40
+	if ((dataOffset < VGM_HEADER_MIN) || (dataOffset > data.size()))
 	{
-		g_VGM_Loop = (const u8*)&g_VGM_Header->Loop_offset;
-		g_VGM_Loop += g_VGM_Header->Loop_offset;
+		printf("Error: Invalid VGM data offset! (0x%X)\n", dataOffset);
+		return false;
 	}
-	else
-		g_VGM_Loop = 0;
+
+	// Copy the header: the fields after the end of the actual header (data offset) are 0
+	memset(&g_VGM_HeaderCopy, 0, sizeof(g_VGM_HeaderCopy));
+	memcpy(&g_VGM_HeaderCopy, &data[0], std::min<size_t>(dataOffset, sizeof(g_VGM_HeaderCopy)));
+
+	g_VGM_Pointer = &data[0] + dataOffset;
+
+	g_VGM_Loop = 0;
+	if (g_VGM_HeaderCopy.Loop_offset)
+	{
+		u32 loopOffset = 0x1C + g_VGM_HeaderCopy.Loop_offset;
+		if ((loopOffset >= dataOffset) && (loopOffset < data.size()))
+			g_VGM_Loop = &data[0] + loopOffset;
+		else
+		{
+			printf("Warning: Invalid VGM loop offset (0x%X)! Loop ignored.\n", loopOffset);
+			g_VGM_HeaderCopy.Loop_offset = 0;
+		}
+	}
 
 	g_VGM_Wait = 0;
 
@@ -1301,6 +1374,15 @@ bool ExportlVGM(std::string name, MSX::Exporter* exp, const std::vector<u8>& dat
 		if (g_VGM_Pointer >= dataEnd)
 		{
 			printf("Warning: End of VGM data reached without end command!\n");
+			chunkList.push_back(lVGM_Chunk(LVGM_CHUNK_END));
+			break;
+		}
+
+		// Check that the whole command is in the input data
+		u32 avail = (u32)(dataEnd - g_VGM_Pointer);
+		if (GetVGMCommandSize(g_VGM_Pointer, avail) > avail)
+		{
+			printf("Warning: Truncated VGM command at the end of the data! %02x\n", *g_VGM_Pointer);
 			chunkList.push_back(lVGM_Chunk(LVGM_CHUNK_END));
 			break;
 		}
@@ -1507,13 +1589,13 @@ bool ExportlVGM(std::string name, MSX::Exporter* exp, const std::vector<u8>& dat
 		else if (*g_VGM_Pointer == VGM_CMD_BLOCK) // Data block: 0x67 0x66 tt ss ss ss ss data[ss]
 		{
 			u8 type = g_VGM_Pointer[2];
-			u32 size = *(u32*)(g_VGM_Pointer + 3) & 0x7FFFFFFF;
+			u32 size = ReadVGM32(g_VGM_Pointer + 3) & 0x7FFFFFFF;
 			switch (type)
 			{
 			case VGM_BLOCK_YM2608: // YM2608/OPNA DELTA-T ROM data
 				if ((detect.Devices & LVGM_CHIP_OPNA) && (size > 8)) // YM2608 DELTA-T (ADPCM-B) memory image: rr rr rr rr (memory size) aa aa aa aa (start address) data[ss-8]
 				{
-					u32 start = *(u32*)(g_VGM_Pointer + 11);
+					u32 start = ReadVGM32(g_VGM_Pointer + 11);
 					const u8* src = g_VGM_Pointer + 15;
 					u32 len = size - 8;
 					if (start & 3)
@@ -1537,7 +1619,7 @@ bool ExportlVGM(std::string name, MSX::Exporter* exp, const std::vector<u8>& dat
 			case VGM_BLOCK_YMF278B: // YMF278B/OPL4 RAM data
 				if ((detect.Devices & LVGM_CHIP_OPL4) && (size > 8)) // YMF278B RAM image: rr rr rr rr (memory size) aa aa aa aa (start address) data[ss-8]
 				{
-					u32 start = (LVGM_OPL4_RAM_BASE + *(u32*)(g_VGM_Pointer + 11)) & 0x3FFFFF; // VGM start address is relative to the RAM start (22-bit address)
+					u32 start = (LVGM_OPL4_RAM_BASE + ReadVGM32(g_VGM_Pointer + 11)) & 0x3FFFFF; // VGM start address is relative to the RAM start (22-bit address)
 					const u8* src = g_VGM_Pointer + 15;
 					lVGM_Chunk chunk(LVGM_CHUNK_DATA, LVGM_CHIP_OPL4, VGM_PORT_OPL4_WAVE, (u8)(start >> 16), (u16)start);
 					chunk.Data.assign(src, src + size - 8);

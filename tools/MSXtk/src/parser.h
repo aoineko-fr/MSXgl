@@ -60,6 +60,9 @@ bool ExportCompressed(ExportParameters* param, ExporterImg* exp, const std::vect
 // Prepare image for export
 FIBITMAP* GetPreparedImage(std::string filename, ExportParameters* param, bool bCrop = false);
 
+// Check that a rectangle is inside the image (display an error if not)
+bool CheckImageRect(const c8* name, i64 x, i64 y, i64 width, i64 height, i32 imageX, i32 imageY);
+
 //-----------------------------------------------------------------------------
 // Mode exporters
 //-----------------------------------------------------------------------------

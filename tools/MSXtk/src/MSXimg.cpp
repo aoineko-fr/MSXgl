@@ -513,7 +513,7 @@ int main(int argc, const char* argv[])
 		i32 paletteSize = GetColorModePaletteSize(param.colorMode);
 		if ((param.palType == PALETTE_MSX1) || (param.palType == PALETTE_MSX2))
 			paletteSize = 16; // Default palettes only have 16 colors
-		if (param.palOffset >= paletteSize)
+		if ((param.palOffset < 0) || (param.palOffset >= paletteSize))
 		{
 			printf("Error: Palette offset must be between 0 and %i for %s color mode.\n", paletteSize - 1, GetColorModeName(param.colorMode));
 			return cli.Exit(false);
@@ -521,6 +521,11 @@ int main(int argc, const char* argv[])
 		if (param.palInCount > paletteSize)
 		{
 			printf("Error: Input palette can't have more than %i colors for %s color mode.\n", paletteSize, GetColorModeName(param.colorMode));
+			return cli.Exit(false);
+		}
+		if ((param.palType == PALETTE_Partial) && (param.palOffset + param.palInCount > paletteSize))
+		{
+			printf("Error: Palette offset (%i) and partial palette colors (%i) exceed the %i colors of %s color mode.\n", param.palOffset, param.palInCount, paletteSize, GetColorModeName(param.colorMode));
 			return cli.Exit(false);
 		}
 

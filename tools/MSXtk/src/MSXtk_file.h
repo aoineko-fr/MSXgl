@@ -70,6 +70,7 @@ public:
 		fseek(file.Interface, 0, SEEK_SET);
 		if (fread(file.Data.data(), sizeof(u8), file.Size, file.Interface) != file.Size)
 		{
+			fclose(file.Interface);
 			file.Data.resize(0);
 			printf("Error: Fail to read file %s\n", file.Filename.c_str());
 			return false;
