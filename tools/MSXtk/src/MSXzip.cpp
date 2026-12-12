@@ -22,7 +22,6 @@
 
 // MSXtk
 #include "MSXtk.h"
-#include "RLEp.h"
 #include "lVGM.h"
 
 //=============================================================================
@@ -30,14 +29,6 @@
 //=============================================================================
 
 const char* VERSION = "1.5.0";
-
-/// Compressor enum
-enum COMPRESSOR
-{
-	COMPRESS_NONE,
-	COMPRESS_RLEP, // RLEp compressor
-	COMPRESS_LVGM, // lVGM compressor for VGM format
-};
 
 //=============================================================================
 // VARIABLES
@@ -47,15 +38,10 @@ MSX::FileData			g_InputFile;
 std::string				g_OutputFile;
 std::string				g_TableName;
 MSX::ExportTarget		g_Format = MSX::EXPORT_None; // None: deduced from the output file extension (C by default)
-COMPRESSOR				g_Compressor = COMPRESS_NONE;
+MSX::Packer*			g_Packer = NULL; // Generic compressor (NULL: none)
+bool					g_lVGM = false; // VGM to lVGM convertor
 bool					g_Decoration = true;
 bool					g_Date = true;
-
-// RLEp options
-u8						g_RLEp_DefaultValue = 0;
-bool					g_RLEp_DefaultValueAuto = false;
-bool					g_RLEp_IncludeDefaultValue = false;
-bool					g_RLEp_IncludeZeroTerminator = false;
 
 // Named value
 const std::map<const c8*, u32> g_NamedValue = {
@@ -109,15 +95,15 @@ void PrintHelp()
 	printf(" -c             C data format (default)\n");
 	printf(" -asm           Assembler data format\n");
 	printf(" -bin           Binary data format\n");
-	printf(" -nocomp        No compression (default)\n");
+	printf(" -basic         MSX-BASIC data format\n");
 	printf(" -nodeco        Don't display ASCII-art decoration\n");
 	printf(" -nodate        Don't display generation date\n");
 	printf(" -help          Display this help\n");
-	printf("RLEp options:\n");
-	printf(" -rlep          RLEp compression\n");
-	printf(" --def auto|X   Default value for type 0 chunk (default: 0)\n");
-	printf(" --incdef       Include default value (as first data)\n");
-	printf(" --inczero      Include 0 terminator (as last data)\n");
+	printf("Compressors:\n");
+	printf(" -nocomp        No compression (default)\n");
+	for (const std::unique_ptr<MSX::Packer>& p : MSX::GetPackers())
+		printf(" -%-13s %s (unpack: %s)\n", p->GetName(), p->GetDesc(), p->GetUnpacker());
+	MSX::PrintPackersHelp(15);
 	printf("lVGM options:\n");
 	printf(" -lVGM          VGM to lVGM convertor\n");
 	printf(" --freq 50|60   Synchronization frequency (default: 60 Hz)\n");
@@ -168,6 +154,9 @@ void PrintHelp()
 // MAIN LOOP 
 int main(int argc, const char* argv[])
 {
+	// RLEp: no 0 terminator by default (use --inczero)
+	static_cast<MSX::PackerRLEp*>(MSX::GetPacker(MSX::COMPRESS_RLEp))->ZeroTerminator = false;
+
 #ifdef DEBUG_ARGS
 	argc = sizeof(ARGV) / sizeof(ARGV[0]);
 	argv = ARGV;
@@ -226,30 +215,32 @@ int main(int argc, const char* argv[])
 			g_Date = false;
 		// Compressor
 		else if (MSX::StrEqual(argv[i], "-nocomp") || MSX::StrEqual(argv[i], "-no"))
-			g_Compressor = COMPRESS_NONE;
-		else if (MSX::StrEqual(argv[i], "-rlep"))
-			g_Compressor = COMPRESS_RLEP;
-		else if (MSX::StrEqual(argv[i], "-lVGM") || MSX::StrEqual(argv[i], "-ayVGM"))
-			g_Compressor = COMPRESS_LVGM;
-		//.....................................................................
-		// RLEp options
-		else if (MSX::StrEqual(argv[i], "--def") || MSX::StrEqual(argv[i], "-def"))
-		{ 
-			i++;
-			if (MSX::StrEqual(argv[i], "auto"))
-			{
-				g_RLEp_DefaultValueAuto = true;
-			}
-			else
-			{
-				g_RLEp_DefaultValue = GetValue(argv[i]);
-				g_RLEp_DefaultValueAuto = false;
-			}
+		{
+			g_Packer = NULL;
+			g_lVGM = false;
 		}
-		else if (MSX::StrEqual(argv[i], "--incdef") || MSX::StrEqual(argv[i], "-incdef"))
-			g_RLEp_IncludeDefaultValue = true;
-		else if (MSX::StrEqual(argv[i], "--inczero") || MSX::StrEqual(argv[i], "-inczero"))
-			g_RLEp_IncludeZeroTerminator = true;
+		else if ((argv[i][0] == '-') && MSX::FindPacker(argv[i] + 1))
+		{
+			g_Packer = MSX::FindPacker(argv[i] + 1);
+			g_lVGM = false;
+		}
+		else if (MSX::StrEqual(argv[i], "-lVGM") || MSX::StrEqual(argv[i], "-ayVGM"))
+		{
+			g_Packer = NULL;
+			g_lVGM = true;
+		}
+		//.....................................................................
+		// Generic compressors options
+		else if (MSX::ParsePackerOption(argc, argv, i))
+		{
+		}
+		else if (MSX::StrInList(argv[i], { "-def", "-incdef", "-inczero" })) // Legacy RLEp options
+		{
+			std::vector<const c8*> args(argv, argv + argc);
+			std::string opt = std::string("-") + argv[i];
+			args[i] = opt.c_str();
+			MSX::ParsePackerOption(argc, args.data(), i);
+		}
 		//.....................................................................
 		// lVGM options
 		else if (MSX::StrEqual(argv[i], "--freq") || MSX::StrEqual(argv[i], "-freq"))
@@ -284,6 +275,15 @@ int main(int argc, const char* argv[])
 	}
 
 	// Validate parameters
+	if (g_Packer)
+	{
+		std::string err = g_Packer->CheckOptions();
+		if (!err.empty())
+		{
+			printf("Error: %s!\n", err.c_str());
+			return 1;
+		}
+	}
 	if (g_TableName.empty())
 	{
 		g_TableName = MSX::File::RemovePath(MSX::File::RemoveExt(g_InputFile.Filename));
@@ -327,26 +327,35 @@ int main(int argc, const char* argv[])
 	exp->Header.Date = g_Date;
 	exp->Header.Params.push_back(MSX::Format("Source file: %s (%d bytes)", g_InputFile.Filename.c_str(), (i32)g_InputFile.Data.size()));
 
-	switch (g_Compressor)
+	if (g_lVGM)
 	{
-	case COMPRESS_RLEP: 
-		exp->Header.Params.push_back("Compressor: RLEp");
-		if(!ExportRLEp(exp, g_InputFile.Data))
-			return 1;
-		break;
-	case COMPRESS_LVGM:
 		exp->Header.Params.push_back("Compressor: lVGM");
 		if(!ExportlVGM(g_TableName, exp, g_InputFile.Data))
 			return 1;
-		break;
-	default:
-	case COMPRESS_NONE: 
+	}
+	else if (g_Packer)
+	{
+		std::vector<u8> packed;
+		if (!g_Packer->PackChecked(g_InputFile.Data, packed))
+		{
+			printf("Error: %s compression failed!\n", g_Packer->GetDesc());
+			return 1;
+		}
+		exp->Header.Params.push_back(MSX::Format("Compressor: %s", g_Packer->GetDesc()));
+		exp->Header.Params.push_back(MSX::Format("Unpacker: %s", g_Packer->GetUnpacker()));
+		g_Packer->GetInfo(exp->Header.Params);
+		exp->Header.Params.push_back(MSX::Format("Compressed size: %i bytes (%i%%)", (i32)packed.size(), g_InputFile.Data.empty() ? 0 : (i32)(packed.size() * 100 / g_InputFile.Data.size())));
+		exp->BeginTable(g_TableName);
+		exp->AddValues(packed);
+		exp->EndTable();
+	}
+	else
+	{
 		exp->Header.Params.push_back("Compressor: None");
 		exp->BeginTable(g_TableName);
 		exp->AddValues(g_InputFile.Data);
 		exp->EndTable();
-		break;
-	};
+	}
 
 	exp->AddComment(MSX::Format("Total size: %i bytes", exp->GetTotalSize()));
 

@@ -250,6 +250,7 @@ void PrintHelp()
 	printf("    lanczos        Lanczos - windowed sinc filter\n");
 	printf(" -compress ?      Compress mode\n");
 	printf("    none           No compression (default)\n");
+	printf("   Bitmap mode:\n");
 	printf("    crop16         Crop image to non transparent area (4-bits, max size 16x16)\n");
 	printf("    cropline16     Crop image to non transparent area (4-bits per line, max size 16x16)\n");
 	printf("    crop32         Crop image to non transparent area (5-bits, max size 32x32)\n");
@@ -259,10 +260,11 @@ void PrintHelp()
 	printf("    rle0           Run-length encoding of transparent blocs (7-bits for block length)\n");
 	printf("    rle4           Run-length encoding for all colors (4-bits for block length)\n");
 	printf("    rle8           Run-length encoding for all colors (8-bits for block length)\n");
-	printf("    rlep           Pattern based run-length encoding (6-bits for block length)\n");
 	printf("    auto           Determine a good compression method according to parameters\n");
 	printf("    best           Search for best compressor according to input parameters (smallest data)\n");
-	printf("    pletter        Pletter v0.5c1 by XL2S Entertainment\n");
+	printf("   Sprite, GM1, GM2 and text modes:\n");
+	for (const std::unique_ptr<MSX::Packer>& p : MSX::GetPackers())
+		printf("    %-14s %s (unpack: %s)\n", p->GetName(), p->GetDesc(), p->GetUnpacker());
 	printf(" -skip            Skip empty sprites (default: false)\n");
 	printf("\n");
 	printf("Exporter options:\n");
@@ -293,6 +295,8 @@ void PrintHelp()
 	printf(" -at x            Data starting address (can be decimal or hexadecimal starting with '0x')\n");
 	printf(" -def             Add defines for each table\n");
 	printf(" -ret0            Program return 0 for success instead of data size (default: data size)\n");
+	printf("\n");
+	MSX::PrintPackersHelp(17);
 	printf("\n");
 	printf("GM1 & GM2 specific options:\n");
 	printf(" -offset x        Offset of layout index for GM1 et GM2 mode (default: 0)\n");
@@ -615,16 +619,19 @@ int main(int argc, const char* argv[])
 				param.comp = MSX::COMPRESS_RLE4;
 			else if (MSX::StrEqual(argv[i], "rle8"))
 				param.comp = MSX::COMPRESS_RLE8;
-			else if (MSX::StrEqual(argv[i], "rlep"))
-				param.comp = MSX::COMPRESS_RLEp;
-			else if (MSX::StrEqual(argv[i], "pletter"))
-				param.comp = MSX::COMPRESS_Pletter;
+			else if (MSX::FindPacker(argv[i]))
+				param.comp = MSX::FindPacker(argv[i])->GetId();
 			else if (MSX::StrEqual(argv[i], "auto"))
 				bAutoCompress = true;
 			else if (MSX::StrEqual(argv[i], "best"))
 				bBestCompress = true;
-			else
+			else if (MSX::StrEqual(argv[i], "none"))
 				param.comp = MSX::COMPRESS_None;
+			else
+			{
+				printf("Error: Unknown compressor '%s'!\n", argv[i]);
+				return 1;
+			}
 		}
 		else if (MSX::StrEqual(argv[i], "-dither")) // Dithering method
 		{
@@ -988,6 +995,9 @@ int main(int argc, const char* argv[])
 		{
 			param.mglvConfig.minFill = GetValue(argv[++i]);
 		}
+		else if (MSX::ParsePackerOption(argc, argv, i)) // Generic compressors options
+		{
+		}
 		else
 		{
 			printf("Error: Unknown option %s!\n", argv[i]);
@@ -1065,7 +1075,7 @@ int main(int argc, const char* argv[])
 		printf("Warning: RLE0 compressor can't be use without transparency color. RLE0 compressor removed.\n");
 		param.comp = MSX::COMPRESS_None;
 	}
-	if (((param.bpc == 1) || (param.bpc == 2)) && (param.comp & MSX::COMPRESS_RLE_Mask))
+	if (((param.bpc == 1) || (param.bpc == 2)) && (param.comp & MSX::COMPRESS_RLE_Mask) && !MSX::IsGenericCompressor(param.comp))
 	{
 		printf("Warning: RLE compressor can be use only with 4 and 8-bits color format. RLE compressor removed.\n");
 		param.comp = MSX::COMPRESS_None;
@@ -1083,7 +1093,7 @@ int main(int argc, const char* argv[])
 	{
 		printf("Warning: Dithering only work with 1-bit color format (current is %i-bits). Dithering value will be ignored.\n", param.bpc);
 	}
-	if (IsYJKColorMode(param.colorMode) && (param.comp & MSX::COMPRESS_RLE_Mask))
+	if (IsYJKColorMode(param.colorMode) && (param.comp & MSX::COMPRESS_RLE_Mask) && !MSX::IsGenericCompressor(param.comp))
 	{
 		printf("Warning: RLE compressor can't be use with YJK/YUV color modes. RLE compressor removed.\n");
 		param.comp = MSX::COMPRESS_None;
@@ -1224,6 +1234,37 @@ int main(int argc, const char* argv[])
 
 		printf("- Best compressor selected: %s\n", GetCompressorName(bestComp));
 		param.comp = bestComp;
+	}
+
+	//-------------------------------------------------------------------------
+	// Check the compressor against the export mode
+	// - Sprite, GM1, GM2 and text modes: generic compressors (RLEp, Pletter, Bitbuster, Bitbuster2, ZX0, LZ48)
+	// - Bitmap mode: crop and RLE compressors (MSXi format)
+	// - Other modes: no compressor
+	if (param.comp != MSX::COMPRESS_None)
+	{
+		bool bGeneric = MSX::IsGenericCompressor(param.comp);
+		bool bValid;
+		switch (param.mode)
+		{
+		case MODE_Sprite: case MODE_GM1: case MODE_GM2: case MODE_Text: bValid = bGeneric; break;
+		case MODE_Bitmap: bValid = !bGeneric; break;
+		default: bValid = false; break;
+		}
+		if (!bValid)
+		{
+			printf("Warning: %s compressor can't be used in %s mode. Compressor removed.\n", GetCompressorName(param.comp, true), GetModeName(param.mode));
+			param.comp = MSX::COMPRESS_None;
+		}
+		else if (bGeneric)
+		{
+			std::string err = MSX::GetPacker(param.comp)->CheckOptions();
+			if (!err.empty())
+			{
+				printf("Error: %s!\n", err.c_str());
+				return 1;
+			}
+		}
 	}
 
 	//-------------------------------------------------------------------------

@@ -12,11 +12,12 @@
 // Common data exporter for all MSXtk tools.
 //
 // The tool describes a document (header, comments, tables made of lines of
-// values) and the exporter renders it to the selected target:
-//  - C (SDCC)
-//  - Assembler (sdasz80, tniASM, asMSX, Sjasm)
-//  - MSX-BASIC (DATA lines)
-//  - Binary (little-endian)
+// values) and the exporter renders it to the selected target through a Writer
+// (rendering interface with one implementation per target):
+//  - WriterC: C (SDCC)
+//  - WriterAsm: Assembler (sdasz80, tniASM, asMSX, Sjasm)
+//  - WriterBASIC: MSX-BASIC (DATA lines)
+//  - WriterBin: Binary (little-endian)
 //
 // Options:
 //  - One file per table (SeparateFiles)
@@ -43,6 +44,7 @@
 #include <cctype>
 #include <cstring>
 #include <cstdio>
+#include <memory>
 
 // MSX Tool Kit
 #include "MSXtk_types.h"
@@ -283,6 +285,14 @@ public:
 	/// End the current line of values
 	virtual void EndLine(const std::string& comment = "", bool bits = false)
 	{
+		if (!m_LineOpen && (m_Open < 0)) // No line nor table open: only end the text line
+		{
+			if (comment.empty())
+				AddBlankLine();
+			else
+				AddComment(comment);
+			return;
+		}
 		if (!m_LineOpen)
 			BeginLine();
 		m_Line.Comment = comment;
@@ -367,73 +377,7 @@ public:
 	};
 
 	/// Build all output files without writing them
-	std::vector<OutFile> Build(const std::string& filename)
-	{
-		if (m_Open >= 0)
-			EndTable();
-		std::vector<OutFile> files;
-		if (Config.Target == EXPORT_None)
-			return files;
-
-		Layout(filename);
-
-		std::string main;
-		bool mainHasData = false;
-		if (Config.Target != EXPORT_Bin)
-			main += RenderHeader();
-
-		// Leading index, just before the first table (not in C where it is placed after the tables to use pointers)
-		// In separate files mode, the index comes after the references to the tables
-		bool indexFirst = Config.IndexTable && (Config.Target != EXPORT_C) && !Config.SeparateFiles;
-		bool indexDone = false;
-
-		for (const Item& it : m_Items)
-		{
-			if (it.Type != ITEM_Table)
-			{
-				if (Config.Target == EXPORT_Bin)
-					continue;
-				if (it.Type == ITEM_Raw)
-					main += (it.Table & (1 << Config.Target)) ? it.Text : "";
-				else
-					main += (it.Type == ITEM_Comment) ? CommentLine(it.Text) : BlankLine();
-				continue;
-			}
-			if (indexFirst && !indexDone)
-			{
-				main += RenderIndex();
-				mainHasData = indexDone = true;
-			}
-			const ExporterTable& t = m_Tables[it.Table];
-			std::string body = RenderTable(t);
-			if (Config.SeparateFiles)
-			{
-				std::string file = (Config.Target != EXPORT_Bin) ? RenderHeader() + body : body;
-				files.push_back({ TableFileName(filename, t), file });
-				main += RenderReference(t, files.back().Name);
-			}
-			else
-			{
-				main += body;
-				mainHasData = true;
-			}
-		}
-
-		if (Config.IndexTable && !indexDone)
-		{
-			main += RenderIndex();
-			mainHasData = true;
-		}
-
-		// A binary main file without index would be empty
-		if ((Config.Target != EXPORT_Bin) || mainHasData)
-			files.insert(files.begin(), { filename, main });
-
-		if (Config.DefFile)
-			files.push_back({ DefFileName(filename), RenderDef(filename) });
-
-		return files;
-	}
+	std::vector<OutFile> Build(const std::string& filename);
 
 	/// Write all output files
 	bool Export(const std::string& filename)
@@ -457,6 +401,20 @@ public:
 		}
 		return true;
 	}
+
+	//-------------------------------------------------------------------------
+	// Layout (computed by Build)
+
+	/// Resolved address of a table (ADDRESS_INVALID: none)
+	u32 GetTableAddress(u32 i) const { return m_Address[i]; }
+	/// Offset of a table from the start of the data (index included)
+	u32 GetTableOffset(u32 i) const { return m_Offset[i]; }
+	/// Index entry position of a table: address if known, otherwise offset from the start of the data
+	u32 GetIndexPos(u32 i) const { return (m_Address[i] != ADDRESS_INVALID) ? m_Address[i] : m_Offset[i]; }
+	/// Address of the index table (ADDRESS_INVALID: none)
+	u32 GetIndexAddress() const { return m_IndexAddr; }
+	/// Name of the index table
+	const std::string& GetIndexName() const { return m_IndexName; }
 
 	//-------------------------------------------------------------------------
 	// Helpers
@@ -490,6 +448,13 @@ public:
 		return (dot == std::string::npos) ? name : name.substr(0, dot);
 	}
 
+	/// Remove path of a file name
+	static std::string BaseNameExt(const std::string& filename)
+	{
+		size_t sep = filename.find_last_of("/\\");
+		return (sep == std::string::npos) ? filename : filename.substr(sep + 1);
+	}
+
 private:
 	enum ItemType : u8 { ITEM_Comment, ITEM_Blank, ITEM_Table, ITEM_Raw };
 	struct Item
@@ -508,7 +473,6 @@ private:
 	i32                        m_Open = -1;
 	ExporterLine               m_Line;
 	bool                       m_LineOpen = false;
-	u16                        m_BasicLine = 0;
 
 	ExporterTable& Current()
 	{
@@ -533,17 +497,13 @@ private:
 		t.Count++;
 	}
 
-	bool IsSdas() const { return (Config.Target == EXPORT_Asm) && (Config.Asm == ASMSYNTAX_sdasz80); }
-
 	/// Compute offsets and addresses of every table
-	void Layout(const std::string& filename)
+	void Layout(const std::string& filename, bool indexFirst)
 	{
 		m_IndexName = Config.IndexName.empty() ? MakeIdentifier(BaseName(filename) + "_Index") : MakeIdentifier(Config.IndexName);
-		m_BasicLine = Config.BasicStart;
 		m_Offset.clear();
 		m_Address.clear();
 
-		bool indexFirst = Config.IndexTable && (Config.Target != EXPORT_C);
 		u32 offset = indexFirst ? GetIndexSize() : 0;
 		u32 addr = Config.Address;
 		if (indexFirst && (addr != ADDRESS_INVALID))
@@ -563,42 +523,106 @@ private:
 			m_IndexAddr = addr;
 	}
 
-	//-------------------------------------------------------------------------
-	// Text primitives
+	/// Definition file content
+	std::string RenderDef(const std::string& filename) const;
 
-	std::string BasicNumber()
+	std::string TableFileName(const std::string& filename, const ExporterTable& t) const
 	{
-		u32 num = m_BasicLine;
-		m_BasicLine += Config.BasicStep;
-		if (num > 65529)
-			printf("Warning: BASIC line number %u exceeds 65529\n", num);
-		return MSX::Format("%u ", num);
+		size_t sep = filename.find_last_of("/\\");
+		std::string dir = (sep == std::string::npos) ? "" : filename.substr(0, sep + 1);
+		size_t dot = filename.find_last_of('.');
+		std::string ext = ((dot == std::string::npos) || ((sep != std::string::npos) && (dot < sep))) ? "" : filename.substr(dot);
+		return dir + t.Name + ext;
 	}
 
-	std::string CommentLine(const std::string& text)
+	std::string DefFileName(const std::string& filename) const
 	{
-		switch (Config.Target)
+		size_t sep = filename.find_last_of("/\\");
+		std::string dir = (sep == std::string::npos) ? "" : filename.substr(0, sep + 1);
+		return dir + BaseName(filename) + "_def.h";
+	}
+};
+
+//=============================================================================
+// Writers
+//=============================================================================
+
+/// Rendering interface of the exporter: one implementation per target.
+/// A writer is created by Exporter::Build() for each export, and reads the
+/// document and its layout through the exporter public interface.
+class Writer
+{
+public:
+	Writer(const Exporter& exp) : m_Exp(exp), m_Cfg(exp.Config) {}
+	virtual ~Writer() {}
+
+	/// Binary output: no text (header, comments and raw text are not written)
+	virtual bool IsBinary() const { return false; }
+	/// Is the index table (if enabled) placed before the tables
+	virtual bool IsIndexFirst() const { return true; }
+	/// Mask of the raw text items to write (see ExportTargetMask)
+	virtual u8 GetRawMask() const = 0;
+
+	/// Comment line
+	virtual std::string Comment(const std::string& text) = 0;
+	/// Empty line
+	virtual std::string Blank() { return "\n"; }
+	/// Table of index 'idx'
+	virtual std::string Table(u32 idx) = 0;
+	/// In separate files mode, what the main file contains for the table of index 'idx' written in 'file'
+	virtual std::string Reference(u32 idx, const std::string& file) = 0;
+	/// Index table: one {address|offset, size} entry per table
+	virtual std::string Index() = 0;
+
+	/// Standard file header
+	virtual std::string Header()
+	{
+		const ExporterHeader& h = m_Exp.Header;
+		std::string s;
+		const std::string sep = u8"─────────────────────────────────────────────────────────────────────────────";
+		for (const std::string& l : h.Title)
+			s += Comment(l);
+		std::string tool = h.Tool.empty() ? "MSXtk" : h.Tool;
+		if (!h.Version.empty())
+			tool += " " + h.Version;
+		if (h.Date)
 		{
-		case EXPORT_C:     return text.empty() ? "//\n" : "// " + text + "\n";
-		case EXPORT_Asm:   return text.empty() ? ";\n" : "; " + text + "\n";
-		case EXPORT_BASIC: return BasicNumber() + "'" + (text.empty() ? "" : " " + text) + "\n";
-		default:           return "";
+			std::time_t now = std::time(nullptr);
+			char date[64];
+			std::strftime(date, sizeof(date), "%Y-%m-%d %H:%M:%S", std::localtime(&now));
+			s += Comment("Data generated using " + tool + " on " + date);
 		}
+		else
+			s += Comment("Data generated using " + tool);
+		if (!h.Author.empty())
+			s += Comment(h.Author);
+		s += Comment(sep);
+		if (!h.CopyFile.empty())
+		{
+			std::ifstream file(h.CopyFile);
+			std::string line;
+			while (std::getline(file, line))
+			{
+				if (!line.empty() && (line.back() == '\r'))
+					line.pop_back();
+				s += Comment(line);
+			}
+			s += Comment(sep);
+		}
+		if (!h.Params.empty())
+		{
+			s += Comment("Generation parameters:");
+			for (const std::string& p : h.Params)
+				s += Comment(" - " + p);
+			s += Comment(sep);
+		}
+		return s;
 	}
 
-	std::string BlankLine()
-	{
-		// MSX-BASIC listings can't have empty lines
-		return (Config.Target == EXPORT_BASIC) ? "" : "\n";
-	}
-
-	/// Format one element according to the target language
+	/// Format one element according to the data format and the target language
 	std::string Number(u32 v, u8 size, bool isSigned) const
 	{
-		u32 digits = size * 2;
-		DataFormat f = Config.Format;
-		bool asmOther = (Config.Target == EXPORT_Asm) && !IsSdas();
-		switch (f)
+		switch (m_Cfg.Format)
 		{
 		case DATAFORMAT_Hexa:
 		case DATAFORMAT_HexaC:
@@ -608,18 +632,7 @@ private:
 		case DATAFORMAT_HexaAnd:
 		case DATAFORMAT_HexaSharp:
 		case DATAFORMAT_HexaRaw:
-			if (Config.Target == EXPORT_C)
-				return MSX::Format("0x%0*X", digits, v);
-			if (Config.Target == EXPORT_BASIC)
-				return MSX::Format("&H%0*X", digits, v);
-			switch (f)
-			{
-			case DATAFORMAT_HexaC:      return MSX::Format("0x%0*X", digits, v);
-			case DATAFORMAT_HexaASM:    return MSX::Format("0%0*Xh", digits, v);
-			case DATAFORMAT_HexaPascal: return MSX::Format("$%0*X", digits, v);
-			case DATAFORMAT_HexaSharp:  return MSX::Format("#%0*X", digits, v);
-			default:                    return MSX::Format(asmOther ? "$%0*X" : "0x%0*X", digits, v);
-			}
+			return Hexa(v, size * 2);
 
 		case DATAFORMAT_Binary:
 		case DATAFORMAT_BinaryC:
@@ -628,11 +641,7 @@ private:
 			std::string bits;
 			for (i32 i = 8 * size - 1; i >= 0; i--)
 				bits += ((v >> i) & 1) ? '1' : '0';
-			if (Config.Target == EXPORT_BASIC)
-				return "&B" + bits;
-			if ((Config.Target == EXPORT_C) || (IsSdas() && (f != DATAFORMAT_BinaryASM)))
-				return "0b" + bits;
-			return bits + "b";
+			return Binary(bits);
 		}
 
 		case DATAFORMAT_DecimalSigned:
@@ -652,6 +661,15 @@ private:
 		return MSX::Format("%u", v);
 	}
 
+protected:
+	const Exporter&       m_Exp;
+	const ExporterConfig& m_Cfg;
+
+	/// Hexadecimal number of 'digits' digits
+	virtual std::string Hexa(u32 v, u32 digits) const { return MSX::Format("0x%0*X", digits, v); }
+	/// Binary number from its binary digits
+	virtual std::string Binary(const std::string& bits) const { return "0b" + bits; }
+
 	static std::string BitPattern(u32 v, u8 size)
 	{
 		std::string s;
@@ -660,7 +678,8 @@ private:
 		return s;
 	}
 
-	std::string LineComment(const ExporterLine& l) const
+	/// Comment of a data line: bit patterns and/or line comment
+	static std::string LineComment(const ExporterLine& l)
 	{
 		std::string c;
 		if (l.Bits)
@@ -670,12 +689,86 @@ private:
 			c += (c.empty() ? "" : " | ") + l.Comment;
 		return c;
 	}
+};
 
-	std::string CType(const ExporterTable& t) const
+//-----------------------------------------------------------------------------
+/// C writer (SDCC)
+class WriterC : public Writer
+{
+public:
+	WriterC(const Exporter& exp) : Writer(exp) {}
+
+	bool IsIndexFirst() const override { return false; } // The index is placed after the tables to use pointers
+	u8 GetRawMask() const override { return EXPORT_MASK_C; }
+
+	std::string Comment(const std::string& text) override { return text.empty() ? "//\n" : "// " + text + "\n"; }
+
+	std::string Table(u32 idx) override
+	{
+		const ExporterTable& t = m_Exp.GetTable(idx);
+		u32 addr = m_Exp.GetTableAddress(idx);
+		std::string s = "\n";
+		if (!t.Comment.empty())
+			s += Comment(t.Comment);
+		if (m_Cfg.TableDefine)
+			s += "#ifndef D_" + t.Name + "\n\t#define D_" + t.Name + "\n#endif\nD_" + t.Name + " ";
+		s += Type(t) + " ";
+		if (addr != ADDRESS_INVALID)
+			s += MSX::Format("__at(0x%04X) ", addr);
+		s += t.Name + (t.Array ? "[]" : "") + " =\n{\n";
+		for (const ExporterLine& l : t.Lines)
+		{
+			if (l.Blank)
+			{
+				s += "\n";
+				continue;
+			}
+			std::string line = "\t";
+			for (u32 i = 0; i < l.Values.size(); i++)
+				line += CNumber(l.Values[i], l.Sizes[i], t) + ", ";
+			if (!l.Values.empty())
+				line.pop_back(); // trailing space
+			std::string c = LineComment(l);
+			if (!c.empty())
+				line += (l.Values.empty() ? "// " : " // ") + c;
+			s += line + "\n";
+		}
+		s += "};\n";
+		if (m_Cfg.SizeDefine)
+			s += MSX::Format("#define %s_SIZE %u\n", Exporter::MakeMacro(t.Name).c_str(), t.GetSize());
+		return s;
+	}
+
+	std::string Reference(u32 idx, const std::string& file) override
+	{
+		return Extern(m_Exp.GetTable(idx), m_Exp.GetTableAddress(idx)) + " // " + Exporter::BaseNameExt(file) + "\n";
+	}
+
+	std::string Index() override
+	{
+		std::string s = "\n";
+		s += IndexType();
+		s += Comment("Index of the tables");
+		s += "const MSXtk_IndexEntry ";
+		if (m_Exp.GetIndexAddress() != ADDRESS_INVALID)
+			s += MSX::Format("__at(0x%04X) ", m_Exp.GetIndexAddress());
+		s += m_Exp.GetIndexName() + MSX::Format("[%u] =\n{\n", m_Exp.GetIndexCount());
+		for (u32 i = 0; i < m_Exp.GetTableNum(); i++)
+		{
+			const ExporterTable& t = m_Exp.GetTable(i);
+			if (t.InIndex)
+				s += MSX::Format("\t{ %s%s, %u },\n", t.Array ? "" : "&", t.Name.c_str(), t.GetSize());
+		}
+		s += "};\n";
+		return s;
+	}
+
+	/// C type of a table elements
+	std::string Type(const ExporterTable& t) const
 	{
 		if (!t.CType.empty())
 			return t.CType;
-		bool s = t.Signed || (Config.Format == DATAFORMAT_DecimalSigned);
+		bool s = t.Signed || (m_Cfg.Format == DATAFORMAT_DecimalSigned);
 		switch (t.ElemSize)
 		{
 		case 2:  return s ? "const signed short" : "const unsigned short";
@@ -684,14 +777,34 @@ private:
 		}
 	}
 
+	/// C extern declaration (SDCC requires the same __at as the definition)
+	std::string Extern(const ExporterTable& t, u32 addr) const
+	{
+		std::string s = "extern " + Type(t) + " ";
+		if (addr != ADDRESS_INVALID)
+			s += MSX::Format("__at(0x%04X) ", addr);
+		return s + t.Name + ArraySize(t) + ";";
+	}
+
+	/// Index entry type definition
+	static std::string IndexType()
+	{
+		return "#ifndef MSXTK_INDEXENTRY\n"
+			"#define MSXTK_INDEXENTRY\n"
+			"typedef struct { const void* Data; unsigned short Size; } MSXtk_IndexEntry;\n"
+			"#endif\n";
+	}
+
+protected:
 	/// C value: negative values of signed tables are written with a minus sign to avoid overflow warnings
 	std::string CNumber(u32 v, u8 size, const ExporterTable& t) const
 	{
-		bool isSigned = t.Signed || (Config.Format == DATAFORMAT_DecimalSigned);
+		DataFormat f = m_Cfg.Format;
+		bool isSigned = t.Signed || (f == DATAFORMAT_DecimalSigned);
 		if (isSigned && t.CType.empty())
 		{
 			i32 s = (size == 1) ? (i32)(i8)v : (size == 2) ? (i32)(i16)v : (i32)v;
-			if ((s < 0) && (Config.Format != DATAFORMAT_DecimalSigned) && (Config.Format != DATAFORMAT_Decimal) && (Config.Format != DATAFORMAT_DecimalUnsigned) && (Config.Format != DATAFORMAT_Float))
+			if ((s < 0) && (f != DATAFORMAT_DecimalSigned) && (f != DATAFORMAT_Decimal) && (f != DATAFORMAT_DecimalUnsigned) && (f != DATAFORMAT_Float))
 			{
 				u32 a = (u32)(-(i64)s);
 				if ((size > 1) && (a == (1u << (8 * size - 1)))) // ex: -0x8000 would be an unsigned constant
@@ -702,15 +815,6 @@ private:
 		return Number(v, size, t.Signed);
 	}
 
-	/// C extern declaration (SDCC requires the same __at as the definition)
-	std::string CExtern(const ExporterTable& t, u32 addr) const
-	{
-		std::string s = "extern " + CType(t) + " ";
-		if (addr != ADDRESS_INVALID)
-			s += MSX::Format("__at(0x%04X) ", addr);
-		return s + t.Name + ArraySize(t) + ";";
-	}
-
 	/// Array size for declarations (unknown for a custom C type, none for a single variable)
 	static std::string ArraySize(const ExporterTable& t)
 	{
@@ -718,26 +822,116 @@ private:
 			return "";
 		return t.CType.empty() ? MSX::Format("[%u]", t.GetCount()) : "[]";
 	}
+};
 
-	std::string AsmLabel(const std::string& name) const { return (IsSdas() && Config.CSymbol) ? "_" + name : name; }
+//-----------------------------------------------------------------------------
+/// Assembler writer (sdasz80, tniASM, asMSX, Sjasm)
+class WriterAsm : public Writer
+{
+public:
+	WriterAsm(const Exporter& exp) : Writer(exp) {}
 
-	std::string AsmDirective(u8 size) const
+	u8 GetRawMask() const override { return EXPORT_MASK_Asm; }
+
+	std::string Comment(const std::string& text) override { return text.empty() ? ";\n" : "; " + text + "\n"; }
+
+	std::string Table(u32 idx) override
+	{
+		const ExporterTable& t = m_Exp.GetTable(idx);
+		u32 addr = m_Exp.GetTableAddress(idx);
+		std::string s = "\n";
+		if (!t.Comment.empty())
+			s += Comment(t.Comment);
+		if (addr != ADDRESS_INVALID)
+			s += Origin(addr);
+		s += LabelDef(t.Name);
+		for (const ExporterLine& l : t.Lines)
+		{
+			if (l.Blank)
+			{
+				s += "\n";
+				continue;
+			}
+			std::string line;
+			if (!l.Values.empty())
+				line = Values(l, t);
+			std::string c = LineComment(l);
+			if (!c.empty())
+				line += (l.Values.empty() ? "\t; " : " ; ") + c;
+			s += line + "\n";
+		}
+		return s;
+	}
+
+	std::string Reference(u32 idx, const std::string& file) override
+	{
+		const ExporterTable& t = m_Exp.GetTable(idx);
+		if (IsSdas())
+			return MSX::Format("\t.globl %s ; %s\n", Label(t.Name).c_str(), Exporter::BaseNameExt(file).c_str());
+		return Comment(t.Name + ": " + Exporter::BaseNameExt(file));
+	}
+
+	std::string Index() override
+	{
+		std::string s = "\n";
+		s += Comment("Index of the tables: { address, size }");
+		if (m_Exp.GetIndexAddress() != ADDRESS_INVALID)
+			s += Origin(m_Exp.GetIndexAddress());
+		s += LabelDef(m_Exp.GetIndexName());
+		for (u32 i = 0; i < m_Exp.GetTableNum(); i++)
+		{
+			const ExporterTable& t = m_Exp.GetTable(i);
+			if (t.InIndex)
+				s += "\t" + Directive(2) + " " + Label(t.Name) + ", " + Number(t.GetSize(), 2, false) + "\n";
+		}
+		return s;
+	}
+
+protected:
+	bool IsSdas() const { return m_Cfg.Asm == ASMSYNTAX_sdasz80; }
+
+	std::string Hexa(u32 v, u32 digits) const override
+	{
+		switch (m_Cfg.Format)
+		{
+		case DATAFORMAT_HexaC:      return MSX::Format("0x%0*X", digits, v);
+		case DATAFORMAT_HexaASM:    return MSX::Format("0%0*Xh", digits, v);
+		case DATAFORMAT_HexaPascal: return MSX::Format("$%0*X", digits, v);
+		case DATAFORMAT_HexaSharp:  return MSX::Format("#%0*X", digits, v);
+		default:                    return MSX::Format(IsSdas() ? "0x%0*X" : "$%0*X", digits, v);
+		}
+	}
+
+	std::string Binary(const std::string& bits) const override
+	{
+		if (IsSdas() && (m_Cfg.Format != DATAFORMAT_BinaryASM))
+			return "0b" + bits;
+		return bits + "b";
+	}
+
+	/// Label name (sdasz80 C symbols are prefixed with '_')
+	std::string Label(const std::string& name) const { return (IsSdas() && m_Cfg.CSymbol) ? "_" + name : name; }
+
+	/// Label definition (sdasz80 C symbols are global)
+	std::string LabelDef(const std::string& name) const { return Label(name) + ((IsSdas() && m_Cfg.CSymbol) ? "::\n" : ":\n"); }
+
+	std::string Directive(u8 size) const
 	{
 		if (IsSdas())
-			return (size == 1) ? ".db" : ".dw"; // sdasz80 has no 32-bit directive: see AsmValues()
+			return (size == 1) ? ".db" : ".dw"; // sdasz80 has no 32-bit directive: see Values()
 		return (size == 1) ? "db" : (size == 2) ? "dw" : "dd";
 	}
 
 	/// ASM statements of a data line: one directive per run of values of the same size
 	/// (32-bit values are written as low and high words for sdasz80)
-	std::string AsmValues(const ExporterLine& l, const ExporterTable& t) const
+	std::string Values(const ExporterLine& l, const ExporterTable& t) const
 	{
 		std::string s;
 		for (u32 i = 0; i < l.Values.size(); i++)
 		{
 			u8 size = l.Sizes[i];
 			if ((i == 0) || (size != l.Sizes[i - 1]))
-				s += std::string(i ? "\n" : "") + "\t" + AsmDirective(size) + " ";
+				s += std::string(i ? "\n" : "") + "\t" + Directive(size) + " ";
 			else
 				s += ", ";
 			if ((size == 4) && IsSdas())
@@ -748,333 +942,275 @@ private:
 		return s;
 	}
 
-	std::string AsmOrigin(u32 addr) const
+	std::string Origin(u32 addr) const
 	{
 		if (IsSdas())
 			return MSX::Format("\t.area _CABS (ABS)\n\t.org 0x%04X\n", addr);
 		return MSX::Format("\torg $%04X\n", addr);
 	}
+};
 
-	//-------------------------------------------------------------------------
-	// Blocks
+//-----------------------------------------------------------------------------
+/// MSX-BASIC writer (DATA lines)
+class WriterBASIC : public Writer
+{
+public:
+	WriterBASIC(const Exporter& exp) : Writer(exp), m_Line(exp.Config.BasicStart) {}
 
-	std::string RenderHeader()
+	u8 GetRawMask() const override { return EXPORT_MASK_BASIC; }
+
+	std::string Comment(const std::string& text) override { return LineNumber() + "'" + (text.empty() ? "" : " " + text) + "\n"; }
+
+	std::string Blank() override { return ""; } // MSX-BASIC listings can't have empty lines
+
+	std::string Table(u32 idx) override
 	{
+		const ExporterTable& t = m_Exp.GetTable(idx);
 		std::string s;
-		const std::string sep = u8"─────────────────────────────────────────────────────────────────────────────";
-		for (const std::string& l : Header.Title)
-			s += CommentLine(l);
-		std::string tool = Header.Tool.empty() ? "MSXtk" : Header.Tool;
-		if (!Header.Version.empty())
-			tool += " " + Header.Version;
-		if (Header.Date)
-		{
-			std::time_t now = std::time(nullptr);
-			char date[64];
-			std::strftime(date, sizeof(date), "%Y-%m-%d %H:%M:%S", std::localtime(&now));
-			s += CommentLine("Data generated using " + tool + " on " + date);
-		}
+		if (!t.Comment.empty())
+			s += Comment(t.Name + ": " + t.Comment);
 		else
-			s += CommentLine("Data generated using " + tool);
-		if (!Header.Author.empty())
-			s += CommentLine(Header.Author);
-		s += CommentLine(sep);
-		if (!Header.CopyFile.empty())
+			s += Comment(t.Name);
+		for (const ExporterLine& l : t.Lines)
 		{
-			std::ifstream file(Header.CopyFile);
-			std::string line;
-			while (std::getline(file, line))
+			if (l.Blank)
+				continue;
+			std::string c = LineComment(l);
+			if (l.Values.empty())
 			{
-				if (!line.empty() && (line.back() == '\r'))
-					line.pop_back();
-				s += CommentLine(line);
+				s += Comment(c);
+				continue;
 			}
-			s += CommentLine(sep);
-		}
-		if (!Header.Params.empty())
-		{
-			s += CommentLine("Generation parameters:");
-			for (const std::string& p : Header.Params)
-				s += CommentLine(" - " + p);
-			s += CommentLine(sep);
+			// Split long DATA lines
+			// MSX-BASIC numbers are 16-bit: 32-bit values are written as low and high words
+			std::vector<std::string> items;
+			for (u32 i = 0; i < l.Values.size(); i++)
+			{
+				u32 v = l.Values[i];
+				if (l.Sizes[i] == 4)
+				{
+					items.push_back(Number(v & 0xFFFF, 2, false));
+					items.push_back(Number(v >> 16, 2, false));
+				}
+				else
+					items.push_back(Number(v, l.Sizes[i], t.Signed));
+			}
+			std::string data;
+			for (const std::string& n : items)
+			{
+				if (!data.empty() && (data.size() + n.size() + 12 > m_Cfg.BasicMaxChars))
+				{
+					s += LineNumber() + "DATA " + data + "\n";
+					data.clear();
+				}
+				data += (data.empty() ? "" : ",") + n;
+			}
+			std::string line = LineNumber() + "DATA " + data;
+			if (!c.empty())
+				line += ":'" + c;
+			s += line + "\n";
 		}
 		return s;
 	}
 
-	std::string RenderTable(const ExporterTable& t)
+	std::string Reference(u32 idx, const std::string& file) override
 	{
-		u32 idx = (u32)(&t - m_Tables.data());
-		u32 addr = m_Address[idx];
-		std::string s;
-		switch (Config.Target)
-		{
-		case EXPORT_Bin:
-			return std::string(t.Data.begin(), t.Data.end());
-
-		case EXPORT_C:
-		{
-			s += "\n";
-			if (!t.Comment.empty())
-				s += CommentLine(t.Comment);
-			if (Config.TableDefine)
-				s += "#ifndef D_" + t.Name + "\n\t#define D_" + t.Name + "\n#endif\nD_" + t.Name + " ";
-			s += CType(t) + " ";
-			if (addr != ADDRESS_INVALID)
-				s += MSX::Format("__at(0x%04X) ", addr);
-			s += t.Name + (t.Array ? "[]" : "") + " =\n{\n";
-			for (const ExporterLine& l : t.Lines)
-			{
-				if (l.Blank)
-				{
-					s += "\n";
-					continue;
-				}
-				std::string line = "\t";
-				for (u32 i = 0; i < l.Values.size(); i++)
-					line += CNumber(l.Values[i], l.Sizes[i], t) + ", ";
-				if (!l.Values.empty())
-					line.pop_back(); // trailing space
-				std::string c = LineComment(l);
-				if (!c.empty())
-					line += (l.Values.empty() ? "// " : " // ") + c;
-				s += line + "\n";
-			}
-			s += "};\n";
-			if (Config.SizeDefine)
-				s += MSX::Format("#define %s_SIZE %u\n", MakeMacro(t.Name).c_str(), t.GetSize());
-			return s;
-		}
-
-		case EXPORT_Asm:
-		{
-			s += "\n";
-			if (!t.Comment.empty())
-				s += CommentLine(t.Comment);
-			if (addr != ADDRESS_INVALID)
-				s += AsmOrigin(addr);
-			s += AsmLabel(t.Name) + ((IsSdas() && Config.CSymbol) ? "::\n" : ":\n");
-			for (const ExporterLine& l : t.Lines)
-			{
-				if (l.Blank)
-				{
-					s += "\n";
-					continue;
-				}
-				std::string line;
-				if (!l.Values.empty())
-					line = AsmValues(l, t);
-				std::string c = LineComment(l);
-				if (!c.empty())
-					line += (l.Values.empty() ? "\t; " : " ; ") + c;
-				s += line + "\n";
-			}
-			return s;
-		}
-
-		case EXPORT_BASIC:
-		{
-			if (!t.Comment.empty())
-				s += CommentLine(t.Name + ": " + t.Comment);
-			else
-				s += CommentLine(t.Name);
-			for (const ExporterLine& l : t.Lines)
-			{
-				if (l.Blank)
-					continue;
-				std::string c = LineComment(l);
-				if (l.Values.empty())
-				{
-					s += CommentLine(c);
-					continue;
-				}
-				// Split long DATA lines
-				// MSX-BASIC numbers are 16-bit: 32-bit values are written as low and high words
-				std::vector<std::string> items;
-				for (u32 i = 0; i < l.Values.size(); i++)
-				{
-					u32 v = l.Values[i];
-					if (l.Sizes[i] == 4)
-					{
-						items.push_back(Number(v & 0xFFFF, 2, false));
-						items.push_back(Number(v >> 16, 2, false));
-					}
-					else
-						items.push_back(Number(v, l.Sizes[i], t.Signed));
-				}
-				std::string data;
-				for (const std::string& n : items)
-				{
-					if (!data.empty() && (data.size() + n.size() + 12 > Config.BasicMaxChars))
-					{
-						s += BasicNumber() + "DATA " + data + "\n";
-						data.clear();
-					}
-					data += (data.empty() ? "" : ",") + n;
-				}
-				std::string line = BasicNumber() + "DATA " + data;
-				if (!c.empty())
-					line += ":'" + c;
-				s += line + "\n";
-			}
-			return s;
-		}
-
-		default:
-			return s;
-		}
+		const ExporterTable& t = m_Exp.GetTable(idx);
+		return Comment(MSX::Format("%s: %s (offset %u, %u bytes)", t.Name.c_str(), Exporter::BaseNameExt(file).c_str(), m_Exp.GetTableOffset(idx), t.GetSize()));
 	}
 
-	/// In separate files mode, what the main file contains for a table written elsewhere
-	std::string RenderReference(const ExporterTable& t, const std::string& file)
+	std::string Index() override
 	{
-		switch (Config.Target)
+		std::string s = Comment(m_Exp.GetIndexName() + ": index of the tables (offset, size)");
+		for (u32 i = 0; i < m_Exp.GetTableNum(); i++)
 		{
-		case EXPORT_C:
-			return CExtern(t, m_Address[&t - m_Tables.data()]) + " // " + BaseNameExt(file) + "\n";
-		case EXPORT_Asm:
-			if (IsSdas())
-				return MSX::Format("\t.globl %s ; %s\n", AsmLabel(t.Name).c_str(), BaseNameExt(file).c_str());
-			return CommentLine(t.Name + ": " + BaseNameExt(file));
-		case EXPORT_BASIC:
-			return CommentLine(MSX::Format("%s: %s (offset %u, %u bytes)", t.Name.c_str(), BaseNameExt(file).c_str(), m_Offset[&t - m_Tables.data()], t.GetSize()));
-		default:
-			return "";
+			const ExporterTable& t = m_Exp.GetTable(i);
+			if (t.InIndex)
+				s += LineNumber() + "DATA " + Number(m_Exp.GetIndexPos(i), 2, false) + "," + Number(t.GetSize(), 2, false) + ":'" + t.Name + "\n";
 		}
-	}
-
-	/// Index table: one {address|offset, size} entry per table
-	std::string RenderIndex()
-	{
-		std::string s;
-		switch (Config.Target)
-		{
-		case EXPORT_C:
-			s += "\n";
-			s += CIndexType();
-			s += CommentLine("Index of the tables");
-			s += "const MSXtk_IndexEntry ";
-			if (m_IndexAddr != ADDRESS_INVALID)
-				s += MSX::Format("__at(0x%04X) ", m_IndexAddr);
-			s += m_IndexName + MSX::Format("[%u] =\n{\n", GetIndexCount());
-			for (const ExporterTable& t : m_Tables)
-				if (t.InIndex)
-					s += MSX::Format("\t{ %s%s, %u },\n", t.Array ? "" : "&", t.Name.c_str(), t.GetSize());
-			s += "};\n";
-			return s;
-
-		case EXPORT_Asm:
-			s += "\n";
-			s += CommentLine("Index of the tables: { address, size }");
-			if (m_IndexAddr != ADDRESS_INVALID)
-				s += AsmOrigin(m_IndexAddr);
-			s += AsmLabel(m_IndexName) + ((IsSdas() && Config.CSymbol) ? "::\n" : ":\n");
-			for (const ExporterTable& t : m_Tables)
-				if (t.InIndex)
-					s += "\t" + AsmDirective(2) + " " + AsmLabel(t.Name) + ", " + Number(t.GetSize(), 2, false) + "\n";
-			return s;
-
-		case EXPORT_BASIC:
-			s += CommentLine(m_IndexName + ": index of the tables (offset, size)");
-			for (u32 i = 0; i < m_Tables.size(); i++)
-				if (m_Tables[i].InIndex)
-					s += BasicNumber() + "DATA " + Number(IndexPos(i), 2, false) + "," + Number(m_Tables[i].GetSize(), 2, false) + ":'" + m_Tables[i].Name + "\n";
-			return s;
-
-		case EXPORT_Bin:
-			for (u32 i = 0; i < m_Tables.size(); i++)
-				if (m_Tables[i].InIndex)
-				{
-					u32 pos = IndexPos(i);
-					u32 size = m_Tables[i].GetSize();
-					s += (char)(pos & 0xFF);
-					s += (char)((pos >> 8) & 0xFF);
-					s += (char)(size & 0xFF);
-					s += (char)((size >> 8) & 0xFF);
-				}
-			return s;
-
-		default:
-			return s;
-		}
-	}
-
-	/// Index entry position: address if known, otherwise offset from the start of the data
-	u32 IndexPos(u32 i) const { return (m_Address[i] != ADDRESS_INVALID) ? m_Address[i] : m_Offset[i]; }
-
-	static std::string CIndexType()
-	{
-		return "#ifndef MSXTK_INDEXENTRY\n"
-			"#define MSXTK_INDEXENTRY\n"
-			"typedef struct { const void* Data; unsigned short Size; } MSXtk_IndexEntry;\n"
-			"#endif\n";
-	}
-
-	/// Definition file content
-	std::string RenderDef(const std::string& filename)
-	{
-		ExportTarget target = Config.Target;
-		Config.Target = EXPORT_C; // comments in C syntax
-		std::string base = MakeMacro(BaseName(filename));
-		std::string s = RenderHeader();
-		s += "#pragma once\n";
-		bool externs = (target == EXPORT_C) || ((target == EXPORT_Asm) && (Config.Asm == ASMSYNTAX_sdasz80) && Config.CSymbol);
-		bool offsets = (target == EXPORT_Bin) || (target == EXPORT_BASIC);
-		for (u32 i = 0; i < m_Tables.size(); i++)
-		{
-			const ExporterTable& t = m_Tables[i];
-			std::string m = MakeMacro(t.Name);
-			s += "\n";
-			s += CommentLine(t.Comment.empty() ? t.Name : t.Name + ": " + t.Comment);
-			s += MSX::Format("#define %s_SIZE %u\n", m.c_str(), t.GetSize());
-			s += MSX::Format("#define %s_COUNT %u\n", m.c_str(), t.GetCount());
-			if (m_Address[i] != ADDRESS_INVALID)
-				s += MSX::Format("#define %s_ADDR 0x%04X\n", m.c_str(), m_Address[i]);
-			if (offsets)
-				s += MSX::Format("#define %s_OFFSET %u\n", m.c_str(), m_Offset[i]);
-			if (externs)
-				s += CExtern(t, (target == EXPORT_C) ? m_Address[i] : ADDRESS_INVALID) + "\n";
-		}
-		s += "\n";
-		s += MSX::Format("#define %s_TOTAL_SIZE %u\n", base.c_str(), GetTotalSize());
-		if (Config.IndexTable)
-		{
-			s += MSX::Format("#define %s_INDEX_COUNT %u\n", base.c_str(), GetIndexCount());
-			if (offsets)
-				s += MSX::Format("#define %s_INDEX_OFFSET 0\n", base.c_str());
-			if (externs)
-			{
-				s += CIndexType();
-				s += "extern const MSXtk_IndexEntry ";
-				if ((target == EXPORT_C) && (m_IndexAddr != ADDRESS_INVALID))
-					s += MSX::Format("__at(0x%04X) ", m_IndexAddr);
-				s += MSX::Format("%s[%u];\n", m_IndexName.c_str(), GetIndexCount());
-			}
-		}
-		Config.Target = target;
 		return s;
 	}
 
-	std::string TableFileName(const std::string& filename, const ExporterTable& t) const
-	{
-		size_t sep = filename.find_last_of("/\\");
-		std::string dir = (sep == std::string::npos) ? "" : filename.substr(0, sep + 1);
-		size_t dot = filename.find_last_of('.');
-		std::string ext = ((dot == std::string::npos) || ((sep != std::string::npos) && (dot < sep))) ? "" : filename.substr(dot);
-		return dir + t.Name + ext;
-	}
+protected:
+	u16 m_Line; ///< Next line number
 
-	std::string DefFileName(const std::string& filename) const
-	{
-		size_t sep = filename.find_last_of("/\\");
-		std::string dir = (sep == std::string::npos) ? "" : filename.substr(0, sep + 1);
-		return dir + BaseName(filename) + "_def.h";
-	}
+	std::string Hexa(u32 v, u32 digits) const override { return MSX::Format("&H%0*X", digits, v); }
+	std::string Binary(const std::string& bits) const override { return "&B" + bits; }
 
-	static std::string BaseNameExt(const std::string& filename)
+	/// Get the next line number
+	std::string LineNumber()
 	{
-		size_t sep = filename.find_last_of("/\\");
-		return (sep == std::string::npos) ? filename : filename.substr(sep + 1);
+		u32 num = m_Line;
+		m_Line += m_Cfg.BasicStep;
+		if (num > 65529)
+			printf("Warning: BASIC line number %u exceeds 65529\n", num);
+		return MSX::Format("%u ", num);
 	}
 };
+
+//-----------------------------------------------------------------------------
+/// Binary writer (little-endian)
+class WriterBin : public Writer
+{
+public:
+	WriterBin(const Exporter& exp) : Writer(exp) {}
+
+	bool IsBinary() const override { return true; }
+	u8 GetRawMask() const override { return 0; }
+
+	std::string Header() override { return ""; }
+	std::string Comment(const std::string&) override { return ""; }
+	std::string Blank() override { return ""; }
+
+	std::string Table(u32 idx) override
+	{
+		const std::vector<u8>& data = m_Exp.GetTableData(idx);
+		return std::string(data.begin(), data.end());
+	}
+
+	std::string Reference(u32, const std::string&) override { return ""; }
+
+	std::string Index() override
+	{
+		std::string s;
+		for (u32 i = 0; i < m_Exp.GetTableNum(); i++)
+			if (m_Exp.GetTable(i).InIndex)
+			{
+				u32 pos = m_Exp.GetIndexPos(i);
+				u32 size = m_Exp.GetTableSize(i);
+				s += (char)(pos & 0xFF);
+				s += (char)((pos >> 8) & 0xFF);
+				s += (char)(size & 0xFF);
+				s += (char)((size >> 8) & 0xFF);
+			}
+		return s;
+	}
+};
+
+//-----------------------------------------------------------------------------
+/// Create the writer of the exporter target (NULL for EXPORT_None)
+inline std::unique_ptr<Writer> CreateWriter(const Exporter& exp)
+{
+	switch (exp.Config.Target)
+	{
+	case EXPORT_C:     return std::unique_ptr<Writer>(new WriterC(exp));
+	case EXPORT_Asm:   return std::unique_ptr<Writer>(new WriterAsm(exp));
+	case EXPORT_BASIC: return std::unique_ptr<Writer>(new WriterBASIC(exp));
+	case EXPORT_Bin:   return std::unique_ptr<Writer>(new WriterBin(exp));
+	default:           return NULL;
+	}
+}
+
+//=============================================================================
+// Exporter output
+//=============================================================================
+
+inline std::vector<Exporter::OutFile> Exporter::Build(const std::string& filename)
+{
+	if (m_Open >= 0)
+		EndTable();
+	std::vector<OutFile> files;
+	std::unique_ptr<Writer> w = CreateWriter(*this);
+	if (!w)
+		return files;
+
+	Layout(filename, Config.IndexTable && w->IsIndexFirst());
+
+	std::string main = w->Header();
+	bool mainHasData = false;
+
+	// Leading index, just before the first table (in C, it is placed after the tables to use pointers)
+	// In separate files mode, the index comes after the references to the tables
+	bool indexFirst = Config.IndexTable && w->IsIndexFirst() && !Config.SeparateFiles;
+	bool indexDone = false;
+
+	for (const Item& it : m_Items)
+	{
+		if (it.Type != ITEM_Table)
+		{
+			if (it.Type == ITEM_Raw)
+				main += (it.Table & w->GetRawMask()) ? it.Text : "";
+			else
+				main += (it.Type == ITEM_Comment) ? w->Comment(it.Text) : w->Blank();
+			continue;
+		}
+		if (indexFirst && !indexDone)
+		{
+			main += w->Index();
+			mainHasData = indexDone = true;
+		}
+		const ExporterTable& t = m_Tables[it.Table];
+		std::string body = w->Table(it.Table);
+		if (Config.SeparateFiles)
+		{
+			std::string file = w->Header() + body;
+			files.push_back({ TableFileName(filename, t), file });
+			main += w->Reference(it.Table, files.back().Name);
+		}
+		else
+		{
+			main += body;
+			mainHasData = true;
+		}
+	}
+
+	if (Config.IndexTable && !indexDone)
+	{
+		main += w->Index();
+		mainHasData = true;
+	}
+
+	// A binary main file without index would be empty
+	if (!w->IsBinary() || mainHasData)
+		files.insert(files.begin(), { filename, main });
+
+	if (Config.DefFile)
+		files.push_back({ DefFileName(filename), RenderDef(filename) });
+
+	return files;
+}
+
+inline std::string Exporter::RenderDef(const std::string& filename) const
+{
+	WriterC c(*this); // Definition file is in C
+	ExportTarget target = Config.Target;
+	std::string base = MakeMacro(BaseName(filename));
+	std::string s = c.Header();
+	s += "#pragma once\n";
+	bool externs = (target == EXPORT_C) || ((target == EXPORT_Asm) && (Config.Asm == ASMSYNTAX_sdasz80) && Config.CSymbol);
+	bool offsets = (target == EXPORT_Bin) || (target == EXPORT_BASIC);
+	for (u32 i = 0; i < m_Tables.size(); i++)
+	{
+		const ExporterTable& t = m_Tables[i];
+		std::string m = MakeMacro(t.Name);
+		s += "\n";
+		s += c.Comment(t.Comment.empty() ? t.Name : t.Name + ": " + t.Comment);
+		s += MSX::Format("#define %s_SIZE %u\n", m.c_str(), t.GetSize());
+		s += MSX::Format("#define %s_COUNT %u\n", m.c_str(), t.GetCount());
+		if (m_Address[i] != ADDRESS_INVALID)
+			s += MSX::Format("#define %s_ADDR 0x%04X\n", m.c_str(), m_Address[i]);
+		if (offsets)
+			s += MSX::Format("#define %s_OFFSET %u\n", m.c_str(), m_Offset[i]);
+		if (externs)
+			s += c.Extern(t, (target == EXPORT_C) ? m_Address[i] : ADDRESS_INVALID) + "\n";
+	}
+	s += "\n";
+	s += MSX::Format("#define %s_TOTAL_SIZE %u\n", base.c_str(), GetTotalSize());
+	if (Config.IndexTable)
+	{
+		s += MSX::Format("#define %s_INDEX_COUNT %u\n", base.c_str(), GetIndexCount());
+		if (offsets)
+			s += MSX::Format("#define %s_INDEX_OFFSET 0\n", base.c_str());
+		if (externs)
+		{
+			s += WriterC::IndexType();
+			s += "extern const MSXtk_IndexEntry ";
+			if ((target == EXPORT_C) && (m_IndexAddr != ADDRESS_INVALID))
+				s += MSX::Format("__at(0x%04X) ", m_IndexAddr);
+			s += MSX::Format("%s[%u];\n", m_IndexName.c_str(), GetIndexCount());
+		}
+	}
+	return s;
+}
 
 } // namespace MSX

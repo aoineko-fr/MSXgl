@@ -98,6 +98,7 @@ enum Compressor : u16
 	COMPRESS_Bitbuster     = 0x0200, ///< Bitbuster v1.2 by Team Bomba
 	COMPRESS_Bitbuster2    = 0x0300, ///< Bitbuster v2 by Arjan Bakker
 	COMPRESS_ZX0           = 0x0400, ///< ZX0 by Einar Saukas & Urusergi
+	COMPRESS_LZ48          = 0x0500, ///< LZ48 by Roudoudou
 	//COMPRESS_Ext_Mask      = 0xFF00, // Bits mask
 };
 

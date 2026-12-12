@@ -302,7 +302,6 @@ $(ProjectDir)..\bin\$(TargetName)$(TargetExt) -help &gt; $(ProjectDir)..\bin\$(T
     <ClCompile Include="..\src\parser_sprite.cpp" />
     <ClCompile Include="..\src\parser_text.cpp" />
     <ClCompile Include="..\src\parser_tilemap.cpp" />
-    <ClCompile Include="..\src\Pletter.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\Freeimage\FreeImage.h" />

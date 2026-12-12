@@ -344,10 +344,8 @@ bool ExportGM1(ExportParameters* param, ExporterImg* exp)
 			else
 				exp->WriteTableBegin(TABLE_U8, MSX::Format("%sL%i_Names", param->tabName.c_str(), l), "Names Table");
 
-			if (param->bTilesCompressNames && param->comp == MSX::COMPRESS_RLEp)
-				ExportRLEp(param, exp, layoutTable);
-			else if (param->bTilesCompressNames && param->comp == MSX::COMPRESS_Pletter)
-				ExportPletter(param, exp, layoutTable);
+			if (param->bTilesCompressNames && MSX::IsGenericCompressor(param->comp))
+				ExportCompressed(param, exp, layoutTable);
 			else
 				ExportTable(param, exp, layoutTable, numX);
 
@@ -384,10 +382,8 @@ bool ExportGM1(ExportParameters* param, ExporterImg* exp)
 			}
 
 			// Compress
-			if (param->comp == MSX::COMPRESS_RLEp)
-				ExportRLEp(param, exp, bytes);
-			else if (param->comp == MSX::COMPRESS_Pletter)
-				ExportPletter(param, exp, bytes);
+			if (MSX::IsGenericCompressor(param->comp))
+				ExportCompressed(param, exp, bytes);
 		}
 		else
 		{
@@ -601,10 +597,8 @@ bool ExportGM2(ExportParameters* param, ExporterImg* exp)
 			else
 				exp->WriteTableBegin(TABLE_U8, MSX::Format("%sL%i_Names", param->tabName.c_str(), l), "Names Table");
 
-			if (param->bTilesCompressNames && param->comp == MSX::COMPRESS_RLEp)
-				ExportRLEp(param, exp, layoutTable);
-			else if (param->bTilesCompressNames && param->comp == MSX::COMPRESS_Pletter)
-				ExportPletter(param, exp, layoutTable);
+			if (param->bTilesCompressNames && MSX::IsGenericCompressor(param->comp))
+				ExportCompressed(param, exp, layoutTable);
 			else
 				ExportTable(param, exp, layoutTable, numX);
 
@@ -630,10 +624,8 @@ bool ExportGM2(ExportParameters* param, ExporterImg* exp)
 					bytes.push_back(chunkList[i].Pattern[j]);
 
 			// Compress
-			if (param->comp == MSX::COMPRESS_RLEp)
-				ExportRLEp(param, exp, bytes);
-			else if (param->comp == MSX::COMPRESS_Pletter)
-				ExportPletter(param, exp, bytes);
+			if (MSX::IsGenericCompressor(param->comp))
+				ExportCompressed(param, exp, bytes);
 		}
 		else
 		{
@@ -668,10 +660,8 @@ bool ExportGM2(ExportParameters* param, ExporterImg* exp)
 					bytes.push_back(chunkList[i].Color[j]);
 
 			// Compress
-			if (param->comp == MSX::COMPRESS_RLEp)
-				ExportRLEp(param, exp, bytes);
-			else if (param->comp == MSX::COMPRESS_Pletter)
-				ExportPletter(param, exp, bytes);
+			if (MSX::IsGenericCompressor(param->comp))
+				ExportCompressed(param, exp, bytes);
 		}
 		else
 		{

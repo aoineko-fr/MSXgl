@@ -14,5 +14,6 @@
 #include "MSXtk_string.h"
 #include "MSXtk_data.h"
 #include "MSXtk_exporter.h"
+#include "MSXtk_compress.h"
 #include "MSXtk_file.h"
 #include "MSXtk_helper.h"

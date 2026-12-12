@@ -134,70 +134,25 @@ void ExportTable(ExportParameters* param, ExporterImg* exp, const std::vector<u8
 		exp->WriteLineEnd();
 }
 
-namespace Pletter { void Export(const std::vector<u8>& in, std::vector<u8>& out); }
-
 //-----------------------------------------------------------------------------
-// Export Pletter data
-void ExportPletter(ExportParameters* param, ExporterImg* exp, const std::vector<u8>& data)
+// Export data packed with a generic compressor (see MSXtk_compress.h)
+// The compressor options are the ones set from the command line (see MSX::ParsePackerOption).
+bool ExportCompressed(ExportParameters* param, ExporterImg* exp, const std::vector<u8>& data)
 {
-	std::vector<u8> out;
+	if (data.empty())
+		return true;
 
-	Pletter::Export(data, out);
-
-	ExportTable(param, exp, out, 16);
-}
-
-//-----------------------------------------------------------------------------
-// Export RLEp data
-void ExportRLEp(ExportParameters* param, ExporterImg* exp, const std::vector<u8>& data)
-{
-	u32 chunk = 0;
-	for (u32 i = 0; i < data.size(); i++)
+	MSX::Packer* packer = MSX::GetPacker(param->comp);
+	std::vector<u8> packed;
+	if (!packer->PackChecked(data, packed))
 	{
-		u8 key = data[i];
-		u8 len = 1;
-		while ((i + 1 < data.size()) && (data[i + 1] == key))
-		{
-			len++;
-			i++;
-		}
-		if (len > 1)  // Repeating patterns
-		{
-			u8 type = (key == 0) ? 0 : 1;
-			exp->WriteCommentLine(MSX::Format("Chunk[%i]", chunk++));
-			exp->Write1ByteLine((type << 6) | len, MSX::Format("Type=%i, Length=%i", type, len));
-			if (type == 1)
-			{
-				exp->WriteLineBegin();
-				exp->Write8BitsData(key);
-				exp->WriteLineEnd();
-			}
-		}
-		else // Uncompressed data
-		{
-			u8 type = 3;
-			std::vector<u8> block;
-			block.push_back(key);
-			while ((i + 2 < data.size()) && (data[i + 1] != key) && (data[i + 2] != data[i + 1]))
-			{
-				key = data[i + 1];
-				block.push_back(key);
-				len++;
-				i++;
-			}
-			exp->WriteCommentLine(MSX::Format("Chunk[%i]", chunk++));
-			exp->Write1ByteLine((type << 6) | len, MSX::Format("Type=%i, Length=%i", type, len));
-			for (u32 j = 0; j < block.size(); j++)
-			{
-				exp->WriteLineBegin();
-				exp->Write8BitsData(block[j]);
-				exp->WriteLineEnd();
-			}
-		}
-
+		printf("Error: %s compression failed!\n", packer->GetDesc());
+		return false;
 	}
-	exp->WriteCommentLine("Zero terminator");
-	exp->Write1ByteLine(0x00, "");
+
+	exp->WriteCommentLine(MSX::Format("%s: %i -> %i bytes (unpack with %s)", GetCompressorName(param->comp, true), (i32)data.size(), (i32)packed.size(), packer->GetUnpacker()));
+	ExportTable(param, exp, packed, 16);
+	return true;
 }
 
 //-----------------------------------------------------------------------------

@@ -26,11 +26,12 @@ const char* GetCompressorName(MSX::Compressor comp, bool bShort)
 	case MSX::COMPRESS_RLE0:        return bShort ? "RLE0" :        "RLE0 (7-bits Run-length encoding for transparency)";
 	case MSX::COMPRESS_RLE4:        return bShort ? "RLE4" :        "RLE4 (4-bits Run-length encoding)";
 	case MSX::COMPRESS_RLE8:        return bShort ? "RLE8" :        "RLE8 (8-bits Run-length encoding)";
-	case MSX::COMPRESS_RLEp:        return bShort ? "RLEp" :        "RLEp (6-bits Pattern based RLE)";
+	case MSX::COMPRESS_RLEp:        return bShort ? "RLEp" :        "RLEp (Pattern based run-length encoding)";
 	case MSX::COMPRESS_Pletter:     return bShort ? "Pletter" :     "Pletter v0.5c1 by XL2S Entertainment";
 	case MSX::COMPRESS_Bitbuster:   return bShort ? "Bitbuster" :   "Bitbuster v1.2 by Team Bomba";
-	case MSX::COMPRESS_Bitbuster2:  return bShort ? "Bitbuster2" :  "Bitbuster v2 by Arjan Bakker";
+	case MSX::COMPRESS_Bitbuster2:  return bShort ? "Bitbuster2" :  "Bitbuster 2 by Arjan Bakker";
 	case MSX::COMPRESS_ZX0:         return bShort ? "ZX0" :         "ZX0 by Einar Saukas & Urusergi";
+	case MSX::COMPRESS_LZ48:        return bShort ? "LZ48" :        "LZ48 by Roudoudou";
 	default:                        return "Invalid";
 	}
 	return "Unknow";

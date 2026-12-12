@@ -189,10 +189,8 @@ bool ExportText(ExportParameters* param, ExporterImg* exp)
 	{
 		exp->WriteTableBegin(TABLE_U8, param->tabName + "_Names", "Names Table");
 
-		if (param->bTilesCompressNames && param->comp == MSX::COMPRESS_RLEp)
-			ExportRLEp(param, exp, layoutTableU8);
-		else if (param->bTilesCompressNames && param->comp == MSX::COMPRESS_Pletter)
-			ExportPletter(param, exp, layoutTableU8);
+		if (param->bTilesCompressNames && MSX::IsGenericCompressor(param->comp))
+			ExportCompressed(param, exp, layoutTableU8);
 		else
 			ExportTable(param, exp, layoutTableU8, numX);
 
@@ -215,10 +213,8 @@ bool ExportText(ExportParameters* param, ExporterImg* exp)
 					bytes.push_back(chunkList[i].Pattern[j]);
 
 			// Compress
-			if (param->comp == MSX::COMPRESS_RLEp)
-				ExportRLEp(param, exp, bytes);
-			else if (param->comp == MSX::COMPRESS_Pletter)
-				ExportPletter(param, exp, bytes);
+			if (MSX::IsGenericCompressor(param->comp))
+				ExportCompressed(param, exp, bytes);
 		}
 		else
 		{

@@ -176,10 +176,8 @@ bool ExportSprite(ExportParameters* param, ExporterImg* exp)
 	}
 
 	// Export compressed data
-	if (param->comp == MSX::COMPRESS_RLEp)
-		ExportRLEp(param, exp, expData);
-	else if (param->comp == MSX::COMPRESS_Pletter)
-		ExportPletter(param, exp, expData);
+	if (MSX::IsGenericCompressor(param->comp))
+		ExportCompressed(param, exp, expData);
 
 	i32 namesSize = exp->GetTotalBytes();
 	exp->WriteTableEnd(MSX::Format("Patterns size: %i Bytes", namesSize));
