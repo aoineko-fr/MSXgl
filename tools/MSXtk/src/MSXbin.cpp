@@ -260,50 +260,51 @@ int main(int argc, const char* argv[])
 	cli.SetUsage("msxbin <inputfile> [options]");
 	cli.SetWidth(14);
 
-	cli.AddGroup("Options:");
-	cli.AddPositional("inputfile", "Input binary file", [](MSX::CLIArgs& a) { g_InputFile = a.Str(); });
-	cli.AddOption("-o", "output", "Filename of the output file (default: use input filename with .h/.asm extension)", [](MSX::CLIArgs& a) { g_OutputFile = a.Str(); });
-	cli.AddOption("-t", "name", "Data table name (default: use input filename)", [](MSX::CLIArgs& a)
-		{
-			g_TableName = ConvertToAlphaNum(a.Str());
-			if ((g_TableName[0] >= '0') && (g_TableName[0] <= '9'))
-				g_TableName = "g_" + g_TableName;
-		});
-	cli.AddOption("-8b", "", "8-bits data size (default)", [](MSX::CLIArgs&) { g_Size = DATA_SIZE_8B; });
-	cli.AddOption("-16b", "", "16-bits data size", [](MSX::CLIArgs&) { g_Size = DATA_SIZE_16B; });
-	cli.AddOption("-32b", "", "32-bits data size", [](MSX::CLIArgs&) { g_Size = DATA_SIZE_32B; });
-	cli.AddOption("-dec", "", "Decimal data format", [](MSX::CLIArgs&) { g_Format = DATA_FORMAT_DEC; });
-	cli.AddOption("-hex", "", "Hexadecimal data format (default)", [](MSX::CLIArgs&) { g_Format = DATA_FORMAT_HEXA; });
-	cli.AddOption("-bin", "", "Binary data format", [](MSX::CLIArgs&) { g_Format = DATA_FORMAT_BIN; });
-	cli.AddOption("-c", "", "C language data (default)", [](MSX::CLIArgs&) { g_Lang = DATA_LANG_C; });
-	cli.AddOption("-asm", "", "Assembler language data", [](MSX::CLIArgs&) { g_Lang = DATA_LANG_ASM; });
-	cli.AddOption("-n", "X", "Number of data per line (default: 16)\n(0: means only one line)", [](MSX::CLIArgs& a) { g_ValuePerLine = (i32)a.UInt(INT32_MAX); });
-	cli.AddOption("-skip", "F S", "Skip binary data from 'F' address to a 'S' size\nCan be invoked multiple times to skip several sections", [](MSX::CLIArgs& a)
-		{
-			SkipData s;
-			s.From = a.UInt();
-			s.Size = a.UInt();
-			g_Skip.push_back(s);
-		});
-	cli.AddFlag("-ascii", "Display ASCII code of each line (only for 8-bits data. default: false)", g_ASCII);
-	cli.AddOption("-ad", "", "Display decimal address offset of the first element of each line", [](MSX::CLIArgs&) { g_Address = ADDR_DEC; });
-	cli.AddOption("-ax", "", "Display hexadecimal address offset of the first element of each line", [](MSX::CLIArgs&) { g_Address = ADDR_HEXA; });
-	cli.AddFlag("-pt3", "Extract PT3 header information and add it as comment (default: false)", g_PT3);
-	cli.AddOption("-at", "X", "Data starting address", [](MSX::CLIArgs& a) { g_AddStartAddr = true; g_StartAddr = a.UInt(); });
-	cli.AddFlag("-def", "Add define before data structure (only for C language. default: false)", g_AddDefine);
-	cli.AddFlag("-size", "Add size define after data structure (only for C language. default: false)", g_AddSize);
-	cli.AddFlag("-nodeco", "Don't display header decoration (default: false)", g_Decoration, false);
-	cli.AddFlag("-nodate", "Don't display generation date (default: false)", g_Date, false);
-	cli.AddOption("-copy", "[file]", "Add copyright information from text file\n(default: use input filename with .txt extension)", [&bCopyDefault](MSX::CLIArgs& a)
-		{
-			if (a.HasValue())
-				g_CopyFile = a.Str();
-			else
-				bCopyDefault = true;
-		});
-	cli.AddReturnSize();
-	cli.AddHelp("-help");
-	cli.AddText(std::string("\n") + MSX::CLI_INTEGER_HELP);
+	cli.Add({
+		MSX::CLIGroup("Options:"),
+		MSX::CLIPositional("inputfile", "Input binary file", MSX::Bind(g_InputFile)),
+		{ "-o",      "output", "Filename of the output file (default: use input filename with .h/.asm extension)", MSX::Bind(g_OutputFile) },
+		{ "-t",      "name",   "Data table name (default: use input filename)", MSX::Call([](MSX::CLIArgs& a)
+			{
+				g_TableName = ConvertToAlphaNum(a.Str());
+				if ((g_TableName[0] >= '0') && (g_TableName[0] <= '9'))
+					g_TableName = "g_" + g_TableName;
+			}) },
+		{ "-8b",     "",       "8-bits data size (default)",        MSX::Set(g_Size, DATA_SIZE_8B) },
+		{ "-16b",    "",       "16-bits data size",                 MSX::Set(g_Size, DATA_SIZE_16B) },
+		{ "-32b",    "",       "32-bits data size",                 MSX::Set(g_Size, DATA_SIZE_32B) },
+		{ "-dec",    "",       "Decimal data format",               MSX::Set(g_Format, DATA_FORMAT_DEC) },
+		{ "-hex",    "",       "Hexadecimal data format (default)", MSX::Set(g_Format, DATA_FORMAT_HEXA) },
+		{ "-bin",    "",       "Binary data format",                MSX::Set(g_Format, DATA_FORMAT_BIN) },
+		{ "-c",      "",       "C language data (default)",         MSX::Set(g_Lang, DATA_LANG_C) },
+		{ "-asm",    "",       "Assembler language data",           MSX::Set(g_Lang, DATA_LANG_ASM) },
+		{ "-n",      "X",      "Number of data per line (default: 16)\n(0: means only one line)", MSX::BindRange(g_ValuePerLine, 0, INT32_MAX) },
+		{ "-skip",   "F S",    "Skip binary data from 'F' address to a 'S' size\nCan be invoked multiple times to skip several sections", MSX::Call([](MSX::CLIArgs& a)
+			{
+				SkipData s;
+				a.ReadAll(s.From, s.Size);
+				g_Skip.push_back(s);
+			}) },
+		{ "-ascii",  "",       "Display ASCII code of each line (only for 8-bits data. default: false)", MSX::Flag(g_ASCII) },
+		{ "-ad",     "",       "Display decimal address offset of the first element of each line",     MSX::Set(g_Address, ADDR_DEC) },
+		{ "-ax",     "",       "Display hexadecimal address offset of the first element of each line", MSX::Set(g_Address, ADDR_HEXA) },
+		{ "-pt3",    "",       "Extract PT3 header information and add it as comment (default: false)", MSX::Flag(g_PT3) },
+		{ "-at",     "X",      "Data starting address",                                                 MSX::Bind(g_StartAddr) + MSX::Flag(g_AddStartAddr) },
+		{ "-def",    "",       "Add define before data structure (only for C language. default: false)", MSX::Flag(g_AddDefine) },
+		{ "-size",   "",       "Add size define after data structure (only for C language. default: false)", MSX::Flag(g_AddSize) },
+		{ "-nodeco", "",       "Don't display header decoration (default: false)", MSX::Flag(g_Decoration, false) },
+		{ "-nodate", "",       "Don't display generation date (default: false)",   MSX::Flag(g_Date, false) },
+		{ "-copy",   "[file]", "Add copyright information from text file\n(default: use input filename with .txt extension)", MSX::Call([&bCopyDefault](MSX::CLIArgs& a)
+			{
+				if (a.HasValue())
+					g_CopyFile = a.Str();
+				else
+					bCopyDefault = true;
+			}) },
+		MSX::CLIReturnSize(),
+		MSX::CLIHelp(),
+		MSX::CLIIntegerHelp(),
+	});
 
 	if (!cli.Parse(argc, argv))
 		return cli.GetExitCode();

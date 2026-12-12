@@ -9,27 +9,42 @@
 // under CC-BY-SA license (https://creativecommons.org/licenses/by-sa/2.0/)
 //_____________________________________________________________________________
 //
-// Common command line parser for all MSXtk tools.
+// Common command line parser for all MSXtk tools (data driven).
 //
-// The tool declares its options (names, arguments, description, allowed values)
-// and the parser:
-//  - reads the option arguments through CLIArgs, which reports a missing argument
-//    or an invalid number as an error (never a silent fallback),
-//  - rejects unknown options and unknown values,
-//  - generates the help from the declarations,
-//  - gives the program exit code: 0 on success and 1 on error, or the generated
-//    data size with the -retsize option (see AddReturnSize).
+// The tool describes its command line with a table of entries (help groups and
+// texts, positional arguments, options). Each option is bound to an action that
+// says what to do with its arguments:
+//  - Bind(var...)          read one argument per variable (type deduced from the
+//                          variable; integers are checked against the type range)
+//  - BindRange(var, a, b)  read an integer in the [a:b] range
+//  - BindList(vector)      read one argument and add it to the list
+//  - Set(var, value)       set a variable to a constant (no argument)
+//  - Flag(bool, value)     set a boolean (no argument)
+//  - Choice(var, values)   the argument must be one of the values; set the variable
+//  - ChoiceCall(values, f) the argument must be one of the values; call f(value)
+//  - ChoiceTable(table, f) same with values from a data table; call f(table row)
+//  - Call(f)               special cases: f reads its own arguments
+// Actions can be chained with '+' (ex: Bind(color) + Flag(bUseColor)).
+//
+// The parser reads the arguments through CLIArgs, reports any missing argument,
+// invalid number, unknown option or unknown value as an error (never a silent
+// fallback), generates the help from the table, and gives the program exit code:
+// 0 on success and 1 on error, or the generated data size with -retsize.
 //
 // Usage:
 //	MSX::CLI cli("MSXzip", VERSION, "Binary file compressor for MSX");
 //	cli.SetUsage("MSXzip <inputfile> [options]");
-//	cli.AddPositional("inputfile", "Input file", [&](MSX::CLIArgs& a) { g_Input = a.Str(); });
-//	cli.AddOption("-o", "filename", "Output file", [&](MSX::CLIArgs& a) { g_Output = a.Str(); });
-//	cli.AddOption("-format", "?", "Output format")
-//		.Value("c", "C header", [&](MSX::CLIArgs&) { g_Format = MSX::EXPORT_C; })
-//		.Value("asm", "Assembler", [&](MSX::CLIArgs&) { g_Format = MSX::EXPORT_Asm; });
-//	cli.AddFlag("-nodate", "Don't display generation date", g_Date, false);
-//	cli.AddHelp("-help");
+//	cli.Add({
+//		MSX::CLIGroup("Options:"),
+//		MSX::CLIPositional("inputfile", "Input file", MSX::Bind(g_Input)),
+//		{ "-o",      "filename", "Output file",                   MSX::Bind(g_Output) },
+//		{ "-format", "?",        "Output format",                 MSX::Choice(g_Format, {
+//			{ "c",   MSX::EXPORT_C,   "C header" },
+//			{ "asm", MSX::EXPORT_Asm, "Assembler" } }) },
+//		{ "-nodate", "",         "Don't display generation date", MSX::Flag(g_Date, false) },
+//		MSX::CLIReturnSize(),
+//		MSX::CLIHelp(),
+//	});
 //	if (!cli.Parse(argc, argv))
 //		return cli.GetExitCode();
 //	...
@@ -40,8 +55,9 @@
 // std
 #include <string>
 #include <vector>
-#include <memory>
 #include <functional>
+#include <limits>
+#include <type_traits>
 #include <cstdio>
 #include <cstdint>
 
@@ -54,11 +70,6 @@ namespace MSX {
 
 /// Help text describing the integer formats accepted by ParseInt
 const c8* const CLI_INTEGER_HELP = "All integers can be decimal, hexadecimal (0xFF, $FF, #FF or 0FFh) or binary (0b1010 or 1010b),\nwith an optional K, M or G multiplier (ex: 8K = 8192, 1M = 1048576).";
-
-class CLIArgs;
-
-/// Option handler: reads the option arguments
-typedef std::function<void(CLIArgs&)> CLIHandler;
 
 //=============================================================================
 // Option arguments
@@ -152,6 +163,36 @@ public:
 		return (c8)Int(0, 255);
 	}
 
+	//-------------------------------------------------------------------------
+	// Typed read: the argument format is deduced from the variable type
+
+	/// Read an integer in the range of the variable type
+	template<typename T>
+	typename std::enable_if<std::is_integral<T>::value>::type Read(T& var)
+	{
+		static_assert(sizeof(T) <= 4, "64-bit integers are not supported");
+		var = (T)Int((i64)std::numeric_limits<T>::min(), (i64)std::numeric_limits<T>::max());
+	}
+	/// Read a character (see Char)
+	void Read(c8& var) { var = Char(); }
+	/// Read a floating-point number
+	void Read(f32& var) { var = (f32)Float(); }
+	/// Read a floating-point number
+	void Read(f64& var) { var = Float(); }
+	/// Read a string
+	void Read(std::string& var) { var = Str(); }
+
+	/// Read one argument per variable
+	void ReadAll() {}
+	template<typename T, typename... R>
+	void ReadAll(T& var, R&... others)
+	{
+		Read(var);
+		ReadAll(others...);
+	}
+
+	//-------------------------------------------------------------------------
+
 	/// Add arguments at the end of the command line (ex: parameters file)
 	void Append(const std::vector<std::string>& args) { m_Args.insert(m_Args.end(), args.begin(), args.end()); }
 
@@ -179,73 +220,209 @@ private:
 };
 
 //=============================================================================
-// Option declaration
+// Option values
 //=============================================================================
 
-/// One allowed value of an option (or a help text line in the values list)
+/// One allowed value of an option (or a help text line in the values list if Names is empty)
 struct CLIValue
 {
-	std::vector<std::string> Names;  ///< Value names (aliases)
-	std::string              Args;   ///< Following arguments (help only)
-	std::string              Desc;   ///< Description (help)
-	CLIHandler               Func;   ///< Handler called when the value is selected (can read following arguments)
-	bool                     bText;  ///< Help text line only
-};
+	std::string Names;  ///< Value names; aliases separated by '|' (ex: "c|h")
+	i64         Value;  ///< Value given to the action
+	std::string Desc;   ///< Description (help)
+	std::string Args;   ///< Following arguments, read by the action (help and error messages)
 
-/// One command line option
-class CLIOption
-{
-public:
-	std::vector<std::string> Names;     ///< Option names (aliases); the first one is displayed in the help
-	std::string              Args;      ///< Arguments (help and error messages)
-	std::string              Desc;      ///< Description (help)
-	CLIHandler               Func;      ///< Handler (if the option has no value list)
-	std::vector<CLIValue>    Values;    ///< Allowed values: the first argument must be one of them
-	bool                     bHelp = false;
-
-	/// Add an allowed value. 'names' can contain aliases separated by '|' (ex: "c|h").
-	CLIOption& Value(const std::string& names, const std::string& desc, CLIHandler func = nullptr) { return ValueArgs(names, "", desc, func); }
-
-	/// Add an allowed value followed by other arguments read by 'func'
-	CLIOption& ValueArgs(const std::string& names, const std::string& args, const std::string& desc, CLIHandler func)
+	/// Check if the value matches a name
+	bool Match(const std::string& name) const
 	{
-		Values.push_back({ SplitNames(names), args, desc, func, false });
-		return *this;
-	}
-
-	/// Add a help text line in the values list
-	CLIOption& Text(const std::string& text)
-	{
-		Values.push_back({ {}, "", text, nullptr, true });
-		return *this;
-	}
-
-	/// Find an allowed value (NULL if not found)
-	const CLIValue* FindValue(const std::string& name) const
-	{
-		for (const CLIValue& v : Values)
-			for (const std::string& n : v.Names)
-				if (StrEqual(n.c_str(), name.c_str()))
-					return &v;
-		return NULL;
-	}
-
-	/// Split a name list ("a|b|c")
-	static std::vector<std::string> SplitNames(const std::string& names)
-	{
-		std::vector<std::string> list;
 		size_t start = 0;
-		while (true)
+		while (!Names.empty())
 		{
-			size_t sep = names.find('|', start);
-			list.push_back(names.substr(start, sep - start));
+			size_t sep = Names.find('|', start);
+			if (StrEqual(Names.substr(start, sep - start).c_str(), name.c_str()))
+				return true;
 			if (sep == std::string::npos)
 				break;
 			start = sep + 1;
 		}
-		return list;
+		return false;
 	}
 };
+
+/// List of allowed values
+typedef std::vector<CLIValue> CLIValues;
+
+/// Help text line in a values list
+inline CLIValue CLIValueText(const std::string& text) { return { "", 0, text, "" }; }
+
+//=============================================================================
+// Option actions
+//=============================================================================
+
+/// Handler that reads the option arguments
+typedef std::function<void(CLIArgs&)> CLIHandler;
+
+/// Handler called with the selected value
+typedef std::function<void(const CLIValue&, CLIArgs&)> CLIValueHandler;
+
+/// What to do with an option arguments
+struct CLIAction
+{
+	CLIValues       Values;   ///< Allowed values: the first argument must be one of them (optional)
+	CLIValueHandler OnValue;  ///< Called with the selected value
+	CLIHandler      Func;     ///< Called after the value (if any): reads the other arguments
+};
+
+/// Chain two actions (the second one is called after the first one)
+inline CLIAction operator+(const CLIAction& first, const CLIAction& second)
+{
+	CLIAction act = first;
+	if (!second.Values.empty())
+	{
+		act.Values = second.Values;
+		act.OnValue = second.OnValue;
+	}
+	if (first.Func && second.Func)
+	{
+		CLIHandler f1 = first.Func, f2 = second.Func;
+		act.Func = [f1, f2](CLIArgs& a) { f1(a); if (!a.HasError()) f2(a); };
+	}
+	else if (second.Func)
+		act.Func = second.Func;
+	return act;
+}
+
+/// Call a handler that reads its own arguments (special cases)
+inline CLIAction Call(CLIHandler func)
+{
+	CLIAction act;
+	act.Func = func;
+	return act;
+}
+
+/// Read one argument per variable (the format is deduced from each variable type; see CLIArgs::Read)
+template<typename... T>
+CLIAction Bind(T&... vars)
+{
+	return Call([&vars...](CLIArgs& a) { a.ReadAll(vars...); });
+}
+
+/// Read an integer in the [min:max] range
+template<typename T>
+CLIAction BindRange(T& var, i64 min, i64 max)
+{
+	return Call([&var, min, max](CLIArgs& a) { var = (T)a.Int(min, max); });
+}
+
+/// Read one argument and add it to a list
+template<typename T>
+CLIAction BindList(std::vector<T>& list)
+{
+	return Call([&list](CLIArgs& a)
+	{
+		T var;
+		a.Read(var);
+		if (!a.HasError())
+			list.push_back(var);
+	});
+}
+
+/// Set a variable to a constant value (no argument)
+template<typename T, typename V>
+CLIAction Set(T& var, V value)
+{
+	T val = (T)value;
+	return Call([&var, val](CLIArgs&) { var = val; });
+}
+
+/// Set a boolean (no argument)
+inline CLIAction Flag(bool& var, bool value = true) { return Set(var, value); }
+
+/// The argument must be one of the values: call 'func' with the selected value
+inline CLIAction ChoiceCall(const CLIValues& values, CLIValueHandler func)
+{
+	CLIAction act;
+	act.Values = values;
+	act.OnValue = func;
+	return act;
+}
+
+/// The argument must be one of the values: set the variable to the selected value
+template<typename T>
+CLIAction Choice(T& var, const CLIValues& values)
+{
+	return ChoiceCall(values, [&var](const CLIValue& v, CLIArgs&) { var = (T)v.Value; });
+}
+
+/// The argument must be one of the rows of a data table: call 'func' with the selected row.
+/// Each row must have 'Names' (aliases separated by '|'; NULL for a help text line) and 'Desc' fields.
+template<typename T, size_t N, typename F>
+CLIAction ChoiceTable(const T (&table)[N], F func)
+{
+	CLIValues values;
+	for (size_t i = 0; i < N; ++i)
+		values.push_back(table[i].Names ? CLIValue{ table[i].Names, (i64)i, table[i].Desc, "" } : CLIValueText(table[i].Desc));
+	const T* rows = table;
+	return ChoiceCall(values, [rows, func](const CLIValue& v, CLIArgs& a) { func(rows[v.Value], a); });
+}
+
+//=============================================================================
+// Command line entries
+//=============================================================================
+
+/// Entry type
+enum CLIEntryType : u8
+{
+	CLI_ENTRY_Option,     ///< Option (names starting with '-' or not)
+	CLI_ENTRY_Positional, ///< Positional argument (not starting with '-'), read in declaration order
+	CLI_ENTRY_Group,      ///< Help section title
+	CLI_ENTRY_Text,       ///< Help text (can contain several lines)
+	CLI_ENTRY_Alias,      ///< Hidden alias of an existing option
+	CLI_ENTRY_Help,       ///< Display the help
+	CLI_ENTRY_ReturnSize, ///< -retsize option
+};
+
+/// One entry of the command line table
+struct CLIEntry
+{
+	CLIEntryType Type;
+	std::string  Names;     ///< Option names; aliases separated by '|' (ex: "--palcount|-palcount"). The first one is displayed in the help.
+	std::string  Args;      ///< Arguments (help and error messages)
+	std::string  Desc;      ///< Description (help; '\n' for continuation lines)
+	CLIAction    Action;    ///< What to do with the arguments
+	bool         bRequired; ///< Positional argument is required
+
+	/// Option
+	CLIEntry(const std::string& names, const std::string& args, const std::string& desc, const CLIAction& action = CLIAction())
+		: Type(CLI_ENTRY_Option), Names(names), Args(args), Desc(desc), Action(action), bRequired(false) {}
+
+	/// Other entry types
+	CLIEntry(CLIEntryType type, const std::string& names, const std::string& desc, const CLIAction& action = CLIAction(), bool required = false)
+		: Type(type), Names(names), Desc(desc), Action(action), bRequired(required) {}
+};
+
+/// Table of entries
+typedef std::vector<CLIEntry> CLIEntries;
+
+/// Help section title
+inline CLIEntry CLIGroup(const std::string& title) { return CLIEntry(CLI_ENTRY_Group, "", title); }
+
+/// Help text (can contain several lines)
+inline CLIEntry CLIText(const std::string& text) { return CLIEntry(CLI_ENTRY_Text, "", text); }
+
+/// Help text describing the integer formats
+inline CLIEntry CLIIntegerHelp() { return CLIText(std::string("\n") + CLI_INTEGER_HELP); }
+
+/// Positional argument (not starting with '-'), read in declaration order
+inline CLIEntry CLIPositional(const std::string& name, const std::string& desc, const CLIAction& action, bool required = true) { return CLIEntry(CLI_ENTRY_Positional, name, desc, action, required); }
+
+/// Hidden alias of an option declared before (ex: legacy name)
+inline CLIEntry CLIAlias(const std::string& alias, const std::string& name) { return CLIEntry(CLI_ENTRY_Alias, alias, name); }
+
+/// Help option
+inline CLIEntry CLIHelp(const std::string& names = "-help") { return CLIEntry(CLI_ENTRY_Help, names, "Display this help"); }
+
+/// -retsize option (for the tools that generate data)
+inline CLIEntry CLIReturnSize() { return CLIEntry(CLI_ENTRY_ReturnSize, "-retsize", "Return the generated data size as exit code (-1 on error)\ninstead of 0 on success and 1 on error"); }
 
 //=============================================================================
 // Command line parser
@@ -265,62 +442,29 @@ public:
 	/// Set the width of the option column in the help
 	void SetWidth(u32 width) { m_Width = width; }
 
-	/// Start a new help section
-	void AddGroup(const std::string& title) { m_Items.push_back({ ITEM_Group, title, NULL }); }
-
-	/// Add a help text (can contain several lines)
-	void AddText(const std::string& text) { m_Items.push_back({ ITEM_Text, text, NULL }); }
-
-	/// Add a positional argument (not starting with '-'), read in declaration order
-	void AddPositional(const std::string& name, const std::string& desc, CLIHandler func, bool bRequired = true)
+	/// Add a table of entries
+	void Add(const CLIEntries& entries)
 	{
-		m_Options.push_back(std::unique_ptr<CLIOption>(new CLIOption));
-		CLIOption* opt = m_Options.back().get();
-		opt->Names = { name };
-		opt->Desc = desc;
-		opt->Func = func;
-		m_Positionals.push_back({ opt, bRequired });
-		m_Items.push_back({ ITEM_Option, "", opt });
-	}
-
-	/// Add an option. 'names' can contain aliases separated by '|' (ex: "--palcount|-palcount").
-	/// 'args' describes the arguments read by 'func' (help and error messages).
-	CLIOption& AddOption(const std::string& names, const std::string& args, const std::string& desc, CLIHandler func = nullptr)
-	{
-		m_Options.push_back(std::unique_ptr<CLIOption>(new CLIOption));
-		CLIOption* opt = m_Options.back().get();
-		opt->Names = CLIOption::SplitNames(names);
-		opt->Args = args;
-		opt->Desc = desc;
-		opt->Func = func;
-		m_Items.push_back({ ITEM_Option, "", opt });
-		return *opt;
-	}
-
-	/// Add an option without argument that sets a boolean
-	CLIOption& AddFlag(const std::string& names, const std::string& desc, bool& var, bool value = true)
-	{
-		return AddOption(names, "", desc, [&var, value](CLIArgs&) { var = value; });
-	}
-
-	/// Add an alias to an existing option (not displayed in the help)
-	void AddAlias(const std::string& alias, const std::string& name)
-	{
-		CLIOption* opt = FindOption(name);
-		if (opt)
-			opt->Names.push_back(alias);
-	}
-
-	/// Add the help option
-	void AddHelp(const std::string& names = "-help")
-	{
-		AddOption(names, "", "Display this help").bHelp = true;
-	}
-
-	/// Add the -retsize option (for the tools that generate data)
-	void AddReturnSize()
-	{
-		AddFlag("-retsize", "Return the generated data size as exit code (-1 on error)\ninstead of 0 on success and 1 on error", m_bReturnSize);
+		for (const CLIEntry& e : entries)
+		{
+			if (e.Type == CLI_ENTRY_Alias)
+			{
+				i32 idx = FindOption(e.Desc);
+				if (idx >= 0)
+					m_Entries[idx].Names.push_back(e.Names);
+				continue;
+			}
+			Entry entry;
+			entry.Type = e.Type;
+			entry.Names = SplitNames(e.Names);
+			entry.Args = e.Args;
+			entry.Desc = e.Desc;
+			entry.Action = e.Action;
+			entry.bRequired = e.bRequired;
+			if (e.Type == CLI_ENTRY_ReturnSize)
+				entry.Action = Flag(m_bReturnSize);
+			m_Entries.push_back(entry);
+		}
 	}
 
 	//-------------------------------------------------------------------------
@@ -336,8 +480,8 @@ public:
 		// Help option has priority
 		for (const std::string& a : args)
 		{
-			CLIOption* opt = FindOption(a);
-			if (opt && opt->bHelp)
+			i32 idx = FindOption(a);
+			if ((idx >= 0) && (m_Entries[idx].Type == CLI_ENTRY_Help))
 			{
 				PrintHelp();
 				m_ExitCode = 0;
@@ -352,40 +496,30 @@ public:
 			return Fail();
 		}
 
+		// Positional arguments in declaration order
+		std::vector<const Entry*> positionals;
+		for (const Entry& e : m_Entries)
+			if (e.Type == CLI_ENTRY_Positional)
+				positionals.push_back(&e);
+
 		u32 posIdx = 0;
 		for (u32 i = 0; i < args.size(); ++i)
 		{
-			CLIOption* opt = FindOption(args[i]);
-			if (opt)
+			i32 idx = FindOption(args[i]);
+			if (idx >= 0)
 			{
-				CLIArgs a(args, i, args[i], opt->Args);
-				if (!opt->Values.empty())
-				{
-					std::string name = a.Str();
-					if (!a.HasError())
-					{
-						const CLIValue* val = opt->FindValue(name);
-						if (val == NULL)
-							a.Error(Format("Unknown value '%s' for %s (valid values: %s)", name.c_str(), args[i].c_str(), GetValueList(*opt).c_str()));
-						else if (val->Func)
-						{
-							if (!val->Args.empty())
-								a.SetUsage(name + " " + val->Args);
-							val->Func(a);
-						}
-					}
-				}
-				else if (opt->Func)
-					opt->Func(a);
+				const Entry& opt = m_Entries[idx];
+				CLIArgs a(args, i, args[i], opt.Args);
+				Execute(opt.Action, a);
 				if (a.HasError())
 					return Fail();
 				i = a.GetPos();
 			}
-			else if ((posIdx < m_Positionals.size()) && !args[i].empty() && (args[i][0] != '-'))
+			else if ((posIdx < positionals.size()) && !args[i].empty() && (args[i][0] != '-'))
 			{
-				CLIOption* pos = m_Positionals[posIdx++].Opt;
-				CLIArgs a(args, i - 1, pos->Names[0], "");
-				pos->Func(a);
+				const Entry& pos = *positionals[posIdx++];
+				CLIArgs a(args, i - 1, pos.Names[0], "");
+				Execute(pos.Action, a);
 				if (a.HasError())
 					return Fail();
 			}
@@ -396,11 +530,11 @@ public:
 			}
 		}
 
-		for (u32 i = posIdx; i < m_Positionals.size(); ++i)
+		for (u32 i = posIdx; i < positionals.size(); ++i)
 		{
-			if (m_Positionals[i].bRequired)
+			if (positionals[i]->bRequired)
 			{
-				printf("Error: Missing %s!\n", m_Positionals[i].Opt->Names[0].c_str());
+				printf("Error: Missing %s!\n", positionals[i]->Names[0].c_str());
 				return Fail();
 			}
 		}
@@ -421,96 +555,127 @@ public:
 	//-------------------------------------------------------------------------
 	// Help
 
-	/// Display the help generated from the declarations
+	/// Display the help generated from the entries
 	void PrintHelp() const
 	{
 		printf("%s %s - %s\n", m_Tool.c_str(), m_Version.c_str(), m_Desc.c_str());
 		if (!m_Usage.empty())
 			printf("Usage: %s\n", m_Usage.c_str());
-		for (const Item& it : m_Items)
+		for (const Entry& e : m_Entries)
 		{
-			switch (it.Type)
+			switch (e.Type)
 			{
-			case ITEM_Group:
-				printf("\n%s\n", it.Text.c_str());
+			case CLI_ENTRY_Group:
+				printf("\n%s\n", e.Desc.c_str());
 				break;
-			case ITEM_Text:
-				printf("%s\n", it.Text.c_str());
+			case CLI_ENTRY_Text:
+				printf("%s\n", e.Desc.c_str());
 				break;
-			case ITEM_Option:
-			{
-				const CLIOption& opt = *it.Opt;
-				PrintLine(1, m_Width, opt.Args.empty() ? opt.Names[0] : opt.Names[0] + " " + opt.Args, opt.Desc);
-				for (const CLIValue& v : opt.Values)
+			default:
+				PrintLine(1, m_Width, e.Args.empty() ? e.Names[0] : e.Names[0] + " " + e.Args, e.Desc);
+				for (const CLIValue& v : e.Action.Values)
 				{
-					if (v.bText)
+					if (v.Names.empty())
 						printf("%*s%s\n", 3, "", v.Desc.c_str());
 					else
-					{
-						std::string name = v.Names[0];
-						for (u32 i = 1; i < v.Names.size(); ++i)
-							name += "|" + v.Names[i];
-						if (!v.Args.empty())
-							name += " " + v.Args;
-						PrintLine(4, m_Width - 2, name, v.Desc);
-					}
+						PrintLine(4, m_Width - 2, v.Args.empty() ? v.Names : v.Names + " " + v.Args, v.Desc);
 				}
 				break;
-			}
 			}
 		}
 	}
 
 private:
-	enum ItemType : u8 { ITEM_Group, ITEM_Text, ITEM_Option };
-	struct Item
+	/// Parsed entry
+	struct Entry
 	{
-		ItemType    Type;
-		std::string Text;
-		CLIOption*  Opt;
-	};
-	struct Positional
-	{
-		CLIOption* Opt;
-		bool       bRequired;
+		CLIEntryType             Type;
+		std::vector<std::string> Names;
+		std::string              Args;
+		std::string              Desc;
+		CLIAction                Action;
+		bool                     bRequired;
 	};
 
-	std::string                             m_Tool;
-	std::string                             m_Version;
-	std::string                             m_Desc;
-	std::string                             m_Usage;
-	u32                                     m_Width = 16;
-	std::vector<std::unique_ptr<CLIOption>> m_Options;
-	std::vector<Positional>                 m_Positionals;
-	std::vector<Item>                       m_Items;
-	bool                                    m_bReturnSize = false;
-	i32                                     m_ExitCode = 1;
+	std::string        m_Tool;
+	std::string        m_Version;
+	std::string        m_Desc;
+	std::string        m_Usage;
+	u32                m_Width = 16;
+	std::vector<Entry> m_Entries;
+	bool               m_bReturnSize = false;
+	i32                m_ExitCode = 1;
 
-	/// Find an option from one of its names (positional arguments excluded)
-	CLIOption* FindOption(const std::string& name) const
+	/// Execute an option action: select the value (if any), then call the handler
+	static void Execute(const CLIAction& act, CLIArgs& a)
 	{
-		for (const std::unique_ptr<CLIOption>& opt : m_Options)
+		if (!act.Values.empty())
 		{
-			bool bPositional = false;
-			for (const Positional& p : m_Positionals)
-				if (p.Opt == opt.get())
-					bPositional = true;
-			if (bPositional)
-				continue;
-			for (const std::string& n : opt->Names)
-				if (StrEqual(n.c_str(), name.c_str()))
-					return opt.get();
+			std::string name = a.Str();
+			if (a.HasError())
+				return;
+			const CLIValue* val = NULL;
+			for (const CLIValue& v : act.Values)
+				if (v.Match(name))
+				{
+					val = &v;
+					break;
+				}
+			if (val == NULL)
+			{
+				a.Error(Format("Unknown value '%s' for %s (valid values: %s)", name.c_str(), a.GetOption().c_str(), GetValueList(act.Values).c_str()));
+				return;
+			}
+			if (!val->Args.empty())
+				a.SetUsage(name + " " + val->Args);
+			if (act.OnValue)
+				act.OnValue(*val, a);
+			if (a.HasError())
+				return;
 		}
-		return NULL;
+		if (act.Func)
+			act.Func(a);
 	}
 
-	/// List of the allowed values of an option
-	static std::string GetValueList(const CLIOption& opt)
+	/// Find an option from one of its names (positional arguments, groups and texts excluded). Return -1 if not found.
+	i32 FindOption(const std::string& name) const
+	{
+		for (u32 i = 0; i < m_Entries.size(); ++i)
+		{
+			const Entry& e = m_Entries[i];
+			if ((e.Type == CLI_ENTRY_Positional) || (e.Type == CLI_ENTRY_Group) || (e.Type == CLI_ENTRY_Text))
+				continue;
+			for (const std::string& n : e.Names)
+				if (StrEqual(n.c_str(), name.c_str()))
+					return (i32)i;
+		}
+		return -1;
+	}
+
+	/// Split a name list ("a|b|c")
+	static std::vector<std::string> SplitNames(const std::string& names)
+	{
+		std::vector<std::string> list;
+		size_t start = 0;
+		while (true)
+		{
+			size_t sep = names.find('|', start);
+			list.push_back(names.substr(start, sep - start));
+			if (sep == std::string::npos)
+				break;
+			start = sep + 1;
+		}
+		return list;
+	}
+
+	/// List of the allowed values
+	static std::string GetValueList(const CLIValues& values)
 	{
 		std::string list;
-		for (const CLIValue& v : opt.Values)
-			for (const std::string& n : v.Names)
-				list += (list.empty() ? "" : ", ") + n;
+		for (const CLIValue& v : values)
+			for (const std::string& n : SplitNames(v.Names))
+				if (!n.empty())
+					list += (list.empty() ? "" : ", ") + n;
 		return list;
 	}
 

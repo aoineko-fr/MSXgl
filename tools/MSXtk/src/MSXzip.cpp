@@ -94,42 +94,43 @@ int main(int argc, const char* argv[])
 	cli.SetUsage("MSXzip <inputfile> [options]");
 	cli.SetWidth(15);
 
-	cli.AddGroup("Base options:");
-	cli.AddPositional("inputfile", "Input file", [](MSX::CLIArgs& a) { g_InputFile.Filename = a.Str(); });
-	cli.AddOption("-o", "filename", "Filename of the output file (default: use input filename with .h/.asm/.bin extension)", [](MSX::CLIArgs& a) { g_OutputFile = a.Str(); });
-	cli.AddOption("-t", "name", "Data table name (default: use input filename)", [](MSX::CLIArgs& a) { g_TableName = a.Str(); });
-	cli.AddOption("-c", "", "C data format (default)", [](MSX::CLIArgs&) { g_Format = MSX::EXPORT_C; });
-	cli.AddOption("-asm", "", "Assembler data format", [](MSX::CLIArgs&) { g_Format = MSX::EXPORT_Asm; });
-	cli.AddOption("-bin", "", "Binary data format", [](MSX::CLIArgs&) { g_Format = MSX::EXPORT_Bin; });
-	cli.AddOption("-basic", "", "MSX-BASIC data format", [](MSX::CLIArgs&) { g_Format = MSX::EXPORT_BASIC; });
-	cli.AddFlag("-nodeco", "Don't display ASCII-art decoration", g_Decoration, false);
-	cli.AddFlag("-nodate", "Don't display generation date", g_Date, false);
-	cli.AddReturnSize();
-	cli.AddHelp("-help");
+	cli.Add({
+		MSX::CLIGroup("Base options:"),
+		MSX::CLIPositional("inputfile", "Input file", MSX::Bind(g_InputFile.Filename)),
+		{ "-o",      "filename", "Filename of the output file (default: use input filename with .h/.asm/.bin extension)", MSX::Bind(g_OutputFile) },
+		{ "-t",      "name",     "Data table name (default: use input filename)", MSX::Bind(g_TableName) },
+		{ "-c",      "",         "C data format (default)",            MSX::Set(g_Format, MSX::EXPORT_C) },
+		{ "-asm",    "",         "Assembler data format",              MSX::Set(g_Format, MSX::EXPORT_Asm) },
+		{ "-bin",    "",         "Binary data format",                 MSX::Set(g_Format, MSX::EXPORT_Bin) },
+		{ "-basic",  "",         "MSX-BASIC data format",              MSX::Set(g_Format, MSX::EXPORT_BASIC) },
+		{ "-nodeco", "",         "Don't display ASCII-art decoration", MSX::Flag(g_Decoration, false) },
+		{ "-nodate", "",         "Don't display generation date",      MSX::Flag(g_Date, false) },
+		MSX::CLIReturnSize(),
+		MSX::CLIHelp(),
 
-	cli.AddGroup("Compressors:");
-	cli.AddOption("-nocomp|-no", "", "No compression (default)", [](MSX::CLIArgs&) { g_Packer = NULL; g_lVGM = false; });
+		MSX::CLIGroup("Compressors:"),
+		{ "-nocomp|-no", "", "No compression (default)", MSX::Set(g_Packer, (MSX::Packer*)NULL) + MSX::Flag(g_lVGM, false) },
+	});
 	for (const std::unique_ptr<MSX::Packer>& p : MSX::GetPackers())
-	{
-		MSX::Packer* packer = p.get();
-		cli.AddOption(std::string("-") + packer->GetName(), "", MSX::Format("%s (unpack: %s)", packer->GetDesc(), packer->GetUnpacker()), [packer](MSX::CLIArgs&) { g_Packer = packer; g_lVGM = false; });
-	}
-	MSX::AddPackersOptions(cli);
-	cli.AddAlias("-def", "--def"); // Legacy RLEp options
-	cli.AddAlias("-incdef", "--incdef");
-	cli.AddAlias("-inczero", "--inczero");
+		cli.Add({ { std::string("-") + p->GetName(), "", MSX::Format("%s (unpack: %s)", p->GetDesc(), p->GetUnpacker()), MSX::Set(g_Packer, p.get()) + MSX::Flag(g_lVGM, false) } });
+	cli.Add(MSX::GetPackersOptions());
+	cli.Add({
+		MSX::CLIAlias("-def", "--def"), // Legacy RLEp options
+		MSX::CLIAlias("-incdef", "--incdef"),
+		MSX::CLIAlias("-inczero", "--inczero"),
 
-	cli.AddGroup("lVGM options:");
-	cli.AddOption("-lVGM|-ayVGM", "", "VGM to lVGM convertor", [](MSX::CLIArgs&) { g_Packer = NULL; g_lVGM = true; });
-	cli.AddOption("--freq|-freq", "?", "Synchronization frequency")
-		.Value("50", "50 Hz", [](MSX::CLIArgs&) { g_lVGM_Frequency = LVGM_FREQ_50HZ; })
-		.Value("60", "60 Hz (default)", [](MSX::CLIArgs&) { g_lVGM_Frequency = LVGM_FREQ_60HZ; });
-	cli.AddFlag("--nohead", "Don't include header", g_lVGM_AddHeader, false);
-	cli.AddOption("--reorder", "", "Reorder register writes", [](MSX::CLIArgs&) { g_lVGM_Simplify = LVGM_SIMPLIFY_ORDER; });
-	cli.AddOption("--simplify", "", "Reorder register writes and remove duplicate", [](MSX::CLIArgs&) { g_lVGM_Simplify = LVGM_SIMPLIFY_DUPLICATE; });
-	cli.AddOption("--split", "X", "Split data in X bytes chunk", [](MSX::CLIArgs& a) { g_lVGM_Split = a.UInt(); });
-	cli.AddFlag("--noreplay", "Don't use replay opcode (FB)", g_lVGM_Replay, false);
-	cli.AddText(std::string("\n") + MSX::CLI_INTEGER_HELP);
+		MSX::CLIGroup("lVGM options:"),
+		{ "-lVGM|-ayVGM", "",  "VGM to lVGM convertor", MSX::Set(g_Packer, (MSX::Packer*)NULL) + MSX::Flag(g_lVGM, true) },
+		{ "--freq|-freq", "?", "Synchronization frequency", MSX::Choice(g_lVGM_Frequency, {
+			{ "50", LVGM_FREQ_50HZ, "50 Hz" },
+			{ "60", LVGM_FREQ_60HZ, "60 Hz (default)" } }) },
+		{ "--nohead",     "",  "Don't include header",                         MSX::Flag(g_lVGM_AddHeader, false) },
+		{ "--reorder",    "",  "Reorder register writes",                      MSX::Set(g_lVGM_Simplify, LVGM_SIMPLIFY_ORDER) },
+		{ "--simplify",   "",  "Reorder register writes and remove duplicate", MSX::Set(g_lVGM_Simplify, LVGM_SIMPLIFY_DUPLICATE) },
+		{ "--split",      "X", "Split data in X bytes chunk",                  MSX::Bind(g_lVGM_Split) },
+		{ "--noreplay",   "",  "Don't use replay opcode (FB)",                 MSX::Flag(g_lVGM_Replay, false) },
+		MSX::CLIIntegerHelp(),
+	});
 
 	if (!cli.Parse(argc, argv))
 		return cli.GetExitCode();

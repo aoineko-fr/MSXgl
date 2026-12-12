@@ -1393,8 +1393,8 @@ public:
 	//-------------------------------------------------------------------------
 	// Options
 
-	/// Add the compressor command line options (with their help section) to a command line parser
-	virtual void AddOptions(CLI& cli) {}
+	/// Get the compressor command line options (with their help section)
+	virtual CLIEntries GetOptions() { return CLIEntries(); }
 	/// Check the options consistency. Return an error message (empty if options are valid).
 	virtual std::string CheckOptions() const { return ""; }
 	/// Get the data format information of the last packed data (to be written in the file header)
@@ -1454,20 +1454,22 @@ public:
 	const c8* GetDesc() const override { return "RLEp (pattern based run-length encoding)"; }
 	const c8* GetUnpacker() const override { return "RLEp_UnpackToRAM"; }
 
-	void AddOptions(CLI& cli) override
+	CLIEntries GetOptions() override
 	{
-		cli.AddGroup("RLEp options:");
-		cli.AddOption("--def", "auto|X", "Default value for type 0 chunk (default: 0)", [this](CLIArgs& a)
-		{
-			DefaultAuto = StrEqual(a.Peek().c_str(), "auto");
-			if (DefaultAuto)
-				a.Str();
-			else
-				Default = (u8)a.UInt(255);
-		});
-		cli.AddFlag("--incdef", "Include default value (as first data)", IncludeDefault);
-		cli.AddFlag("--inczero", ZeroTerminator ? "Include 0 terminator (as last data; default)" : "Include 0 terminator (as last data)", ZeroTerminator, true);
-		cli.AddFlag("--nozero", ZeroTerminator ? "Don't include 0 terminator" : "Don't include 0 terminator (default)", ZeroTerminator, false);
+		return {
+			CLIGroup("RLEp options:"),
+			{ "--def",     "auto|X", "Default value for type 0 chunk (default: 0)", Call([this](CLIArgs& a)
+				{
+					DefaultAuto = StrEqual(a.Peek().c_str(), "auto");
+					if (DefaultAuto)
+						a.Str();
+					else
+						a.Read(Default);
+				}) },
+			{ "--incdef",  "", "Include default value (as first data)", Flag(IncludeDefault) },
+			{ "--inczero", "", ZeroTerminator ? "Include 0 terminator (as last data; default)" : "Include 0 terminator (as last data)", Flag(ZeroTerminator, true) },
+			{ "--nozero",  "", ZeroTerminator ? "Don't include 0 terminator" : "Don't include 0 terminator (default)", Flag(ZeroTerminator, false) },
+		};
 	}
 
 	std::string CheckOptions() const override
@@ -1509,10 +1511,12 @@ public:
 	const c8* GetDesc() const override { return "Pletter v0.5c1 by XL2S Entertainment"; }
 	const c8* GetUnpacker() const override { return "Pletter_UnpackToRAM/VRAM"; }
 
-	void AddOptions(CLI& cli) override
+	CLIEntries GetOptions() override
 	{
-		cli.AddGroup("Pletter options:");
-		cli.AddFlag("--incsize", "Include unpacked size (as first 2 bytes)", IncludeSize);
+		return {
+			CLIGroup("Pletter options:"),
+			{ "--incsize", "", "Include unpacked size (as first 2 bytes)", Flag(IncludeSize) },
+		};
 	}
 
 	void GetInfo(std::vector<std::string>& info) const override
@@ -1568,10 +1572,12 @@ public:
 	const c8* GetDesc() const override { return "ZX0 by Einar Saukas & Urusergi"; }
 	const c8* GetUnpacker() const override { return "ZX0_UnpackToRAM"; }
 
-	void AddOptions(CLI& cli) override
+	CLIEntries GetOptions() override
 	{
-		cli.AddGroup("ZX0 options:");
-		cli.AddFlag("--quick", "Limit offsets to 2176 bytes (faster compression, bigger data)", Quick);
+		return {
+			CLIGroup("ZX0 options:"),
+			{ "--quick", "", "Limit offsets to 2176 bytes (faster compression, bigger data)", Flag(Quick) },
+		};
 	}
 
 protected:
@@ -1644,11 +1650,16 @@ inline Packer* FindPacker(const std::string& name)
 /// Check if a compressor is a generic one (handled by a Packer)
 inline bool IsGenericCompressor(Compressor comp) { return GetPacker(comp) != NULL; }
 
-/// Add the command line options of all the tool packers to a command line parser
-inline void AddPackersOptions(CLI& cli)
+/// Get the command line options of all the tool packers
+inline CLIEntries GetPackersOptions()
 {
+	CLIEntries entries;
 	for (const std::unique_ptr<Packer>& p : GetPackers())
-		p->AddOptions(cli);
+	{
+		CLIEntries opt = p->GetOptions();
+		entries.insert(entries.end(), opt.begin(), opt.end());
+	}
+	return entries;
 }
 
 } // namespace MSX

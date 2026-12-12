@@ -535,6 +535,88 @@ void ExportProjection(const f64* p)
 //	printf("\n/* Error: Unknown table type \'%s\'! */\n", argv[argIndex]);
 //}
 
+//=============================================================================
+// T A B L E S   L I S T
+//=============================================================================
+
+// Table generator type
+enum TABLE_KIND : u8
+{
+	TABLE_SIMPLE,     // ExportTable(Op)
+	TABLE_DOUBLE,     // ExportTableDouble(Op)
+	TABLE_PROJECTION, // ExportProjection(Args)
+};
+
+// Table available from the command line
+struct MathTable
+{
+	const c8*  Name;   // Command line name
+	const c8*  Args;   // Floating-point arguments (help)
+	const c8*  Desc;   // Description (help)
+	TABLE_KIND Kind;   // Generator
+	i32        Op;     // Operator (OPERATOR_SIMPLE or OPERATOR_DOUBLE)
+	u8         ArgNum; // Number of floating-point arguments (simple tables: A and B)
+};
+
+// Tables list
+const MathTable g_MathTables[] =
+{
+	{ "sin",    "",      "Sinus table [0:Pi*2]",                                               TABLE_SIMPLE,     OP_SINUS,      0 },
+	{ "cos",    "",      "Cosinus table [0:Pi*2]",                                             TABLE_SIMPLE,     OP_COSINUS,    0 },
+	{ "sincos", "",      "Combined sinus and cosinus table [0:Pi*2]",                          TABLE_SIMPLE,     OP_SINCOS,     0 },
+	{ "tan",    "",      "Tangente table [-Pi/2:Pi/2]",                                        TABLE_SIMPLE,     OP_TANGENT,    0 },
+	{ "cot",    "",      "Cotangente table [-Pi/2:Pi/2]",                                      TABLE_SIMPLE,     OP_COTANGENT,  0 },
+	{ "asin",   "",      "Arc-sinus table [-1:1]",                                             TABLE_SIMPLE,     OP_ARCSIN,     0 },
+	{ "acos",   "",      "Arc-cosinus table [-1:1]",                                           TABLE_SIMPLE,     OP_ARCCOS,     0 },
+	{ "atan",   "",      "Arc-tangente table [-num:num]",                                      TABLE_SIMPLE,     OP_ARCTAN,     0 },
+	{ "sq",     "",      "Square table [0:1]",                                                 TABLE_SIMPLE,     OP_SQUARE,     0 },
+	{ "sqrt",   "",      "Square-root table [0:num]",                                          TABLE_SIMPLE,     OP_SQUAREROOT, 0 },
+	{ "pow",    "A",     "Power of A [0:num]",                                                 TABLE_SIMPLE,     OP_POWER,      1 },
+	{ "exp",    "",      "Exponential",                                                        TABLE_SIMPLE,     OP_EXP,        0 },
+	{ "log",    "",      "Natural logarithm (to the base e)",                                  TABLE_SIMPLE,     OP_LOG,        0 },
+	{ "log10",  "",      "Common logarithm (to the base 10)",                                  TABLE_SIMPLE,     OP_LOG10,      0 },
+	{ "hdx",    "",      "Hypotenuse length when dX=1 [0:Pi*2]",                               TABLE_SIMPLE,     OP_HYPO_DX,    0 },
+	{ "hdy",    "",      "Hypotenuse length when dY=1 [0:Pi*2]",                               TABLE_SIMPLE,     OP_HYPO_DY,    0 },
+#if (PROJ_FOCUS)
+	{ "proj",   "F",     "3d projection table (F: focal)",                                     TABLE_PROJECTION, 0,             1 },
+#else
+	{ "proj",   "N F P", "3d projection table (N/F: near/far scale, P: power)",                TABLE_PROJECTION, 0,             3 },
+#endif
+	{ "map",    "A B",   "Map [0:num[ values to [A:B] space",                                  TABLE_SIMPLE,     OP_MAP,        2 },
+	{ "muls",   "",      "Full 8-bit signed integer multiplication table (bytes should be 2)", TABLE_DOUBLE,     OP_MULS,       0 },
+	{ "mulu",   "",      "Full 8-bit unsigned integer multiplication table (bytes should be 2)", TABLE_DOUBLE,   OP_MULU,       0 },
+	{ "divs",   "",      "Full 8-bit signed integer division table",                           TABLE_DOUBLE,     OP_DIVS,       0 },
+	{ "divu",   "",      "Full 8-bit unsigned integer division table",                         TABLE_DOUBLE,     OP_DIVU,       0 },
+};
+
+// Table to generate (with its arguments)
+struct MathRequest
+{
+	const MathTable* Table;
+	f64              Args[3];
+};
+
+// Generate a table
+void ExportRequest(const MathRequest& req)
+{
+	switch (req.Table->Kind)
+	{
+	case TABLE_SIMPLE:
+		if (req.Table->ArgNum >= 1)
+			A = req.Args[0];
+		if (req.Table->ArgNum >= 2)
+			B = req.Args[1];
+		ExportTable((OPERATOR_SIMPLE)req.Table->Op);
+		break;
+	case TABLE_DOUBLE:
+		ExportTableDouble((OPERATOR_DOUBLE)req.Table->Op);
+		break;
+	case TABLE_PROJECTION:
+		ExportProjection(req.Args);
+		break;
+	}
+}
+
 //const c8* ARGV[] = { "", "-num", "512", "-Bytes", "2",  "-Shift", "6","equa", "0", "1", "1", "-0.001953125", "1.5" };
 //const c8* ARGV[] = { "", "-num", "16", "-Bytes", "1",  "-Shift", "0","map", "0", "100" };
 //const c8* ARGV[] = { "", "-o", "../testcases/sin.h", "-Shift", "12", "sin", "cos", "tan", "sq", "sqrt", "exp" };
@@ -559,86 +641,59 @@ int main(int argc, const c8* argv[])
 	conf.Address = MSX::ADDRESS_INVALID;
 
 	// Tables are generated after the parsing, once all the options are known
-	std::vector<std::function<void()>> tables;
+	std::vector<MathRequest> requests;
 
 	MSX::CLI cli("MSXmath", VERSION, "Mathematics table generator");
 	cli.SetUsage("MSXmath [options] [tables]");
 	cli.SetWidth(16);
 
-	cli.AddGroup("Options:");
-	cli.AddOption("-o", "filename", "Filename of the output file", [](MSX::CLIArgs& a) { OutputFile = a.Str(); });
-	cli.AddOption("-num", "N", "Entries Number (Precision. Default=128)", [](MSX::CLIArgs& a) { Number = (i16)a.Int(1, INT16_MAX); });
-	cli.AddOption("-shift", "S", "Shift value (Fixed-point position. Default=0)", [](MSX::CLIArgs& a) { Shift = (u8)a.UInt(UINT8_MAX); });
-	cli.AddOption("-bytes", "B", "Bytes Number (Default=2)")
-		.Value("1", "8 bits",  [](MSX::CLIArgs&) { Bytes = 1; DataSize = MSX::DATASIZE_8bits; })
-		.Value("2", "16 bits", [](MSX::CLIArgs&) { Bytes = 2; DataSize = MSX::DATASIZE_16bits; })
-		.Value("4", "32 bits", [](MSX::CLIArgs&) { Bytes = 4; DataSize = MSX::DATASIZE_32bits; });
-	cli.AddOption("-prefix", "str", "Table name prefix (0: Disable. Default=g_)", [](MSX::CLIArgs& a)
-		{
-			Prefix = a.Str();
-			if (Prefix == "0")
-				Prefix.clear();
-		});
-	cli.AddOption("-format", "?", "Output file format")
-		.Value("auto", "Auto-detected using output file extension (default)", [](MSX::CLIArgs&) { OutputFormat = MSX::EXPORT_None; })
-		.Value("c", "C header file format", [](MSX::CLIArgs&) { OutputFormat = MSX::EXPORT_C; })
-		.Value("asm", "Assembler file format", [](MSX::CLIArgs&) { OutputFormat = MSX::EXPORT_Asm; })
-		.Value("bin", "Raw binary data file", [](MSX::CLIArgs&) { OutputFormat = MSX::EXPORT_Bin; })
-		.Value("basic", "MSX-BASIC file format", [](MSX::CLIArgs&) { OutputFormat = MSX::EXPORT_BASIC; });
-	cli.AddOption("-at", "X", "Data base address", [&conf](MSX::CLIArgs& a) { conf.Address = a.UInt(); });
-	cli.AddFlag("-nodeco", "Don't display ASCII-art decoration", bDecoration, false);
-	cli.AddFlag("-nodate", "Don't display generation date", bDate, false);
-	cli.AddReturnSize();
-	cli.AddHelp("-help");
-
-	cli.AddGroup("Tables:");
-	cli.AddOption("sin", "", "Sinus table [0:Pi*2]", [&tables](MSX::CLIArgs&) { tables.push_back([]() { ExportTable(OP_SINUS); }); });
-	cli.AddOption("cos", "", "Cosinus table [0:Pi*2]", [&tables](MSX::CLIArgs&) { tables.push_back([]() { ExportTable(OP_COSINUS); }); });
-	cli.AddOption("sincos", "", "Combined sinus and cosinus table [0:Pi*2]", [&tables](MSX::CLIArgs&) { tables.push_back([]() { ExportTable(OP_SINCOS); }); });
-	cli.AddOption("tan", "", "Tangente table [-Pi/2:Pi/2]", [&tables](MSX::CLIArgs&) { tables.push_back([]() { ExportTable(OP_TANGENT); }); });
-	cli.AddOption("cot", "", "Cotangente table [-Pi/2:Pi/2]", [&tables](MSX::CLIArgs&) { tables.push_back([]() { ExportTable(OP_COTANGENT); }); });
-	cli.AddOption("asin", "", "Arc-sinus table [-1:1]", [&tables](MSX::CLIArgs&) { tables.push_back([]() { ExportTable(OP_ARCSIN); }); });
-	cli.AddOption("acos", "", "Arc-cosinus table [-1:1]", [&tables](MSX::CLIArgs&) { tables.push_back([]() { ExportTable(OP_ARCCOS); }); });
-	cli.AddOption("atan", "", "Arc-tangente table [-num:num]", [&tables](MSX::CLIArgs&) { tables.push_back([]() { ExportTable(OP_ARCTAN); }); });
-	cli.AddOption("sq", "", "Square table [0:1]", [&tables](MSX::CLIArgs&) { tables.push_back([]() { ExportTable(OP_SQUARE); }); });
-	cli.AddOption("sqrt", "", "Square-root table [0:num]", [&tables](MSX::CLIArgs&) { tables.push_back([]() { ExportTable(OP_SQUAREROOT); }); });
-	cli.AddOption("pow", "A", "Power of A [0:num]", [&tables](MSX::CLIArgs& a)
-		{
-			f64 a0 = a.Float();
-			tables.push_back([a0]() { A = a0; ExportTable(OP_POWER); });
-		});
-	cli.AddOption("exp", "", "Exponential", [&tables](MSX::CLIArgs&) { tables.push_back([]() { ExportTable(OP_EXP); }); });
-	cli.AddOption("log", "", "Natural logarithm (to the base e)", [&tables](MSX::CLIArgs&) { tables.push_back([]() { ExportTable(OP_LOG); }); });
-	cli.AddOption("log10", "", "Common logarithm (to the base 10)", [&tables](MSX::CLIArgs&) { tables.push_back([]() { ExportTable(OP_LOG10); }); });
-	cli.AddOption("hdx", "", "Hypotenuse length when dX=1 [0:Pi*2]", [&tables](MSX::CLIArgs&) { tables.push_back([]() { ExportTable(OP_HYPO_DX); }); });
-	cli.AddOption("hdy", "", "Hypotenuse length when dY=1 [0:Pi*2]", [&tables](MSX::CLIArgs&) { tables.push_back([]() { ExportTable(OP_HYPO_DY); }); });
-#if (PROJ_FOCUS)
-	cli.AddOption("proj", "F", "3d projection table (F: focal)", [&tables](MSX::CLIArgs& a)
-		{
-			std::vector<f64> p = { a.Float() };
-			tables.push_back([p]() { ExportProjection(p.data()); });
-		});
-#else
-	cli.AddOption("proj", "N F P", "3d projection table (N/F: near/far scale, P: power)", [&tables](MSX::CLIArgs& a)
-		{
-			std::vector<f64> p = { a.Float(), a.Float(), a.Float() };
-			tables.push_back([p]() { ExportProjection(p.data()); });
-		});
-#endif
-	cli.AddOption("map", "A B", "Map [0:num[ values to [A:B] space", [&tables](MSX::CLIArgs& a)
-		{
-			f64 a0 = a.Float();
-			f64 b0 = a.Float();
-			tables.push_back([a0, b0]() { A = a0; B = b0; ExportTable(OP_MAP); });
-		});
-	cli.AddOption("muls", "", "Full 8-bit signed integer multiplication table (bytes should be 2)", [&tables](MSX::CLIArgs&) { tables.push_back([]() { ExportTableDouble(OP_MULS); }); });
-	cli.AddOption("mulu", "", "Full 8-bit unsigned integer multiplication table (bytes should be 2)", [&tables](MSX::CLIArgs&) { tables.push_back([]() { ExportTableDouble(OP_MULU); }); });
-	cli.AddOption("divs", "", "Full 8-bit signed integer division table", [&tables](MSX::CLIArgs&) { tables.push_back([]() { ExportTableDouble(OP_DIVS); }); });
-	cli.AddOption("divu", "", "Full 8-bit unsigned integer division table", [&tables](MSX::CLIArgs&) { tables.push_back([]() { ExportTableDouble(OP_DIVU); }); });
-	cli.AddText(std::string("\n") + MSX::CLI_INTEGER_HELP);
+	cli.Add({
+		MSX::CLIGroup("Options:"),
+		{ "-o",      "filename", "Filename of the output file",                   MSX::Bind(OutputFile) },
+		{ "-num",    "N",        "Entries Number (Precision. Default=128)",       MSX::BindRange(Number, 1, INT16_MAX) },
+		{ "-shift",  "S",        "Shift value (Fixed-point position. Default=0)", MSX::Bind(Shift) },
+		{ "-bytes",  "B",        "Bytes Number (Default=2)", MSX::Choice(Bytes, {
+			{ "1", 1, "8 bits" },
+			{ "2", 2, "16 bits" },
+			{ "4", 4, "32 bits" } }) },
+		{ "-prefix", "str",      "Table name prefix (0: Disable. Default=g_)",    MSX::Bind(Prefix) },
+		{ "-format", "?",        "Output file format", MSX::Choice(OutputFormat, {
+			{ "auto",  MSX::EXPORT_None,  "Auto-detected using output file extension (default)" },
+			{ "c",     MSX::EXPORT_C,     "C header file format" },
+			{ "asm",   MSX::EXPORT_Asm,   "Assembler file format" },
+			{ "bin",   MSX::EXPORT_Bin,   "Raw binary data file" },
+			{ "basic", MSX::EXPORT_BASIC, "MSX-BASIC file format" } }) },
+		{ "-at",     "X",        "Data base address",                             MSX::Bind(conf.Address) },
+		{ "-nodeco", "",         "Don't display ASCII-art decoration",            MSX::Flag(bDecoration, false) },
+		{ "-nodate", "",         "Don't display generation date",                 MSX::Flag(bDate, false) },
+		MSX::CLIReturnSize(),
+		MSX::CLIHelp(),
+		MSX::CLIGroup("Tables:"),
+	});
+	for (const MathTable& t : g_MathTables)
+	{
+		const MathTable* table = &t;
+		cli.Add({ { t.Name, t.Args, t.Desc, MSX::Call([&requests, table](MSX::CLIArgs& a)
+			{
+				MathRequest req = { table, { 0, 0, 0 } };
+				for (u8 i = 0; i < table->ArgNum; ++i)
+					req.Args[i] = a.Float();
+				requests.push_back(req);
+			}) } });
+	}
+	cli.Add({ MSX::CLIIntegerHelp() });
 
 	if (!cli.Parse(argc, argv))
 		return cli.GetExitCode();
+
+	if (Prefix == "0")
+		Prefix.clear();
+	switch (Bytes)
+	{
+	case 1: DataSize = MSX::DATASIZE_8bits; break;
+	case 2: DataSize = MSX::DATASIZE_16bits; break;
+	case 4: DataSize = MSX::DATASIZE_32bits; break;
+	}
 
 	if (OutputFile.empty())
 	{
@@ -669,8 +724,8 @@ int main(int argc, const c8* argv[])
 	Exporter->Header.Params.push_back(MSX::Format("Entries=%d, Bytes=%d (%i-bits), Shift=%d (Q%i.%i)", Number, Bytes, Bytes * 8, Shift, Bytes * 8 - Shift, Shift));
 
 	// Create tables
-	for (auto& table : tables)
-		table();
+	for (const MathRequest& req : requests)
+		ExportRequest(req);
 
 	u32 size = Exporter->GetTotalSize();
 	Exporter->AddComment(MSX::Format("Size: %d bytes", size));

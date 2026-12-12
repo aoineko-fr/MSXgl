@@ -19,6 +19,7 @@
 #include <cstdarg>
 #include <string.h>
 #include <locale>
+#include <memory>
 
 #define BUFFER_SIZE 1024
 

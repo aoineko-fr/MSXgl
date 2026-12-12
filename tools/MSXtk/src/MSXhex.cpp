@@ -488,52 +488,54 @@ int main(int argc, const char* argv[])
 	cli.SetUsage("msxhex <inputfile> [options]");
 	cli.SetWidth(23);
 
-	cli.AddGroup("Options:");
-	cli.AddPositional("inputfile", "Input Intel HEX file", [](MSX::CLIArgs& a) { g_InputFile = a.Str(); });
-	cli.AddOption("-o", "<filename>", "Output filename (default: use input filename with '.bin')", [](MSX::CLIArgs& a) { g_OutputFile = a.Str(); });
-	cli.AddOption("-e", "<ext>", "Output filename extension (can't be use with -o)", [](MSX::CLIArgs& a) { g_OutputExt = a.Str(); });
-	cli.AddOption("-s", "<addr>", "Starting address (default: 0)", [](MSX::CLIArgs& a) { g_StartAddress = a.UInt(); });
-	cli.AddOption("-l", "<length>", "Total data length (default: 0, means autodetect)", [](MSX::CLIArgs& a) { g_DataSize = a.UInt(); });
-	cli.AddOption("-b", "<length>", "Bank size (default: 0, means don't use)", [](MSX::CLIArgs& a) { g_BankSize = a.UInt(); });
-	cli.AddOption("-p", "<value>", "Pading value (default: 0xFF)", [](MSX::CLIArgs& a) { g_Padding = (u8)a.UInt(UINT8_MAX); });
-	cli.AddOption("-r", "<offset> <file>", "Raw data 'file' to add at a given 'offset'", [&rawFiles](MSX::CLIArgs& a)
-		{
-			u32 offset = a.UInt();
-			std::string file = a.Str();
-			rawFiles.push_back({ offset, file });
-		});
-	cli.AddOption("-f", "<file>", "Additionnal parameters (text) file", [](MSX::CLIArgs& a)
-		{
-			MSX::FileData fd(a.Str());
-			if (a.HasError())
-				return;
-			if (!MSX::File::Load(fd))
+	cli.Add({
+		MSX::CLIGroup("Options:"),
+		MSX::CLIPositional("inputfile", "Input Intel HEX file", MSX::Bind(g_InputFile)),
+		{ "-o", "<filename>",      "Output filename (default: use input filename with '.bin')", MSX::Bind(g_OutputFile) },
+		{ "-e", "<ext>",           "Output filename extension (can't be use with -o)",          MSX::Bind(g_OutputExt) },
+		{ "-s", "<addr>",          "Starting address (default: 0)",                             MSX::Bind(g_StartAddress) },
+		{ "-l", "<length>",        "Total data length (default: 0, means autodetect)",          MSX::Bind(g_DataSize) },
+		{ "-b", "<length>",        "Bank size (default: 0, means don't use)",                   MSX::Bind(g_BankSize) },
+		{ "-p", "<value>",         "Pading value (default: 0xFF)",                              MSX::Bind(g_Padding) },
+		{ "-r", "<offset> <file>", "Raw data 'file' to add at a given 'offset'", MSX::Call([&rawFiles](MSX::CLIArgs& a)
 			{
-				a.Error(MSX::Format("Invalid additionnal parameters file '%s'", fd.Filename.c_str()));
-				return;
-			}
-			std::vector<std::string> ap; // additionnal parameters
-			ExtractParameters(fd.Data, ap);
-			a.Append(ap);
-		});
-	cli.AddFlag("--check|-check", "Validate each record using checksum", g_Check);
-	cli.AddOption("--log|-log", "", "Log each record", [](MSX::CLIArgs&) { g_Log |= Log_Records; });
-	cli.AddOption("--segcheck", "", "Check if segment size does not exceed the bank size", [](MSX::CLIArgs&) { g_Log |= Log_Segments; });
-	cli.AddFlag("--segstrict", "Error if a banked segment (other than 0) exceed the bank size\nBy default, data continue into the following segments", g_SegStrict);
-	cli.AddOption("--segexcept", "<num>", "Don't report oversize for this segment (can be use more than once)", [](MSX::CLIArgs& a) { g_SegException.push_back(a.UInt()); });
-	cli.AddOption("--segaddr", "<seg> <addr>", "Base address of the given segment (can be use more than once)\nIf no base address is supplied, autodetection is used\n(first record address aligned on the bank size).", [](MSX::CLIArgs& a)
-		{
-			u32 seg = a.UInt(UINT16_MAX - 1);
-			u32 addr = a.UInt(UINT16_MAX);
-			if (a.HasError())
-				return;
-			if ((u32)g_SegmentInfo.size() < seg + 1)
-				g_SegmentInfo.resize(seg + 1);
-			g_SegmentInfo[seg].Base = (u16)addr;
-		});
-	cli.AddReturnSize();
-	cli.AddHelp("-help");
-	cli.AddText(std::string("\n") + MSX::CLI_INTEGER_HELP);
+				std::pair<u32, std::string> raw;
+				a.ReadAll(raw.first, raw.second);
+				rawFiles.push_back(raw);
+			}) },
+		{ "-f", "<file>",          "Additionnal parameters (text) file", MSX::Call([](MSX::CLIArgs& a)
+			{
+				MSX::FileData fd(a.Str());
+				if (a.HasError())
+					return;
+				if (!MSX::File::Load(fd))
+				{
+					a.Error(MSX::Format("Invalid additionnal parameters file '%s'", fd.Filename.c_str()));
+					return;
+				}
+				std::vector<std::string> ap; // additionnal parameters
+				ExtractParameters(fd.Data, ap);
+				a.Append(ap);
+			}) },
+		{ "--check|-check", "",    "Validate each record using checksum",                   MSX::Flag(g_Check) },
+		{ "--log|-log",     "",    "Log each record",                                       MSX::Call([](MSX::CLIArgs&) { g_Log |= Log_Records; }) },
+		{ "--segcheck",     "",    "Check if segment size does not exceed the bank size",   MSX::Call([](MSX::CLIArgs&) { g_Log |= Log_Segments; }) },
+		{ "--segstrict",    "",    "Error if a banked segment (other than 0) exceed the bank size\nBy default, data continue into the following segments", MSX::Flag(g_SegStrict) },
+		{ "--segexcept", "<num>",  "Don't report oversize for this segment (can be use more than once)", MSX::BindList(g_SegException) },
+		{ "--segaddr", "<seg> <addr>", "Base address of the given segment (can be use more than once)\nIf no base address is supplied, autodetection is used\n(first record address aligned on the bank size).", MSX::Call([](MSX::CLIArgs& a)
+			{
+				u32 seg = a.UInt(UINT16_MAX - 1);
+				u32 addr = a.UInt(UINT16_MAX);
+				if (a.HasError())
+					return;
+				if ((u32)g_SegmentInfo.size() < seg + 1)
+					g_SegmentInfo.resize(seg + 1);
+				g_SegmentInfo[seg].Base = (u16)addr;
+			}) },
+		MSX::CLIReturnSize(),
+		MSX::CLIHelp(),
+		MSX::CLIIntegerHelp(),
+	});
 
 	if (!cli.Parse(argc, argv))
 		return cli.GetExitCode();
