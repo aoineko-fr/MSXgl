@@ -86,7 +86,8 @@ typedef struct MGC_Asset
 
 enum MGC_TASK
 {
-	MGC_TASK_SPRITE_MOVE = 0,
+	MGC_TASK_SPRITE_MOVE, // Move sprite
+	MGC_TASK_PRINT_SEQ, // Print a string character per character
 };
 
 // MGC_TASK_SPRITE_MOVE data structure
@@ -99,6 +100,13 @@ typedef struct MGC_TaskData_SpriteMove
 	i8        DY;
 } MGC_TaskData_SpriteMove;
 
+// MGC_TASK_PRINT_SEQ data structure
+typedef struct MGC_TaskData_PrintSeq
+{
+	const c8* Text;
+	u8        Wait;
+} MGC_TaskData_PrintSeq;
+
 // MGC task structure
 typedef struct MGC_Task
 {
@@ -107,6 +115,7 @@ typedef struct MGC_Task
 	union
 	{
 		MGC_TaskData_SpriteMove SpriteMoveData; // 6 bytes
+		MGC_TaskData_PrintSeq   PrintSeqData; // 3 bytes
 	};
 	
 } MGC_Task;
@@ -149,17 +158,20 @@ enum MGC_OP
 	MGC_OP_SPRITE_COL		= 0x28, // ii cc				Set sprite color
 	MGC_OP_SPRITE_HIDE		= 0x29, // ii					Hide sprite
 	MGC_OP_SPRITE_HIDE_ALL	= 0x2A, // ii					Hide all sprites from the given index
+
 	MGC_OP_SPRITE_MOVE		= 0x2E, // tt ii xx yy			
 	MGC_OP_SPRITE_MOVE_GRP	= 0x2F, // nn tt ii xx yy
 
 	// PRINT
-	MGC_OP_PRINT_LOAD		= 0x30, // aa					Load a font (Size.L of asset gize the type of font; 0=tile, 1=bitmap, 2=vram)
-	MGC_OP_PRINT_COLOR		= 0x31, // cc					Set text color [fg:4|bg:4]
+	MGC_OP_PRINT_LOAD		= 0x30, // aa ii				Load a font (Size.L of asset gize the type of font; 0=tile, 1=bitmap, 2=vram)
+	MGC_OP_PRINT_COLOR		= 0x31, // fb					Set text color [fg:4|bg:4]
 	MGC_OP_PRINT_FRAME		= 0x32, // xx yy ww hh			Set text frame (disabled if xx == 0)
-	MGC_OP_PRINT_CLEAR		= 0x33, // -					Clear the text frame
+	MGC_OP_PRINT_CLEAR		= 0x33, // nn					Clear the text frame
 	MGC_OP_PRINT_POS		= 0x34, // xx yy				Set text cursor position
 	MGC_OP_PRINT_TEXT		= 0x35, // aa					Print text at the current cursor position
 	MGC_OP_PRINT_LOC		= 0x36, // ii					Print localized text at the current cursor position
+	
+	MGC_OP_PRINT_SEQ		= 0x3F, // aa tt				Print text characte per character
 
 	// BITMAP
 

@@ -179,15 +179,39 @@ bool MGC_UpdateTask()
 	{
 		if (g_MGC_Task[i].Timer != 0)
 		{
+			g_MGC_Task[i].Timer--;
+
 			switch (g_MGC_Task[i].Id)
 			{
-			case MGC_TASK_SPRITE_MOVE:
-				g_MGC_Task[i].SpriteMoveData.X += g_MGC_Task[i].SpriteMoveData.DX; 
-				g_MGC_Task[i].SpriteMoveData.Y += g_MGC_Task[i].SpriteMoveData.DY;
-				VDP_SetSpritePosition(g_MGC_Task[i].SpriteMoveData.Sprite, (u8)(g_MGC_Task[i].SpriteMoveData.X >> 4), (u8)(g_MGC_Task[i].SpriteMoveData.Y >> 4));
-				break;
+				case MGC_TASK_SPRITE_MOVE:
+				{
+					g_MGC_Task[i].SpriteMoveData.X += g_MGC_Task[i].SpriteMoveData.DX; 
+					g_MGC_Task[i].SpriteMoveData.Y += g_MGC_Task[i].SpriteMoveData.DY;
+					VDP_SetSpritePosition(g_MGC_Task[i].SpriteMoveData.Sprite, (u8)(g_MGC_Task[i].SpriteMoveData.X >> 4), (u8)(g_MGC_Task[i].SpriteMoveData.Y >> 4));
+					break;
+				}
+
+				case MGC_TASK_PRINT_SEQ:
+				{
+					c8 chr = *g_MGC_Task[i].PrintSeqData.Text;
+					if ((g_MGC_Task[i].Timer == 0) && ( chr != 0))
+					{
+						if (chr == '\n')
+							Print_Return();
+						else if (chr == '\f')
+							g_MGC_Task[i].Timer = *++g_MGC_Task[i].PrintSeqData.Text;
+#if (PRINT_SKIP_SPACE)
+						else if (chr == ' ')
+							Print_Space();
+#endif
+						else
+							Print_DrawChar(chr);
+						g_MGC_Task[i].Timer += g_MGC_Task[i].PrintSeqData.Wait;
+						g_MGC_Task[i].PrintSeqData.Text++;
+					}
+					break;
+				}
 			}
-			g_MGC_Task[i].Timer--;
 		}
 	}
 	return bContinue;
@@ -282,7 +306,20 @@ bool MGC_UpdateTile(u8 op)
 	}
 
 	case MGC_OP_TILE_FILL: // xx yy ww hh tt		Fill tile tt from position (xx, yy) of size (ww, hh)
+	{
+		u8 x = *++g_MGC_Data;
+		u8 y = *++g_MGC_Data;
+		u8 w = *++g_MGC_Data;
+		u8 h = *++g_MGC_Data;
+		u8 v = *++g_MGC_Data;
+		u16 dest = g_ScreenLayoutLow + (y * 32) + x;
+		loop (j, h)
+		{
+			VDP_FillVRAM(v, dest, g_ScreenLayoutHigh, w);
+			dest += 32;
+		}
 		break;
+	}
 
 	case MGC_OP_TILE_SET: // xx yy tt			Put tile tt at position (xx, yy)
 		break;
@@ -426,7 +463,66 @@ bool MGC_UpdateSprite(u8 op)
 // 3 - Print operators handler
 bool MGC_UpdatePrint(u8 op)
 {
-	op;
+	switch (op)
+	{
+		case MGC_OP_PRINT_LOAD:		// aa ii				Load a font (Size.L of asset gize the type of font; 0=tile, 1=bitmap, 2=vram)
+		{
+			u8 asset = *++g_MGC_Data;
+			u8 offset = *++g_MGC_Data;
+			Print_SetTextFont(MGC_GetAssetAddress(asset), offset);
+			break;
+		}
+	
+		case MGC_OP_PRINT_COLOR:	// cc					Set text color [fg:4|bg:4]
+		{
+			u8 col = *++g_MGC_Data;
+			Print_SetColor(col >> 4, col & 0x0F);
+			break;
+		}
+
+		case MGC_OP_PRINT_FRAME:	// xx yy ww hh			Set text frame (disabled if xx == 0)
+		{
+			u8 x = *++g_MGC_Data;
+			u8 y = *++g_MGC_Data;
+			u8 w = *++g_MGC_Data;
+			u8 h = *++g_MGC_Data;
+			Print_SetFrame(x, y, w, h);
+			break;
+		}
+
+		case MGC_OP_PRINT_CLEAR:	// vv					Clear the text frame
+			Print_ClearFrame(*++g_MGC_Data);
+			break;
+
+		case MGC_OP_PRINT_POS:		// xx yy				Set text cursor position
+		{
+			u8 x = *++g_MGC_Data;
+			u8 y = *++g_MGC_Data;
+			Print_SetPosition(x, y);
+			break;
+		}
+
+		case MGC_OP_PRINT_TEXT:		// aa					Print text at the current cursor position
+			Print_DrawText(MGC_GetAssetAddress(*++g_MGC_Data));
+			break;
+
+		case MGC_OP_PRINT_LOC:		// ii					Print localized text at the current cursor position
+			break;
+
+		case MGC_OP_PRINT_SEQ:		// aa tt				Print text characte per character
+		{
+			u8 task = MGC_GetFreeTask();
+			if (task != MGC_TASK_INVALID)
+			{
+				g_MGC_Task[task].Id = MGC_TASK_PRINT_SEQ;
+				g_MGC_Task[task].Timer = 1;
+				g_MGC_Task[task].PrintSeqData.Text = MGC_GetAssetAddress(*++g_MGC_Data);
+				g_MGC_Task[task].PrintSeqData.Wait = *++g_MGC_Data;
+			}
+			break;
+		}
+	}
+	g_MGC_Data++;
 	return TRUE;
 }
 
