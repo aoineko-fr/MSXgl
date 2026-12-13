@@ -42,6 +42,7 @@ MSX::Packer*			g_Packer = NULL; // Generic compressor (NULL: none)
 bool					g_lVGM = false; // VGM to lVGM convertor
 bool					g_Decoration = true;
 bool					g_Date = true;
+MSX::ExporterConfig		g_ExportCfg; // Tables layout options (see MSX::GetExporterOptions)
 
 //=============================================================================
 // MAIN
@@ -130,8 +131,9 @@ int main(int argc, const char* argv[])
 		// { "--simplify",   "",  "Reorder register writes and remove duplicate", MSX::Set(g_lVGM_Simplify, LVGM_SIMPLIFY_DUPLICATE) },
 		{ "--split",      "X", "Split data in X bytes chunk",                  MSX::Bind(g_lVGM_Split) },
 		{ "--noreplay",   "",  "Don't use replay opcode (FB)",                 MSX::Flag(g_lVGM_Replay, false) },
-		MSX::CLIIntegerHelp(),
 	});
+	cli.Add(MSX::GetExporterOptions(g_ExportCfg));
+	cli.Add({ MSX::CLIIntegerHelp() });
 
 	if (!cli.Parse(argc, argv))
 		return cli.GetExitCode();
@@ -153,14 +155,7 @@ int main(int argc, const char* argv[])
 	if (g_OutputFile.empty())
 	{
 		g_OutputFile = MSX::RemoveExt(g_InputFile.Filename);
-		switch (g_Format)
-		{
-		default:
-		case MSX::EXPORT_C:     g_OutputFile += ".h";   break;
-		case MSX::EXPORT_Asm:   g_OutputFile += ".asm"; break;
-		case MSX::EXPORT_BASIC: g_OutputFile += ".bas"; break;
-		case MSX::EXPORT_Bin:   g_OutputFile += ".bin"; break;
-		}
+		g_OutputFile += std::string(".") + MSX::GetExportExtension((g_Format == MSX::EXPORT_None) ? MSX::EXPORT_C : g_Format);
 	}
 	if (g_Format == MSX::EXPORT_None)
 		g_Format = MSX::GetExportTarget(g_OutputFile, MSX::EXPORT_C);
@@ -169,7 +164,7 @@ int main(int argc, const char* argv[])
 	if (!MSX::File::Load(g_InputFile))
 		return cli.Exit(false);
 
-	MSX::ExporterConfig cfg;
+	MSX::ExporterConfig cfg = g_ExportCfg;
 	cfg.Target = g_Format;
 	MSX::Exporter* exp = new MSX::Exporter(cfg);
 

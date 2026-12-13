@@ -94,36 +94,6 @@ inline bool StrEqual(const c8* str1, const c8* str2, bool bCaseInsensitive = tru
 		return (strcmp(str1, str2) == 0);
 }
 
-/// Check if a string is included in a string list
-inline bool StrInList(const c8* str1, std::vector<const c8*> strList, bool bCaseInsensitive = true)
-{
-	std::string out1 = str1;
-	for (const c8* str2 : strList)
-	{
-		std::string out2 = str2;
-		if (bCaseInsensitive)
-		{
-			if (strcmp(ToLower(out1).c_str(), ToLower(out2).c_str()) == 0)
-				return true;
-		}
-		else
-		{
-			if (strcmp(out1.c_str(), out2.c_str()) == 0)
-				return true;
-		}
-	}
-	return false;
-}
-
-/// Check if 2 strings are equal
-inline bool StdStrEqual(std::string str1, std::string str2, bool bCaseInsensitive = true)
-{
-	if (bCaseInsensitive)
-		return (strcmp(ToLower(str1).c_str(), ToLower(str2).c_str()) == 0);
-	else
-		return (strcmp(str1.c_str(), str2.c_str()) == 0);
-}
-
 /// Get the position of the filename extension dot (npos if none, dots of the directories are ignored)
 inline size_t FindExtDot(const std::string& str)
 {
@@ -159,6 +129,19 @@ inline std::string RemovePath(const std::string& str)
 {
 	size_t sep = str.find_last_of("/\\");
 	return (sep == std::string::npos) ? str : str.substr(sep + 1);
+}
+
+/// Get the path with its last separator (empty if none)
+inline std::string GetPath(const std::string& str)
+{
+	size_t sep = str.find_last_of("/\\");
+	return (sep == std::string::npos) ? "" : str.substr(0, sep + 1);
+}
+
+/// Get the file name without its path and extension
+inline std::string GetBaseName(const std::string& str)
+{
+	return RemoveExt(RemovePath(str));
 }
 
 } // MSX

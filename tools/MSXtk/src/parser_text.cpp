@@ -109,15 +109,19 @@ bool ExportText(ExportParameters* param, ExporterImg* exp)
 		return false;
 	}
 	// Get 2 colors image
-	if (param->dither == DITHER_None)
+	FIBITMAP* dib1 = (param->dither == DITHER_None) ? FreeImage_Threshold(dib32, 192) : FreeImage_Dither(dib32, (FREE_IMAGE_DITHER)param->dither);
+	FreeImage_Unload(dib32);
+	if (dib1 == NULL)
 	{
-		FIBITMAP* dib1 = FreeImage_Threshold(dib32, 192);
-		dib32 = FreeImage_ConvertTo32Bits(dib1);
+		printf("Error: Fail to convert image to 2 colors\n");
+		return false;
 	}
-	else
+	dib32 = FreeImage_ConvertTo32Bits(dib1);
+	FreeImage_Unload(dib1);
+	if (dib32 == NULL)
 	{
-		FIBITMAP* dib1 = FreeImage_Dither(dib32, (FREE_IMAGE_DITHER)param->dither);
-		dib32 = FreeImage_ConvertTo32Bits(dib1);
+		printf("Error: Fail to convert 2 colors image to 32-bit\n");
+		return false;
 	}
 
 	// Get 32-bit raw datas

@@ -746,18 +746,6 @@ inline i32 ColorLuminance(const RGB24& color)
 }
 
 //-----------------------------------------------------------------------------
-// A 50/50 blend of two colors
-inline RGB24 ColorBlend(const RGB24& c1, const RGB24& c2)
-{
-	return RGB24
-	{
-		static_cast<u8>((static_cast<i32>(c1.R) + c2.R) / 2),
-		static_cast<u8>((static_cast<i32>(c1.G) + c2.G) / 2),
-		static_cast<u8>((static_cast<i32>(c1.B) + c2.B) / 2)
-	};
-}
-
-//-----------------------------------------------------------------------------
 // Chunk optimization algorithm
 GM2i_Chunk ConvertChunk(const std::array<RGB24, 8>& src, u32* pal, u8 first, u8 last, u8 flickerPenalty)
 {
@@ -792,10 +780,10 @@ GM2i_Chunk ConvertChunk(const std::array<RGB24, 8>& src, u32* pal, u8 first, u8 
 					// Bit F1=1, Bit F2=0 -> f1_c1 + f2_c0
 					// Bit F1=0, Bit F2=1 -> f1_c0 + f2_c1
 					// Bit F1=0, Bit F2=0 -> f1_c0 + f2_c0
-					RGB24 option11 = ColorBlend(colors[f1_c1], colors[f2_c1]);
-					RGB24 option10 = ColorBlend(colors[f1_c1], colors[f2_c0]);
-					RGB24 option01 = ColorBlend(colors[f1_c0], colors[f2_c1]);
-					RGB24 option00 = ColorBlend(colors[f1_c0], colors[f2_c0]);
+					RGB24 option11 = RGB24::Blend(colors[f1_c1], colors[f2_c1]);
+					RGB24 option10 = RGB24::Blend(colors[f1_c1], colors[f2_c0]);
+					RGB24 option01 = RGB24::Blend(colors[f1_c0], colors[f2_c1]);
+					RGB24 option00 = RGB24::Blend(colors[f1_c0], colors[f2_c0]);
 
 					u64 currentError = 0;
 					u8 f1_pat = 0;

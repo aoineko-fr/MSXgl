@@ -44,19 +44,6 @@ enum TableFormat
 	TABLE_Header,				///< Header structure (@see MSXi_Header)
 };
 
-/// Type of iùage table
-enum TableType
-{
-	TABLETYPE_Raw,				///< Raw binary data (misc)
-	TABLETYPE_Bitmap,			///< Bitmap table
-	TABLETYPE_TilePattern,		///< Tiles pattern form
-	TABLETYPE_TileColor,		///< Tiles pattern color
-	TABLETYPE_TileLayout,		///< Tiles screen layout
-	TABLETYPE_SpritePattern,	///< Sprites pattern form
-	TABLETYPE_SpriteColor,		///< Sprites pattern color
-	TABLETYPE_Palette,			///< Palette
-};
-
 /// Sprit layer information
 struct Layer
 {
@@ -171,6 +158,7 @@ struct ExportParameters
 	bool flipV;
 	f32 rotAngle;
 	ConfigMGLV mglvConfig;
+	MSX::ExporterConfig layout;	///< Tables layout options (separate files, index, definition file; see MSX::GetExporterOptions)
 
 	ExportParameters()
 	{
@@ -241,8 +229,26 @@ const char* GetCompressorName(MSX::Compressor comp, bool bShort = FALSE);
 //
 const char* GetModeName(MSXi_Mode mode);
 
-// Check if a compressor if compatible with given import parameters
-bool IsCompressorCompatible(MSX::Compressor comp, const ExportParameters& param);
+/// MSXi compressor (bitmap mode): names, help and compatibility rules
+struct MSXiCompressorInfo
+{
+	MSX::Compressor Id;
+	const c8* Option;  ///< Name of the -compress value
+	const c8* Short;   ///< Short name
+	const c8* Long;    ///< Long name (file header)
+	const c8* Help;    ///< Help text
+	i32       MaxSize; ///< Maximum block width and height (0: no limit)
+	bool      bNeedTrans; ///< Needs a transparency color
+	u32       BpcMask; ///< Supported bits-per-color (BPC_x flags)
+	bool      bYJK;    ///< Supports YJK/YUV color modes
+};
+extern const MSXiCompressorInfo g_MSXiCompressors[9];
+
+// Get the information of a MSXi compressor (NULL for the other compressors)
+const MSXiCompressorInfo* GetMSXiCompressor(MSX::Compressor comp);
+
+// Get the reason why a MSXi compressor can't be used with the export parameters (empty if it can)
+std::string GetCompressorIncompatibility(MSX::Compressor comp, const ExportParameters& param);
 
 //---------------------------------------------------------------------------------
 /**
@@ -259,7 +265,7 @@ public:
 	/// Target EXPORT_None: data is only computed (size, binary data), nothing is written
 	ExporterImg(MSX::ExportTarget target, ExportParameters* p) : Param(p), bLineBits(false)
 	{
-		MSX::ExporterConfig cfg;
+		MSX::ExporterConfig cfg = p->layout;
 		cfg.Target = target;
 		cfg.Format = p->format;
 		cfg.Asm = p->syntax;

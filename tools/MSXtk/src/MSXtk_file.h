@@ -19,8 +19,6 @@ namespace MSX {
 struct FileData
 {
 	std::string		Filename;
-	FILE*			Interface = nullptr;
-	u32				Size = 0;
 	std::vector<u8>	Data;
 
 	FileData() {}
@@ -48,24 +46,32 @@ public:
 	/// Read binary file
 	static bool Load(FileData& file)
 	{
-		file.Interface = fopen(file.Filename.c_str(), "rb");
-		if (file.Interface == NULL)
+		FILE* fp = fopen(file.Filename.c_str(), "rb");
+		if (fp == NULL)
 		{
 			printf("Error: Fail to open file %s\n", file.Filename.c_str());
 			return false;
 		}
-		fseek(file.Interface, 0, SEEK_END);
-		file.Size = ftell(file.Interface);
-		file.Data.resize(file.Size);
-		fseek(file.Interface, 0, SEEK_SET);
-		if (fread(file.Data.data(), sizeof(u8), file.Size, file.Interface) != file.Size)
+		// ftell returns -1 on error (ex: a directory on Linux) or for a file bigger than 2 GB on Windows
+		long size = -1;
+		if (fseek(fp, 0, SEEK_END) == 0)
+			size = ftell(fp);
+		if ((size < 0) || (fseek(fp, 0, SEEK_SET) != 0))
 		{
-			fclose(file.Interface);
-			file.Data.resize(0);
+			fclose(fp);
+			file.Data.clear();
+			printf("Error: Fail to get the size of file %s (not a file or too big)\n", file.Filename.c_str());
+			return false;
+		}
+		file.Data.resize((size_t)size);
+		if (fread(file.Data.data(), sizeof(u8), file.Data.size(), fp) != file.Data.size())
+		{
+			fclose(fp);
+			file.Data.clear();
 			printf("Error: Fail to read file %s\n", file.Filename.c_str());
 			return false;
 		}
-		fclose(file.Interface);
+		fclose(fp);
 		return true;
 	}
 
@@ -74,20 +80,25 @@ public:
 	static bool Save(FileData& file)
 	{
 		// Open binary file
-		file.Interface = fopen(file.Filename.c_str(), "wb");
-		if (file.Interface == NULL)
+		FILE* fp = fopen(file.Filename.c_str(), "wb");
+		if (fp == NULL)
 		{
 			printf("Error: Fail to open output file %s\n", file.Filename.c_str());
 			return false;
 		}
 		// Write data
-		if (fwrite(file.Data.data(), sizeof(u8), file.Data.size(), file.Interface) != file.Data.size())
+		if (fwrite(file.Data.data(), sizeof(u8), file.Data.size(), fp) != file.Data.size())
 		{
 			printf("Error: Fail to write %i bytes to file %s\n", (int)file.Data.size(), file.Filename.c_str());
-			fclose(file.Interface);
+			fclose(fp);
 			return false;
 		}
-		fclose(file.Interface);
+		// Data are flushed on close: a full disk can only be detected here
+		if (fclose(fp) != 0)
+		{
+			printf("Error: Fail to write file %s\n", file.Filename.c_str());
+			return false;
+		}
 		return true;
 	}
 

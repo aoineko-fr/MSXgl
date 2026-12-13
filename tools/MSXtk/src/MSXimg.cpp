@@ -187,19 +187,15 @@ int main(int argc, const char* argv[])
 	{
 		{ "none",        MSX::COMPRESS_None,        "No compression (default)" },
 		MSX::CLIValueText("Bitmap mode:"),
-		{ "crop16",      MSX::COMPRESS_Crop16,      "Crop image to non transparent area (4-bits, max size 16x16)" },
-		{ "cropline16",  MSX::COMPRESS_CropLine16,  "Crop image to non transparent area (4-bits per line, max size 16x16)" },
-		{ "crop32",      MSX::COMPRESS_Crop32,      "Crop image to non transparent area (5-bits, max size 32x32)" },
-		{ "cropline32",  MSX::COMPRESS_CropLine32,  "Crop image to non transparent area (5-bits per line, max size 32x32)" },
-		{ "crop256",     MSX::COMPRESS_Crop256,     "Crop image to non transparent area (8-bits, max size 256x256)" },
-		{ "cropline256", MSX::COMPRESS_CropLine256, "Crop image to non transparent area (8-bits per line, max size 256x256)" },
-		{ "rle0",        MSX::COMPRESS_RLE0,        "Run-length encoding of transparent blocs (7-bits for block length)" },
-		{ "rle4",        MSX::COMPRESS_RLE4,        "Run-length encoding for all colors (4-bits for block length)" },
-		{ "rle8",        MSX::COMPRESS_RLE8,        "Run-length encoding for all colors (8-bits for block length)" },
+	};
+	for (const MSXiCompressorInfo& c : g_MSXiCompressors)
+		compValues.push_back({ c.Option, c.Id, c.Help, "" });
+	compValues.insert(compValues.end(),
+	{
 		{ "auto",        COMPRESS_AUTO,             "Determine a good compression method according to parameters" },
 		{ "best",        COMPRESS_BEST,             "Search for best compressor according to input parameters (smallest data)" },
 		MSX::CLIValueText("Sprite, GM1, GM2 and text modes:"),
-	};
+	});
 	for (const std::unique_ptr<MSX::Packer>& p : MSX::GetPackers())
 		compValues.push_back({ p->GetName(), p->GetId(), MSX::Format("%s (unpack: %s)", p->GetDesc(), p->GetUnpacker()), "" });
 
@@ -355,6 +351,7 @@ int main(int argc, const char* argv[])
 		{ "-at",      "x",       "Data starting address", MSX::Bind(param.startAddr) + MSX::Flag(param.bStartAddr) },
 		{ "-def",     "",        "Add defines for each table", MSX::Flag(param.bDefine) },
 	});
+	cli.Add(MSX::GetExporterOptions(param.layout));
 	cli.Add(MSX::GetPackersOptions());
 	cli.Add({
 		//.....................................................................
@@ -427,25 +424,18 @@ int main(int argc, const char* argv[])
 	{
 		printf("Warning: sizeX or sizeY is 0. The whole image will be exported.\n");
 	}
-	if (!param.bUseTrans && (param.comp & MSX::COMPRESS_Crop_Mask))
-	{
-		printf("Warning: Crop compressor can't be use without transparency color. Crop compressor removed.\n");
-		param.comp = MSX::COMPRESS_None;
-	}
-	if (!param.bUseTrans && (param.comp == MSX::COMPRESS_RLE0))
-	{
-		printf("Warning: RLE0 compressor can't be use without transparency color. RLE0 compressor removed.\n");
-		param.comp = MSX::COMPRESS_None;
-	}
-	if (((param.bpc == 1) || (param.bpc == 2)) && (param.comp & MSX::COMPRESS_RLE_Mask))
-	{
-		printf("Warning: RLE compressor can be use only with 4 and 8-bits color format. RLE compressor removed.\n");
-		param.comp = MSX::COMPRESS_None;
-	}
 	if ((param.bpc == 8) && (param.comp == MSX::COMPRESS_RLE4))
 	{
 		printf("Warning: RLE4 compressor have no advantage with 8-bits color format. RLE8 compressor will be use instead.\n");
 		param.comp = MSX::COMPRESS_RLE8;
+	}
+	{
+		std::string why = GetCompressorIncompatibility(param.comp, param);
+		if (!why.empty())
+		{
+			printf("Warning: %s compressor can't be used (%s). Compressor removed.\n", GetCompressorName(param.comp, true), why.c_str());
+			param.comp = MSX::COMPRESS_None;
+		}
 	}
 	if (!param.bUseTrans && param.bSkipEmpty)
 	{
@@ -454,11 +444,6 @@ int main(int argc, const char* argv[])
 	if ((param.dither != DITHER_None) && (param.bpc != 1))
 	{
 		printf("Warning: Dithering only work with 1-bit color format (current is %i-bits). Dithering value will be ignored.\n", param.bpc);
-	}
-	if (IsYJKColorMode(param.colorMode) && (param.comp & MSX::COMPRESS_RLE_Mask))
-	{
-		printf("Warning: RLE compressor can't be use with YJK/YUV color modes. RLE compressor removed.\n");
-		param.comp = MSX::COMPRESS_None;
 	}
 	if (IsYJKColorMode(param.colorMode) && ((param.sizeX % 4) != 0))
 	{
@@ -553,28 +538,18 @@ int main(int argc, const char* argv[])
 	if (bBestCompress)
 	{
 		printf("Start benchmark to find the best compressor\n");
-		static const MSX::Compressor compTable[] =
-		{
-			MSX::COMPRESS_None,
-			MSX::COMPRESS_Crop16,
-			MSX::COMPRESS_CropLine16,
-			MSX::COMPRESS_Crop32,
-			MSX::COMPRESS_CropLine32,
-			MSX::COMPRESS_Crop256,
-			MSX::COMPRESS_CropLine256,
-			MSX::COMPRESS_RLE0,
-			MSX::COMPRESS_RLE4,
-			MSX::COMPRESS_RLE8
-		};
-
 		u32 bestSize = 0;
 		MSX::Compressor bestComp = MSX::COMPRESS_None;
 
-		for (u32 i = 0; i < numberof(compTable); i++)
+		std::vector<MSX::Compressor> compTable = { MSX::COMPRESS_None }; // No compression, then all MSXi compressors
+		for (const MSXiCompressorInfo& c : g_MSXiCompressors)
+			compTable.push_back(c.Id);
+		for (MSX::Compressor comp : compTable)
 		{
-			param.comp = compTable[i];
+			param.comp = comp;
 			printf("- Check %s... ", GetCompressorName(param.comp, true));
-			if (IsCompressorCompatible(param.comp, param))
+			std::string why = GetCompressorIncompatibility(param.comp, param);
+			if (why.empty())
 			{
 				ExporterImg* exp = new ExporterImg(MSX::EXPORT_None, &param);
 				bool bSucceed = ParseImage(&param, exp);
@@ -595,7 +570,7 @@ int main(int argc, const char* argv[])
 			}
 			else
 			{
-				printf("Incompatible!\n");
+				printf("Incompatible (%s)\n", why.c_str());
 			}
 		}
 

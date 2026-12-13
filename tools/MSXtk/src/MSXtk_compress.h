@@ -178,15 +178,31 @@ struct CompressMatches
 	{
 		u32 n = (u32)data.size();
 		Pos.assign(n + 1, Entry());
-		std::vector<u32> len(maxOffset + 1, 0); // Match length at position i+1 for each offset
+
+		// Previous position of the same byte value: only these offsets can match, the others have a length of 0.
+		// Following this chain gives the offsets in increasing order (same result as testing all offsets).
+		const u32 NONE = 0xFFFFFFFF;
+		std::vector<u32> prev(n, NONE);
+		u32 last[256];
+		for (u32 v = 0; v < 256; v++)
+			last[v] = NONE;
+		for (u32 i = 0; i < n; i++)
+		{
+			prev[i] = last[data[i]];
+			last[data[i]] = i;
+		}
+
+		// Match length for each offset, valid only if it was computed at the next position (stamp)
+		std::vector<u32> len(maxOffset + 1, 0), stamp(maxOffset + 1, NONE);
 		for (i32 i = (i32)n - 1; i >= 0; i--)
 		{
 			Entry& e = Pos[i];
-			u32 maxOff = ((u32)i < maxOffset) ? (u32)i : maxOffset;
-			for (u32 o = 1; o <= maxOff; o++)
+			for (u32 p = prev[i]; (p != NONE) && ((u32)i - p <= maxOffset); p = prev[p])
 			{
-				u32 l = (data[i] == data[i - o]) ? len[o] + 1 : 0;
+				u32 o = (u32)i - p;
+				u32 l = ((stamp[o] == (u32)i + 1) ? len[o] : 0) + 1;
 				len[o] = l;
+				stamp[o] = (u32)i;
 				if (l > maxLength)
 					l = maxLength;
 				if (l > e.LongLen)
@@ -200,8 +216,6 @@ struct CompressMatches
 					e.ShortOff = o;
 				}
 			}
-			for (u32 o = maxOff + 1; o <= maxOffset; o++)
-				len[o] = 0;
 		}
 	}
 };
@@ -686,10 +700,8 @@ inline void Bitbuster_Parse(const std::vector<u8>& data, std::vector<u32>& len, 
 	{
 		const CompressMatches::Entry& e = m.Pos[i];
 		u32 best = 9 + cost[i + 1], bl = 1, bo = 0;
-		for (u32 l = 2; l <= e.LongLen; l++)
+		auto test = [&](u32 l)
 		{
-			if ((l > COMPRESS_PARSE_LENGTHS) && (l != e.LongLen) && (l != e.ShortLen))
-				continue;
 			bool bShort = (l <= e.ShortLen);
 			u32 c = 9 + (bShort ? 0 : 4) + CompressGammaBits(l - 1) + cost[i + l];
 			if (c < best)
@@ -698,7 +710,14 @@ inline void Bitbuster_Parse(const std::vector<u8>& data, std::vector<u32>& len, 
 				bl = l;
 				bo = bShort ? e.ShortOff : e.LongOff;
 			}
-		}
+		};
+		// All lengths up to the limit, then only the longest short and long matches (in increasing order)
+		for (u32 l = 2; (l <= e.LongLen) && (l <= COMPRESS_PARSE_LENGTHS); l++)
+			test(l);
+		if ((e.ShortLen > COMPRESS_PARSE_LENGTHS) && (e.ShortLen < e.LongLen))
+			test(e.ShortLen);
+		if (e.LongLen > COMPRESS_PARSE_LENGTHS)
+			test(e.LongLen);
 		cost[i] = best;
 		len[i] = bl;
 		off[i] = bo;
@@ -799,13 +818,12 @@ inline bool Bitbuster_Uncompress(const std::vector<u8>& in, std::vector<u8>& out
 	return false;
 }
 
-/// Compress data with Bitbuster 2 (one block)
-inline bool Bitbuster2_Compress(const std::vector<u8>& data, std::vector<u8>& out)
+/// Compress one Bitbuster 2 block (without its size)
+inline void Bitbuster2_CompressBlock(const std::vector<u8>& data, std::vector<u8>& block)
 {
 	std::vector<u32> len, off;
 	Bitbuster_Parse(data, len, off);
 	u32 n = (u32)data.size();
-	std::vector<u8> block;
 	CompressBitWriter w(block);
 	for (u32 i = 0; i < n; )
 	{
@@ -837,12 +855,36 @@ inline bool Bitbuster2_Compress(const std::vector<u8>& data, std::vector<u8>& ou
 		if (b < 15)
 			w.Bit(0);
 	}
-	if (block.size() > 0xFFFF)
+}
+
+/// Input size of each block when the data don't fit in one block (a packed block is at most 9/8 of its input, so it fits in 64 KB)
+const u32 BITBUSTER2_BLOCK_INPUT = 32 * 1024;
+
+/// Compress data with Bitbuster 2: one block if its packed size fits in 64 KB, else blocks of 32 KB of input (up to 255 blocks).
+/// Blocks are packed independently: matches never cross a block boundary.
+inline bool Bitbuster2_Compress(const std::vector<u8>& data, std::vector<u8>& out)
+{
+	std::vector<std::vector<u8>> blocks(1);
+	Bitbuster2_CompressBlock(data, blocks[0]);
+	if (blocks[0].size() > 0xFFFF)
+	{
+		blocks.clear();
+		for (size_t pos = 0; pos < data.size(); pos += BITBUSTER2_BLOCK_INPUT)
+		{
+			size_t end = std::min(pos + BITBUSTER2_BLOCK_INPUT, data.size());
+			blocks.emplace_back();
+			Bitbuster2_CompressBlock(std::vector<u8>(data.begin() + pos, data.begin() + end), blocks.back());
+		}
+	}
+	if (blocks.size() > 255)
 		return false;
-	out.push_back(1); // Block count
-	out.push_back((u8)(block.size() & 0xFF)); // Block size
-	out.push_back((u8)(block.size() >> 8));
-	out.insert(out.end(), block.begin(), block.end());
+	out.push_back((u8)blocks.size()); // Block count
+	for (const std::vector<u8>& block : blocks)
+	{
+		out.push_back((u8)(block.size() & 0xFF)); // Block size
+		out.push_back((u8)(block.size() >> 8));
+		out.insert(out.end(), block.begin(), block.end());
+	}
 	return true;
 }
 
@@ -1264,19 +1306,22 @@ inline bool LZ48_Compress(const std::vector<u8>& data, std::vector<u8>& out)
 	{
 		// Match at i
 		u32 maxLen = m.Pos[i].LongLen;
-		for (u32 l = 3; l <= maxLen; l++)
+		auto test = [&](u32 l)
 		{
-			if ((l > COMPRESS_PARSE_LENGTHS) && (l != maxLen))
-				continue;
 			if (S[i + l] == INF)
-				continue;
+				return;
 			u32 c = LZ48_ExtraBytes(l - 3) + 1 + S[i + l];
 			if (c < B[i])
 			{
 				B[i] = c;
 				BLen[i] = l;
 			}
-		}
+		};
+		// All lengths up to the limit, then only the longest match
+		for (u32 l = 3; (l <= maxLen) && (l <= COMPRESS_PARSE_LENGTHS); l++)
+			test(l);
+		if (maxLen > COMPRESS_PARSE_LENGTHS)
+			test(maxLen);
 		nextMatch[i] = (B[i] != INF) ? i : nextMatch[i + 1];
 		// Sequence at i: literals up to a match position
 		for (u32 k = nextMatch[i]; ; k = nextMatch[k + 1])
@@ -1407,7 +1452,11 @@ public:
 	bool Pack(const std::vector<u8>& in, std::vector<u8>& out)
 	{
 		out.clear();
-		return OnPack(in, out);
+		if (OnPack(in, out))
+			return true;
+		if (in.empty()) // Some formats can't represent empty data: give the reason of the failure
+			printf("Error: %s can't pack empty data!\n", GetDesc());
+		return false;
 	}
 
 	/// Unpack data (PC version of the MSXgl engine unpacker). Return false if the data is invalid.

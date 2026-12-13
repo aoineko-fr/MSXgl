@@ -43,13 +43,6 @@ enum DATA_FORMAT
 	DATA_FORMAT_BIN,	//< Binary number (0b10101010)
 };
 
-// Data language enum (C or Assembler)
-enum DATA_LANGUAGE
-{
-	DATA_LANG_C,		//< C language
-	DATA_LANG_ASM,		//< Assembler language (asxxx style)
-};
-
 // Address offset
 enum ADDR_OFFSET
 {
@@ -73,7 +66,7 @@ std::string				g_OutputFile;
 std::string				g_TableName;
 DATA_SIZE				g_Size = DATA_SIZE_8B;
 DATA_FORMAT				g_Format = DATA_FORMAT_HEXA;
-DATA_LANGUAGE			g_Lang = DATA_LANG_C;
+MSX::ExportTarget		g_Target = MSX::EXPORT_C;
 bool					g_AddStartAddr = false;
 u32						g_StartAddr = 0;
 i32						g_ValuePerLine = 16; // 0: not limit (only 1 line)
@@ -85,6 +78,7 @@ bool					g_AddSize = false;
 ADDR_OFFSET				g_Address = ADDR_NONE;
 bool					g_Decoration = true;
 bool					g_Date = true;
+MSX::ExporterConfig		g_ExportCfg; // Tables layout options (see MSX::GetExporterOptions)
 std::string				g_CopyFile;
 
 
@@ -111,8 +105,8 @@ bool Export(u32& total)
 	u32 fileSize = (u32)binData.size();
 
 	// Exporter setup
-	MSX::ExporterConfig cfg;
-	cfg.Target = (g_Lang == DATA_LANG_ASM) ? MSX::EXPORT_Asm : MSX::EXPORT_C;
+	MSX::ExporterConfig cfg = g_ExportCfg;
+	cfg.Target = g_Target;
 	switch (g_Format)
 	{
 	case DATA_FORMAT_DEC: cfg.Format = MSX::DATAFORMAT_Decimal; break;
@@ -256,8 +250,8 @@ int main(int argc, const char* argv[])
 		{ "-dec",    "",       "Decimal data format",               MSX::Set(g_Format, DATA_FORMAT_DEC) },
 		{ "-hex",    "",       "Hexadecimal data format (default)", MSX::Set(g_Format, DATA_FORMAT_HEXA) },
 		{ "-bin",    "",       "Binary data format",                MSX::Set(g_Format, DATA_FORMAT_BIN) },
-		{ "-c",      "",       "C language data (default)",         MSX::Set(g_Lang, DATA_LANG_C) },
-		{ "-asm",    "",       "Assembler language data",           MSX::Set(g_Lang, DATA_LANG_ASM) },
+		{ "-c",      "",       "C language data (default)",         MSX::Set(g_Target, MSX::EXPORT_C) },
+		{ "-asm",    "",       "Assembler language data",           MSX::Set(g_Target, MSX::EXPORT_Asm) },
 		{ "-n",      "X",      "Number of data per line (default: 16)\n(0: means only one line)", MSX::BindRange(g_ValuePerLine, 0, INT32_MAX) },
 		{ "-skip",   "F S",    "Skip binary data from 'F' address to a 'S' size\nCan be invoked multiple times to skip several sections", MSX::Call([](MSX::CLIArgs& a)
 			{
@@ -283,8 +277,9 @@ int main(int argc, const char* argv[])
 			}) },
 		MSX::CLIReturnSize(),
 		MSX::CLIHelp(),
-		MSX::CLIIntegerHelp(),
 	});
+	cli.Add(MSX::GetExporterOptions(g_ExportCfg));
+	cli.Add({ MSX::CLIIntegerHelp() });
 
 	if (!cli.Parse(argc, argv))
 		return cli.GetExitCode();
@@ -300,12 +295,7 @@ int main(int argc, const char* argv[])
 	if (g_OutputFile.empty())
 	{
 		g_OutputFile = MSX::RemoveExt(g_InputFile);
-		switch (g_Lang)
-		{
-		default:
-		case DATA_LANG_C: g_OutputFile += ".h"; break;
-		case DATA_LANG_ASM: g_OutputFile += ".asm"; break;
-		}
+		g_OutputFile += std::string(".") + MSX::GetExportExtension(g_Target);
 	}
 	if (g_TableName.empty())
 		g_TableName = "g_" + MSX::RemoveExt(MSX::RemovePath(g_InputFile));

@@ -140,7 +140,7 @@ void FillPalette(RGBQUAD* inPal, u32* outPal, ExportParameters* param)
 u8 ConvertComponent(u8 val, const PaletteMod* mod)
 {
 	f32 c = 127.5f + ((f32)val - 127.5f) * ((f32)mod->contrast / 100.f);
-	c = (u8)(c * ((f32)mod->scale / 100.f));
+	c = c * ((f32)mod->scale / 100.f); // Not truncated before the bounds check
 	if (c < 0.f)
 		return 0;
 	if (c > 255.f)
@@ -390,6 +390,18 @@ void EncodeYJK(const u32* pixels, ExportParameters* param, u32 transRGB, u8* out
 }
 
 //-----------------------------------------------------------------------------
+// Round the crop bounds to the pixels that share a byte (1, 2 and 4-bit) or a chrominance (YJK)
+void RoundCropX(i32& minX, i32& maxX, const ExportParameters* param)
+{
+	i32 align = (param->bpc == 1) ? 8 : (param->bpc == 2) ? 4 : (param->bpc == 4) ? 2 : IsYJKColorMode(param->colorMode) ? 4 : 1;
+	if (align > 1)
+	{
+		minX &= 0xFF & ~(align - 1); // Round down (8-bit value)
+		maxX |= align - 1;           // Round up
+	}
+}
+
+//-----------------------------------------------------------------------------
 // Export bitmap image
 bool ExportBitmap(ExportParameters * param, ExporterImg * exp)
 {
@@ -402,7 +414,8 @@ bool ExportBitmap(ExportParameters * param, ExporterImg * exp)
 	bool bReduceColor = !param->pal24 && !IsYJKColorMode(param->colorMode) && (param->colorMode != COLORMODE_RGB16); // 16-bit RGB and YJK/YUV modes need full precision source colors
 	u32 transRGB = 0x00FFFFFF & (bReduceColor ? ColorRGB(param->transColor, param) : param->transColor);
 	u32 blackRGB = 0x00FFFFFF & (bReduceColor ? ColorRGB(0, param) : 0); // Black after color reduction (used by 1-bit mode without transparency)
-	std::vector<u16> sprtAddr;
+	const u32 NO_ENTRY = 0xFFFFFFFF; // Skipped empty image (written as MSXi_NO_ENTRY in the index)
+	std::vector<u32> sprtAddr;
 
 	dib32 = GetPreparedImage(param->inFile.c_str(), param); // open and load the file using the default load option
 	if (dib32 == NULL)
@@ -452,6 +465,13 @@ bool ExportBitmap(ExportParameters * param, ExporterImg * exp)
 		FreeImage_Unload(dib32);
 		return false;
 	}
+	std::string why = GetCompressorIncompatibility(param->comp, *param); // Block size is only known here when the whole image is exported
+	if (!why.empty())
+	{
+		printf("Error: %s compressor can't be used (%s).\n", GetCompressorName(param->comp, true), why.c_str());
+		FreeImage_Unload(dib32);
+		return false;
+	}
 	i64 right = (i64)param->posX + ((i64)param->numX - 1) * ((i64)param->sizeX + param->gapX) + param->sizeX;
 	i64 bottom = (i64)param->posY + ((i64)param->numY - 1) * ((i64)param->sizeY + param->gapY) + param->sizeY;
 	if ((param->posX < 0) || (param->posY < 0) || (param->sizeX <= 0) || (param->sizeY <= 0) ||
@@ -462,6 +482,13 @@ bool ExportBitmap(ExportParameters * param, ExporterImg * exp)
 		FreeImage_Unload(dib32);
 		return false;
 	}
+
+	// Get a pixel of the current block (nx, ny) in RGB 24 bits
+	auto GetBlockPixel = [&](i32 x, i32 y) -> u32
+	{
+		i32 pixel = param->posX + x + (nx * (param->sizeX + param->gapX)) + ((param->posY + y + (ny * (param->sizeY + param->gapY))) * imageX);
+		return 0xFFFFFF & ((u32*)rawData.data())[pixel];
+	};
 
 	// Index 0 is reserved for transparent pixels, so at least one other color is needed
 	if (IsPaletteColorMode(param->colorMode) && param->bUseTrans && (param->palOffset == 0) && (param->palOutCount < 2))
@@ -658,7 +685,7 @@ bool ExportBitmap(ExportParameters * param, ExporterImg * exp)
 	{
 		for (nx = 0; nx < param->numX; nx++)
 		{
-			sprtAddr[nx + (ny * param->numX)] = (u16)exp->GetTotalBytes();
+			sprtAddr[nx + (ny * param->numX)] = exp->GetTotalBytes();
 
 			// Print sprite header
 			exp->WriteSpriteHeader(nx + (ny * param->numX));
@@ -684,8 +711,7 @@ bool ExportBitmap(ExportParameters * param, ExporterImg * exp)
 				{
 					for (i = 0; i < param->sizeX; i++)
 					{
-						i32 pixel = param->posX + i + (nx * (param->sizeX + param->gapX)) + ((param->posY + j + (ny * (param->sizeY + param->gapY))) * imageX);
-						u32 rgb = 0xFFFFFF & ((u32*)rawData.data())[pixel];
+						u32 rgb = GetBlockPixel(i, j);
 
 						if (param->comp == MSX::COMPRESS_RLE0) // Transparency color Run-length encoding
 						{
@@ -827,8 +853,7 @@ bool ExportBitmap(ExportParameters * param, ExporterImg * exp)
 					{
 						for (i = 0; i < param->sizeX; i++)
 						{
-							i32 pixel = param->posX + i + (nx * (param->sizeX + param->gapX)) + ((param->posY + j + (ny * (param->sizeY + param->gapY))) * imageX);
-							u32 rgb = 0xFFFFFF & ((u32*)rawData.data())[pixel];
+							u32 rgb = GetBlockPixel(i, j);
 							if (rgb != transRGB)
 							{
 								if (param->comp & MSX::COMPRESS_Crop_Mask)
@@ -852,7 +877,7 @@ bool ExportBitmap(ExportParameters * param, ExporterImg * exp)
 					{
 						if (param->bSkipEmpty)
 						{
-							sprtAddr[nx + (ny * param->numX)] = MSXi_NO_ENTRY;
+							sprtAddr[nx + (ny * param->numX)] = NO_ENTRY;
 							continue;
 						}
 						else if (param->comp & MSX::COMPRESS_Crop_Mask)
@@ -862,26 +887,7 @@ bool ExportBitmap(ExportParameters * param, ExporterImg * exp)
 					// Sprite header
 					if ((param->comp & MSX::COMPRESS_Crop_Mask))
 					{
-						if (param->bpc == 1) // 1-bit black & white
-						{
-							minX &= 0xF8;	 // Round down 8
-							maxX |= 0x07;	 // Round up 8
-						}
-						else if (param->bpc == 2) // 2-bit index color palette
-						{
-							minX &= 0xFC;	 // Round down 4
-							maxX |= 0x03;	 // Round up 4
-						}
-						else if (param->bpc == 4) // 4-bit index color palette
-						{
-							minX &= 0xFE;	 // Round down 2
-							maxX |= 0x01;	 // Round up 2
-						}
-						else if (IsYJKColorMode(param->colorMode)) // 4 pixels share the same chrominance
-						{
-							minX &= 0xFC;	 // Round down 4
-							maxX |= 0x03;	 // Round up 4
-						}
+						RoundCropX(minX, maxX, param);
 
 						if (param->comp == MSX::COMPRESS_Crop16)
 						{
@@ -934,8 +940,7 @@ bool ExportBitmap(ExportParameters * param, ExporterImg * exp)
 							maxX = 0;
 							for (i = 0; i < param->sizeX; i++)
 							{
-								i32 pixel = param->posX + i + (nx * (param->sizeX + param->gapX)) + ((param->posY + j + (ny * (param->sizeY + param->gapY))) * imageX);
-								u32 rgb = 0xFFFFFF & ((u32*)rawData.data())[pixel];
+								u32 rgb = GetBlockPixel(i, j);
 								if (rgb  != transRGB)
 								{
 									if (i < minX)
@@ -944,26 +949,7 @@ bool ExportBitmap(ExportParameters * param, ExporterImg * exp)
 										maxX = i;
 								}
 							}
-							if (param->bpc == 1) // 1-bit black & white
-							{
-								minX &= 0xF8;	 // Round down 8
-								maxX |= 0x07;	 // Round up 8
-							}
-							else if (param->bpc == 2) // 2-bit index color palette
-							{
-								minX &= 0xFC;	 // Round down 4
-								maxX |= 0x03;	 // Round up 4
-							}
-							else if (param->bpc == 4) // 4-bit index color palette
-							{
-								minX &= 0xFE;	 // Round down 2
-								maxX |= 0x01;	 // Round up 2
-							}
-							else if (IsYJKColorMode(param->colorMode)) // 4 pixels share the same chrominance
-							{
-								minX &= 0xFC;	 // Round down 4
-								maxX |= 0x03;	 // Round up 4
-							}
+							RoundCropX(minX, maxX, param);
 
 							// Add row range info
 							if (param->comp == MSX::COMPRESS_CropLine16)
@@ -992,10 +978,9 @@ bool ExportBitmap(ExportParameters * param, ExporterImg * exp)
 						{
 							for (i = minX; i <= maxX; i += 4)
 							{
-								i32 pixel = param->posX + i + (nx * (param->sizeX + param->gapX)) + ((param->posY + j + (ny * (param->sizeY + param->gapY))) * imageX);
 								u32 rgb[4];
 								for (i32 p = 0; p < 4; p++)
-									rgb[p] = 0xFFFFFF & ((u32*)rawData.data())[pixel + p];
+									rgb[p] = GetBlockPixel(i + p, j);
 								u8 data[4];
 								EncodeYJK(rgb, param, transRGB, data);
 								for (i32 p = 0; p < 4; p++)
@@ -1008,8 +993,7 @@ bool ExportBitmap(ExportParameters * param, ExporterImg * exp)
 						{
 							if ((i >= minX) && (i <= maxX))
 							{
-								i32 pixel = param->posX + i + (nx * (param->sizeX + param->gapX)) + ((param->posY + j + (ny * (param->sizeY + param->gapY))) * imageX);
-								u32 rgb = 0xFFFFFF & ((u32*)rawData.data())[pixel];
+								u32 rgb = GetBlockPixel(i, j);
 								//-----------------------------------------------------------------
 								if (param->bpc == 16) // 16-bit GBR color
 								{
@@ -1096,12 +1080,20 @@ bool ExportBitmap(ExportParameters * param, ExporterImg * exp)
 
 	if (param->bAddIndex)
 	{
+		// Offsets are 16-bit, and MSXi_NO_ENTRY (0x8000) marks the skipped images: a real offset must not reach it
+		u32 maxOffset = param->bSkipEmpty ? MSXi_NO_ENTRY - 1 : 0xFFFF;
+		for (u32 addr : sprtAddr)
+		{
+			if ((addr != NO_ENTRY) && (addr > maxOffset))
+			{
+				printf("Error: Image offset %u doesn't fit in the 16-bit index (max %u%s). Split the image in several exports.\n", addr, maxOffset, param->bSkipEmpty ? ", 0x8000 marks the skipped images" : "");
+				return false;
+			}
+		}
 		strData = MSX::Format("%s_index", param->tabName.c_str());
 		exp->WriteTableBegin(TABLE_U16, strData, "Images index");
-		for (i32 i = 0; i < (i32)sprtAddr.size(); i++)
-		{
-			exp->Write1WordLine(sprtAddr[i], "");
-		}
+		for (u32 addr : sprtAddr)
+			exp->Write1WordLine((u16)((addr == NO_ENTRY) ? MSXi_NO_ENTRY : addr), "");
 		exp->WriteTableEnd("");
 	}
 

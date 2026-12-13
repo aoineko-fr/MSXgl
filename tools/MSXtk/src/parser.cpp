@@ -172,10 +172,10 @@ bool CheckImageRect(const c8* name, i64 x, i64 y, i64 width, i64 height, i32 ima
 FIBITMAP* GetPreparedImage(std::string filename, ExportParameters* param, bool bCrop)
 {
 	// Open and load the file using the default load option
-	std::unique_ptr<FIBITMAP, decltype(&FreeImage_Unload)> dib(LoadImage(param->inFile.c_str()), FreeImage_Unload);
+	std::unique_ptr<FIBITMAP, decltype(&FreeImage_Unload)> dib(LoadImage(filename.c_str()), FreeImage_Unload);
 	if (!dib)
 	{
-		printf("Error: Fail to load %s!\n", param->inFile.c_str());
+		printf("Error: Fail to load %s!\n", filename.c_str());
 		return NULL;
 	}
 

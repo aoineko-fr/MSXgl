@@ -60,6 +60,7 @@
 #include <type_traits>
 #include <cstdio>
 #include <cstdint>
+#include <cassert>
 
 // MSX Tool Kit
 #include "MSXtk_types.h"
@@ -419,7 +420,7 @@ inline CLIEntry CLIPositional(const std::string& name, const std::string& desc, 
 inline CLIEntry CLIAlias(const std::string& alias, const std::string& name) { return CLIEntry(CLI_ENTRY_Alias, alias, name); }
 
 /// Help option
-inline CLIEntry CLIHelp(const std::string& names = "-help") { return CLIEntry(CLI_ENTRY_Help, names, "Display this help"); }
+inline CLIEntry CLIHelp(const std::string& names = "-help|-h|--help|/?") { return CLIEntry(CLI_ENTRY_Help, names, "Display this help"); }
 
 /// -retsize option (for the tools that generate data)
 inline CLIEntry CLIReturnSize() { return CLIEntry(CLI_ENTRY_ReturnSize, "-retsize", "Return the generated data size as exit code (-1 on error)\ninstead of 0 on success and 1 on error"); }
@@ -457,6 +458,9 @@ public:
 			Entry entry;
 			entry.Type = e.Type;
 			entry.Names = SplitNames(e.Names);
+			if ((e.Type != CLI_ENTRY_Group) && (e.Type != CLI_ENTRY_Text) && (e.Type != CLI_ENTRY_Positional))
+				for (const std::string& n : entry.Names)
+					assert(FindOption(n) < 0); // Option names are not case sensitive: two options must not differ only by the case
 			entry.Args = e.Args;
 			entry.Desc = e.Desc;
 			entry.Action = e.Action;
@@ -487,11 +491,13 @@ public:
 				m_ExitCode = 0;
 				return false;
 			}
+			if ((idx >= 0) && (m_Entries[idx].Type == CLI_ENTRY_ReturnSize)) // Read first, so that a parsing error already uses the -retsize exit code
+				m_bReturnSize = true;
 		}
 
 		if (args.empty())
 		{
-			printf("Error: No enough parameters!\n");
+			printf("Error: Not enough parameters!\n");
 			PrintHelp();
 			return Fail();
 		}
@@ -522,6 +528,11 @@ public:
 				Execute(pos.Action, a);
 				if (a.HasError())
 					return Fail();
+			}
+			else if (!args[i].empty() && (args[i][0] != '-'))
+			{
+				printf("Error: Unexpected argument '%s'!\n", args[i].c_str());
+				return Fail();
 			}
 			else
 			{

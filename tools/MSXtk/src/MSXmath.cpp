@@ -683,6 +683,7 @@ int main(int argc, const c8* argv[])
 				requests.push_back(req);
 			}) } });
 	}
+	cli.Add(MSX::GetExporterOptions(conf));
 	cli.Add({ MSX::CLIIntegerHelp() });
 
 	if (!cli.Parse(argc, argv))

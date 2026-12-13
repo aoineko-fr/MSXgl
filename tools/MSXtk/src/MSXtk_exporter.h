@@ -49,6 +49,7 @@
 // MSX Tool Kit
 #include "MSXtk_types.h"
 #include "MSXtk_string.h"
+#include "MSXtk_command.h"
 #include "MSXtk_data.h"
 
 namespace MSX {
@@ -118,7 +119,6 @@ struct ExporterConfig
 	u32          Address;        ///< Address of the first table (ADDRESS_INVALID: none). Following tables are placed just after.
 	bool         SeparateFiles;  ///< Write each table in its own file <dir>/<table>.<ext>
 	bool         IndexTable;     ///< Add a table of {address|offset, size} entries for all tables
-	std::string  IndexName;      ///< Name of the index table (default: <file name>_Index)
 	bool         DefFile;        ///< Write a <file name>_def.h with externs and defines
 	bool         CSymbol;        ///< sdasz80: prefix labels with '_' and export them as globals (callable from C)
 	bool         TableDefine;    ///< C: add a D_<name> define block before each table (allows to add a directive to the table definition)
@@ -132,6 +132,17 @@ struct ExporterConfig
 		, SeparateFiles(false), IndexTable(false), DefFile(false), CSymbol(true), TableDefine(false), SizeDefine(false)
 		, BasicStart(10), BasicStep(10), BasicMaxChars(240) {}
 };
+
+/// Command line options of the tables layout, shared by all the tools that use the Exporter
+inline CLIEntries GetExporterOptions(ExporterConfig& cfg)
+{
+	return {
+		CLIGroup("Tables layout:"),
+		{ "-tabfiles",   "",     "Write each table in its own file (<dir>/<table>.<ext>); the main file\nkeeps the index and the declarations", Flag(cfg.SeparateFiles) },
+		{ "-tabindex",   "",     "Add an index table <first table>_Index of {address or offset, size} entries for all tables\n(C: after the tables, with pointers; ASM, BASIC and binary: first, with offsets)", Flag(cfg.IndexTable) },
+		{ "-tabdef",     "",     "Write a <file>_def.h file with the externs and the size, count,\naddress and offset defines of each table", Flag(cfg.DefFile) },
+	};
+}
 
 /// Standard file header
 struct ExporterHeader
@@ -453,22 +464,6 @@ public:
 		return id;
 	}
 
-	/// Remove path and extension of a file name
-	static std::string BaseName(const std::string& filename)
-	{
-		size_t sep = filename.find_last_of("/\\");
-		std::string name = (sep == std::string::npos) ? filename : filename.substr(sep + 1);
-		size_t dot = name.find_last_of('.');
-		return (dot == std::string::npos) ? name : name.substr(0, dot);
-	}
-
-	/// Remove path of a file name
-	static std::string BaseNameExt(const std::string& filename)
-	{
-		size_t sep = filename.find_last_of("/\\");
-		return (sep == std::string::npos) ? filename : filename.substr(sep + 1);
-	}
-
 private:
 	enum ItemType : u8 { ITEM_Comment, ITEM_Blank, ITEM_Table, ITEM_Raw };
 	struct Item
@@ -514,7 +509,7 @@ private:
 	/// Compute offsets and addresses of every table
 	void Layout(const std::string& filename, bool indexFirst)
 	{
-		m_IndexName = Config.IndexName.empty() ? MakeIdentifier(BaseName(filename) + "_Index") : MakeIdentifier(Config.IndexName);
+		m_IndexName = MakeIdentifier((m_Tables.empty() ? GetBaseName(filename) : m_Tables.front().Name) + "_Index"); // Name of the main (first) table + suffix
 		m_Offset.clear();
 		m_Address.clear();
 
@@ -540,20 +535,16 @@ private:
 	/// Definition file content
 	std::string RenderDef(const std::string& filename) const;
 
+	/// File of a table in separate files mode: <dir>/<table>.<ext> (extension of the main file)
 	std::string TableFileName(const std::string& filename, const ExporterTable& t) const
 	{
-		size_t sep = filename.find_last_of("/\\");
-		std::string dir = (sep == std::string::npos) ? "" : filename.substr(0, sep + 1);
-		size_t dot = filename.find_last_of('.');
-		std::string ext = ((dot == std::string::npos) || ((sep != std::string::npos) && (dot < sep))) ? "" : filename.substr(dot);
-		return dir + t.Name + ext;
+		return GetPath(filename) + t.Name + filename.substr(RemoveExt(filename).size());
 	}
 
+	/// Definition file: <dir>/<base>_def.h
 	std::string DefFileName(const std::string& filename) const
 	{
-		size_t sep = filename.find_last_of("/\\");
-		std::string dir = (sep == std::string::npos) ? "" : filename.substr(0, sep + 1);
-		return dir + BaseName(filename) + "_def.h";
+		return GetPath(filename) + GetBaseName(filename) + "_def.h";
 	}
 };
 
@@ -755,7 +746,7 @@ public:
 
 	std::string Reference(u32 idx, const std::string& file) override
 	{
-		return Extern(m_Exp.GetTable(idx), m_Exp.GetTableAddress(idx)) + " // " + Exporter::BaseNameExt(file) + "\n";
+		return Extern(m_Exp.GetTable(idx), m_Exp.GetTableAddress(idx)) + " // " + RemovePath(file) + "\n";
 	}
 
 	std::string Index() override
@@ -881,8 +872,8 @@ public:
 	{
 		const ExporterTable& t = m_Exp.GetTable(idx);
 		if (IsSdas())
-			return MSX::Format("\t.globl %s ; %s\n", Label(t.Name).c_str(), Exporter::BaseNameExt(file).c_str());
-		return Comment(t.Name + ": " + Exporter::BaseNameExt(file));
+			return MSX::Format("\t.globl %s ; %s\n", Label(t.Name).c_str(), RemovePath(file).c_str());
+		return Comment(t.Name + ": " + RemovePath(file));
 	}
 
 	std::string Index() override
@@ -1030,7 +1021,7 @@ public:
 	std::string Reference(u32 idx, const std::string& file) override
 	{
 		const ExporterTable& t = m_Exp.GetTable(idx);
-		return Comment(MSX::Format("%s: %s (offset %u, %u bytes)", t.Name.c_str(), Exporter::BaseNameExt(file).c_str(), m_Exp.GetTableOffset(idx), t.GetSize()));
+		return Comment(MSX::Format("%s: %s (offset %u, %u bytes)", t.Name.c_str(), RemovePath(file).c_str(), m_Exp.GetTableOffset(idx), t.GetSize()));
 	}
 
 	std::string Index() override
@@ -1188,7 +1179,7 @@ inline std::string Exporter::RenderDef(const std::string& filename) const
 {
 	WriterC c(*this); // Definition file is in C
 	ExportTarget target = Config.Target;
-	std::string base = MakeMacro(BaseName(filename));
+	std::string base = MakeMacro(GetBaseName(filename));
 	std::string s = c.Header();
 	s += "#pragma once\n";
 	bool externs = (target == EXPORT_C) || ((target == EXPORT_Asm) && (Config.Asm == ASMSYNTAX_sdasz80) && Config.CSymbol);

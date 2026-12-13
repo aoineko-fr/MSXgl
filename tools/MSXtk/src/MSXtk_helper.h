@@ -103,6 +103,8 @@ inline bool ParseInt(const std::string& str, i64& value)
 		if (v > 0xFFFFFFFFFFull) // Prevent overflow (40 bits are enough for MSX data)
 			return false;
 	}
+	if (v > 0xFFFFFFFFFFull / (u64)mul) // The multiplied value must also fit in 40 bits
+		return false;
 
 	value = (bNeg ? -(i64)v : (i64)v) * mul;
 	return true;
@@ -110,9 +112,10 @@ inline bool ParseInt(const std::string& str, i64& value)
 
 //-----------------------------------------------------------------------------
 /// Parse a floating-point value (ex: 1.5, -0.25, 1e-3). Return false if the string is not a valid number.
+/// Only decimal notation is accepted: no blank, no hexadecimal float, no inf or nan.
 inline bool ParseFloat(const std::string& str, f64& value)
 {
-	if (str.empty())
+	if (str.empty() || (str.find_first_not_of("0123456789+-.eE") != std::string::npos))
 		return false;
 	c8* end = NULL;
 	value = strtod(str.c_str(), &end);
