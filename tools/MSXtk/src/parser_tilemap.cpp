@@ -489,7 +489,8 @@ bool ExportGM1(ExportParameters* param, ExporterImg* exp)
 		//-------------------------------------------------------------------------
 		// LAYOUT TABLE
 
-		if (param->bTilesName)
+		// With user layers, the base area (layer 0) only selects the tiles to include: it has no name table
+		if (param->bTilesName && ((l > 0) || (param->layers.size() == 1)))
 		{
 			if (param->layers.size() == 1) // Default
 				exp->WriteTableBegin(TABLE_U8, param->tabName + "_Names", "Names Table");
@@ -757,7 +758,8 @@ bool ExportGM2(ExportParameters* param, ExporterImg* exp)
 		//-------------------------------------------------------------------------
 		// LAYOUT TABLE
 
-		if (param->bTilesName)
+		// With user layers, the base area (layer 0) only selects the tiles to include: it has no name table
+		if (param->bTilesName && ((l > 0) || (param->layers.size() == 1)))
 		{
 			if (param->layers.size() == 1) // Default
 				exp->WriteTableBegin(TABLE_U8, param->tabName + "_Names", "Names Table");
