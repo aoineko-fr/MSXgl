@@ -37,8 +37,12 @@ extern u32 CustomPalette[64];
 // Get palette
 u32* GetPalette(ExportParameters* param);
 
-// Get nearest color index
-u8 GetNearestColorIndex(u32 color, u32* pal, i32 count, i32 offset);
+// Get nearest color index in the palette entries [offset:offset+count[
+u8 GetNearestColorIndex(u32 color, const u32* pal, i32 count, i32 offset, ColorDistMode dist = COLORDIST_RGB);
+
+// Dither an image with the given palette entries [first:first+count[ (Floyd-Steinberg or ordered dithering)
+// Each pixel is replaced by a palette color. Transparent pixels are kept and get no error.
+bool DitherToPalette(u32* pixels, i32 width, i32 height, const u32* pal, i32 first, i32 count, DitheringMethod method, ColorDistMode dist, bool bUseTrans, u32 transRGB);
 
 // Get 8-bit GRB color
 u8 GetGBR8(u32 color, bool bUseTrans, u32 transRGB);
@@ -57,6 +61,22 @@ FIBITMAP* GetPreparedImage(std::string filename, ExportParameters* param, bool b
 
 // Check that a rectangle is inside the image (display an error if not)
 bool CheckImageRect(const c8* name, i64 x, i64 y, i64 width, i64 height, i32 imageX, i32 imageY);
+
+//-----------------------------------------------------------------------------
+// Palette helpers (parser_bitmap.cpp)
+//-----------------------------------------------------------------------------
+
+// Prepare the palette of the palette color modes (input, custom or partial palette in CustomPalette)
+bool PreparePalette(FIBITMAP* dib32, ExportParameters* param, u32 transRGB, bool bReduceColor, i32 left, i32 top, i32 right, i32 bottom);
+
+// Export the palette tables (input, custom or partial palette, and their modified versions)
+void ExportPalettes(ExportParameters* param, ExporterImg* exp);
+
+// Get the first palette index usable by opaque pixels (index 0 is reserved for transparent pixels)
+i32 GetFirstColorIndex(ExportParameters* param);
+
+// Get palette index of a color (transparent pixel use index 0)
+u8 GetPaletteIndex(u32 rgb, ExportParameters* param, u32 transRGB);
 
 //-----------------------------------------------------------------------------
 // Mode exporters

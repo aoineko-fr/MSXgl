@@ -130,6 +130,14 @@ enum DitheringMethod
 	DITHER_Cluster16 = FID_CLUSTER16x16, // Ordered clustered dot dithering(order 8 - 16x16 matrix)
 };
 
+// Distance between 2 colors (to search the nearest palette color)
+enum ColorDistMode
+{
+	COLORDIST_RGB,      // Sum of the absolute differences of R, G and B (default)
+	COLORDIST_Weighted, // Euclidean distance weighted for human perception ("redmean" approximation)
+	COLORDIST_Lab,      // Euclidean distance in CIE L*a*b* color space (CIE76 delta E)
+};
+
 // Filter method
 enum FilterMethod
 {
@@ -194,3 +202,6 @@ struct RGB24
 		return ret;
 	}
 };
+
+// Get the distance between 2 colors (only to compare distances computed with the same mode)
+f32 GetColorDistance(RGB24 c1, RGB24 c2, ColorDistMode mode);

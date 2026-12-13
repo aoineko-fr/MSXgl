@@ -21,6 +21,7 @@
 // MSXi
 #include "parser.h"
 #include <cmath>
+#include <cfloat>
 
 //#############################################################################
 //
@@ -123,24 +124,20 @@ struct GroupGM1
 
 //-----------------------------------------------------------------------------
 // Get GM1 chunk ID
-u8 GetChunkIdGM1(std::vector<GroupGM1>& group, ChunkGM1& chunk, ExportParameters* param)
+// Returns false if the image needs more than 32 color groups
+bool GetChunkIdGM1(std::vector<GroupGM1>& group, ChunkGM1& chunk, ExportParameters* param, u8& id)
 {
 	// Force color0 to be smaller than color1
 	if (chunk.Color0 > chunk.Color1)
 		chunk.Invert();
 
-	// Search for existing chunk index
-	if (param->bTilesUnique && group.size())
+	// Unique tiles: add the chunk to the last group (a new group is created if it is full or if the chunk colors don't match)
+	if (param->bTilesUnique)
 	{
-		GroupGM1& grp = group.back();
-		if (grp.Chunks.size() < 8)
+		if (group.size() && group.back().Insert(chunk))
 		{
-			if (!grp.Insert(chunk))
-			{
-				printf("Error: Invalid chunk colors for group %d!\n", (int)(group.size() - 1));
-				exit(1);
-			}
-			return static_cast<u8>(((group.size() - 1) * 8) + grp.Chunks.size() - 1);
+			id = static_cast<u8>(((group.size() - 1) * 8) + group.back().Chunks.size() - 1);
+			return true;
 		}
 	}
 	else
@@ -150,10 +147,16 @@ u8 GetChunkIdGM1(std::vector<GroupGM1>& group, ChunkGM1& chunk, ExportParameters
 			for (u8 j = 0; j < group[i].Chunks.size(); j++)
 			{
 				if (chunk.IsPlain() && group[i].Chunks[j].IsPlain() && (chunk.Color0 == group[i].Chunks[j].Color0)) // Don't check pattern
-					return (i * 8) + j;
+				{
+					id = (i * 8) + j;
+					return true;
+				}
 
 				if (memcmp(&group[i].Chunks[j], &chunk, sizeof(ChunkGM1)) == 0)
-					return (i * 8) + j;
+				{
+					id = (i * 8) + j;
+					return true;
+				}
 			}
 		}
 
@@ -168,7 +171,8 @@ u8 GetChunkIdGM1(std::vector<GroupGM1>& group, ChunkGM1& chunk, ExportParameters
 				if ((chunk.Color0 == group[i].Color0) && (chunk.Color1 == group[i].Color1))
 				{
 					group[i].Chunks.push_back(chunk);
-					return static_cast<u8>((i * 8) + group[i].Chunks.size() - 1);
+					id = static_cast<u8>((i * 8) + group[i].Chunks.size() - 1);
+					return true;
 				}
 			}
 			else if (chunk.IsPlain() && group[i].IsPlain()) // Chunk and group plain
@@ -178,7 +182,8 @@ u8 GetChunkIdGM1(std::vector<GroupGM1>& group, ChunkGM1& chunk, ExportParameters
 				chunk.InvertPattern();
 				group[i].Color1 = chunk.Color0;
 				group[i].Chunks.push_back(chunk);
-				return static_cast<u8>((i * 8) + group[i].Chunks.size() - 1);
+				id = static_cast<u8>((i * 8) + group[i].Chunks.size() - 1);
+				return true;
 			}
 			else if (!chunk.IsPlain() && group[i].IsPlain()) // Chunk not plain and group plain
 			{
@@ -187,7 +192,8 @@ u8 GetChunkIdGM1(std::vector<GroupGM1>& group, ChunkGM1& chunk, ExportParameters
 				{
 					group[i].Color1 = chunk.Color1;
 					group[i].Chunks.push_back(chunk);
-					return static_cast<u8>((i * 8) + group[i].Chunks.size() - 1);
+					id = static_cast<u8>((i * 8) + group[i].Chunks.size() - 1);
+					return true;
 				}
 				else if (chunk.Color1 == group[i].Color0)
 				{
@@ -195,7 +201,8 @@ u8 GetChunkIdGM1(std::vector<GroupGM1>& group, ChunkGM1& chunk, ExportParameters
 					group[i].Color0 = chunk.Color0;
 					group[i].Color1 = chunk.Color1;
 					group[i].Chunks.push_back(chunk);
-					return static_cast<u8>((i * 8) + group[i].Chunks.size() - 1);
+					id = static_cast<u8>((i * 8) + group[i].Chunks.size() - 1);
+					return true;
 				}
 			}
 			else if (chunk.IsPlain() && !group[i].IsPlain())
@@ -203,13 +210,15 @@ u8 GetChunkIdGM1(std::vector<GroupGM1>& group, ChunkGM1& chunk, ExportParameters
 				if (chunk.Color0 == group[i].Color0)
 				{
 					group[i].Chunks.push_back(chunk);
-					return static_cast<u8>((i * 8) + group[i].Chunks.size() - 1);
+					id = static_cast<u8>((i * 8) + group[i].Chunks.size() - 1);
+					return true;
 				}
 				else if (chunk.Color0 == group[i].Color1)
 				{
 					chunk.InvertPattern();
 					group[i].Chunks.push_back(chunk);
-					return static_cast<u8>((i * 8) + group[i].Chunks.size() - 1);
+					id = static_cast<u8>((i * 8) + group[i].Chunks.size() - 1);
+					return true;
 				}
 			}
 		}
@@ -218,8 +227,8 @@ u8 GetChunkIdGM1(std::vector<GroupGM1>& group, ChunkGM1& chunk, ExportParameters
 	// Check for free group
 	if (group.size() >= 32)
 	{
-		printf("Error: Image need more than 32 color groups!\n");
-		exit(1);
+		printf("Error: Image need more than 32 color groups (256 patterns)!\n");
+		return false;
 	}
 
 	// Create new group
@@ -228,8 +237,154 @@ u8 GetChunkIdGM1(std::vector<GroupGM1>& group, ChunkGM1& chunk, ExportParameters
 	grp.Color1 = chunk.Color1;
 	grp.Chunks.push_back(chunk);
 	group.push_back(grp);
-	return static_cast<u8>((group.size() - 1) * 8);
+	id = static_cast<u8>((group.size() - 1) * 8);
+	return true;
 }
+
+//#############################################################################
+//
+// TILES COLORS (GM1, GM2 and GM2i)
+//
+//#############################################################################
+
+//-----------------------------------------------------------------------------
+// Prepare the colors of the tile modes: palette (default, input or custom) and dithering
+bool PrepareTilesColors(FIBITMAP* dib32, std::vector<BYTE>& rawData, i32 imageX, i32 imageY, ExportParameters* param, bool bDither)
+{
+	u32 transRGB = 0xFFFFFF & param->transColor;
+	i32 right = (param->sizeX > 0) ? param->posX + param->sizeX : imageX;
+	i32 bottom = (param->sizeY > 0) ? param->posY + param->sizeY : imageY;
+	if (!PreparePalette(dib32, param, transRGB, false, param->posX, param->posY, std::min(right, imageX), std::min(bottom, imageY)))
+		return false;
+
+	if (bDither && (param->dither != DITHER_None))
+	{
+		i32 first = GetFirstColorIndex(param);
+		DitherToPalette((u32*)rawData.data(), imageX, imageY, GetPalette(param), first, param->palOffset + param->palOutCount - first, param->dither, param->colorDist, param->bUseTrans, transRGB);
+	}
+	return true;
+}
+
+//-----------------------------------------------------------------------------
+// Get the 2 colors of a group of pixels (8x8 tile in GM1, 8x1 line in GM2)
+// - c0/c1: palette indexes (c1 is 0xFF if all pixels have the same color)
+// - useC1: pixels that use the color c1
+// Returns false if the pixels have more than 2 colors:
+// - with --nearest, the 2 colors that give the smallest error are used
+// - else, the pixels of the other colors use c0
+bool GetTwoColors(const std::vector<u32>& px, ExportParameters* param, u8& c0, u8& c1, std::vector<bool>& useC1)
+{
+	u32 transRGB = 0xFFFFFF & param->transColor;
+	std::vector<u8> idx(px.size());
+	std::vector<u8> colors;
+	for (u32 i = 0; i < px.size(); i++)
+	{
+		idx[i] = GetPaletteIndex(px[i], param, transRGB);
+		if (std::find(colors.begin(), colors.end(), idx[i]) == colors.end())
+			colors.push_back(idx[i]);
+	}
+	useC1.assign(px.size(), false);
+	c0 = colors[0];
+	c1 = (colors.size() > 1) ? colors[1] : 0xFF;
+
+	if ((colors.size() > 2) && param->bTilesNearest)
+	{
+		// Error of each pixel for each palette entry (transparent pixels can only use index 0, opaque pixels can't)
+		const f32 BAD = FLT_MAX / 256;
+		const u32* pal = GetPalette(param);
+		i32 first = GetFirstColorIndex(param);
+		i32 last = param->palOffset + param->palOutCount - 1;
+		std::vector<std::array<f32, 16>> cost(px.size());
+		bool bTrans = false;
+		for (u32 i = 0; i < px.size(); i++)
+		{
+			bool t = param->bUseTrans && ((px[i] & 0xFFFFFF) == transRGB);
+			bTrans |= t;
+			for (i32 k = 0; k < 16; k++)
+				cost[i][k] = t ? ((k == 0) ? 0 : BAD) : ((k == 0) || (k < first) || (k > last)) ? BAD : GetColorDistance(RGB24(pal[k]), RGB24(px[i]), param->colorDist);
+		}
+
+		// Search the pair of colors with the smallest error
+		f32 best = FLT_MAX;
+		for (i32 a = bTrans ? 0 : first; a <= last; a++)
+		{
+			if ((a > 0) && (a < first))
+				continue;
+			for (i32 b = a + 1; b <= last; b++)
+			{
+				if (b < first)
+					continue;
+				f32 err = 0;
+				for (u32 i = 0; (i < px.size()) && (err < best); i++)
+					err += std::min(cost[i][a], cost[i][b]);
+				if (err < best)
+				{
+					best = err;
+					c0 = (u8)a;
+					c1 = (u8)b;
+				}
+			}
+		}
+		for (u32 i = 0; i < px.size(); i++)
+			useC1[i] = cost[i][c1] < cost[i][c0];
+		return false;
+	}
+
+	for (u32 i = 0; i < px.size(); i++)
+		useC1[i] = (idx[i] == c1);
+	return colors.size() <= 2;
+}
+
+//-----------------------------------------------------------------------------
+// Report of the tiles with more than 2 colors
+struct ColorConflicts
+{
+	u32 Count = 0;
+
+	void Add(ExportParameters* param, i32 x, i32 y, const c8* area)
+	{
+		if (!param->bTilesNearest && (Count < 8))
+			printf("Warning: More than 2 colors on %s at (%i, %i)\n", area, x, y);
+		Count++;
+	}
+
+	void End(ExportParameters* param, const c8* area)
+	{
+		if (Count == 0)
+			return;
+		if (param->bTilesNearest)
+			printf("%u %s(s) with more than 2 colors use the 2 nearest colors\n", Count, area);
+		else
+			printf("Warning: %u %s(s) with more than 2 colors: the other colors are replaced by the first one (use --nearest to use the 2 nearest colors)\n", Count, area);
+	}
+};
+
+//-----------------------------------------------------------------------------
+// Check a layer size (must be a multiple of 8 pixels)
+void CheckLayerSize(const Layer* layer, u32 l)
+{
+	if ((layer->numX % 8) || (layer->numY % 8))
+		printf("Warning: Size of layer %u (%ux%u) is not a multiple of 8 pixels: the last %u column(s) and %u line(s) are ignored.\n", l, layer->numX, layer->numY, layer->numX % 8, layer->numY % 8);
+}
+
+//-----------------------------------------------------------------------------
+// Get the name table index of a pattern (display an error if the -offset parameter makes it exceed 255)
+bool GetNameIndex(u32 patIdx, ExportParameters* param, u8& name)
+{
+	if (patIdx + param->offset > 255)
+	{
+		printf("Error: Pattern index %u + offset %u exceeds 255!\n", patIdx, param->offset);
+		return false;
+	}
+	name = (u8)(patIdx + param->offset);
+	return true;
+}
+
+//#############################################################################
+//
+// EXPORT GRAPHIC 1
+//
+//#############################################################################
 
 //-----------------------------------------------------------------------------
 // Export GM1 image
@@ -254,7 +409,10 @@ bool ExportGM1(ExportParameters* param, ExporterImg* exp)
 	i32 scanWidth = FreeImage_GetPitch(dib32);
 	std::vector<BYTE> rawData((size_t)scanWidth * imageY);
 	FreeImage_ConvertToRawBits(rawData.data(), dib32, scanWidth, 32, FI_RGBA_RED_MASK, FI_RGBA_GREEN_MASK, FI_RGBA_BLUE_MASK, TRUE);
+	bool bColors = PrepareTilesColors(dib32, rawData, imageX, imageY, param, true);
 	FreeImage_Unload(dib32);
+	if (!bColors)
+		return false;
 
 	// Check image size
 	if (!CheckImageRect("Start position", param->posX, param->posY, 0, 0, imageX, imageY))
@@ -279,16 +437,15 @@ bool ExportGM1(ExportParameters* param, ExporterImg* exp)
 		param->layers.insert(param->layers.begin(), l);
 	}
 
-	//if (param->bTilesUnique)
-	//	param->bTilesName = false;
-
 	// File header
 	exp->WriteHeader();
 
+	ColorConflicts conflicts;
 	for (u32 l = 0; l < param->layers.size(); l++)
 	{
 		Layer* layer = &param->layers[l];
 
+		CheckLayerSize(layer, l);
 		u32 numX = layer->numX / 8;
 		u32 numY = layer->numY / 8;
 		if (!CheckImageRect("Layer", layer->posX, layer->posY, (i64)numX * 8, (i64)numY * 8, imageX, imageY))
@@ -302,39 +459,30 @@ bool ExportGM1(ExportParameters* param, ExporterImg* exp)
 			{
 				ChunkGM1 chunk;
 
-				// Generate chunk
-				std::vector<u8> colors;
+				// Generate chunk: 2 colors for the 8x8 pixels
+				std::vector<u32> px(64);
 				for (i32 j = 0; j < 8; j++) // Y
+					for (i32 i = 0; i < 8; i++) // X
+						px[j * 8 + i] = 0xFFFFFF & ((u32*)rawData.data())[layer->posX + i + (nx * 8) + ((layer->posY + j + (ny * 8)) * imageX)];
+				u8 c0, c1;
+				std::vector<bool> useC1;
+				if (!GetTwoColors(px, param, c0, c1, useC1))
+					conflicts.Add(param, layer->posX + (nx * 8), layer->posY + (ny * 8), "8x8 tile");
+				for (i32 j = 0; j < 8; j++)
 				{
 					u8 pattern = 0;
-					for (i32 i = 0; i < 8; i++) // X
-					{
-						i32 idx = layer->posX + i + (nx * 8) + ((layer->posY + j + (ny * 8)) * imageX);
-						u32 c24 = 0xFFFFFF & ((u32*)rawData.data())[idx];
-						u8 c4 = GetNearestColorIndex(c24, (param->palType == PALETTE_MSX1) ? PaletteMSX1 : PaletteMSX2, 15, 1);
-						if (colors.empty()) // special case: first color
-						{
-							colors.push_back(c4);
-						}
-						else if ((colors.size() == 1) && (c4 != colors[0])) // special case: second color
-						{
-							colors.push_back(c4);
-						}
-
-						if (c4 == colors[0])
-							continue;
-						else if (c4 == colors[1])
+					for (i32 i = 0; i < 8; i++)
+						if (useC1[j * 8 + i])
 							pattern |= 1 << (7 - i);
-						else
-							printf("Warning: More than 2 colors on a 8x8 pixels square (%i, %i)\n", layer->posX + i + (nx * 8), layer->posY + j + (ny * 8));
-					}
 					chunk.Pattern[j] = pattern;
 				}
+				chunk.Color0 = c0;
+				chunk.Color1 = c1;
 
-				chunk.Color0 = colors[0];
-				chunk.Color1 = (colors.size() == 2) ? colors[1] : 0xFF;
-				u8 patIdx = GetChunkIdGM1(chunkList, chunk, param);
-				layoutTable.push_back(patIdx + param->offset);
+				u8 patIdx, name;
+				if (!GetChunkIdGM1(chunkList, chunk, param, patIdx) || !GetNameIndex(patIdx, param, name))
+					return false;
+				layoutTable.push_back(name);
 			}
 		}
 
@@ -356,6 +504,7 @@ bool ExportGM1(ExportParameters* param, ExporterImg* exp)
 			exp->WriteTableEnd("");
 		}
 	}
+	conflicts.End(param, "8x8 tile");
 	i32 namesSize = exp->GetTotalBytes();
 	exp->WriteCommentLine(MSX::Format("Names size: %i Bytes", namesSize));
 
@@ -434,6 +583,11 @@ bool ExportGM1(ExportParameters* param, ExporterImg* exp)
 		exp->WriteTableEnd(MSX::Format("Colors size: %i Bytes", colorsSize));
 	}
 
+	//-------------------------------------------------------------------------
+	// PALETTE TABLE
+
+	ExportPalettes(param, exp);
+
 	exp->WriteLineEnd();
 	exp->WriteCommentLine(MSX::Format("Total size: %i Bytes", exp->GetTotalBytes()));
 
@@ -447,7 +601,7 @@ bool ExportGM1(ExportParameters* param, ExporterImg* exp)
 //#############################################################################
 //
 // EXPORT GRAPHIC 2
-// 
+//
 //#############################################################################
 
 // GM2 chunk
@@ -474,7 +628,7 @@ bool GetChunkIdGM2(std::vector<ChunkGM2>& list, const ChunkGM2& chunk, ExportPar
 	}
 	if (list.size() >= 256) // Only checked for new patterns
 	{
-		printf("Error: Image have more than 256 patterns!\n");
+		printf("Error: Image have more than 256 patterns%s!\n", param->bTiles3Banks ? " in a bank" : " (see --tiles3Banks option)");
 		return false;
 	}
 	list.push_back(chunk);
@@ -486,7 +640,9 @@ bool GetChunkIdGM2(std::vector<ChunkGM2>& list, const ChunkGM2& chunk, ExportPar
 // Export GM2
 bool ExportGM2(ExportParameters* param, ExporterImg* exp)
 {
-	std::vector<ChunkGM2> chunkList;
+	const u32 GM2_BANK_ROWS = 8; // Each third of the screen (8 rows of tiles) has its own patterns/colors bank
+	u32 bankNum = param->bTiles3Banks ? 3 : 1;
+	std::vector<ChunkGM2> chunkList[3];
 	FIBITMAP *dib32;
 
 	//-------------------------------------------------------------------------
@@ -505,7 +661,10 @@ bool ExportGM2(ExportParameters* param, ExporterImg* exp)
 	i32 scanWidth = FreeImage_GetPitch(dib32);
 	std::vector<BYTE> rawData((size_t)scanWidth * imageY);
 	FreeImage_ConvertToRawBits(rawData.data(), dib32, scanWidth, 32, FI_RGBA_RED_MASK, FI_RGBA_GREEN_MASK, FI_RGBA_BLUE_MASK, TRUE);
+	bool bColors = PrepareTilesColors(dib32, rawData, imageX, imageY, param, true);
 	FreeImage_Unload(dib32);
+	if (!bColors)
+		return false;
 
 	// Check image size
 	if (!CheckImageRect("Start position", param->posX, param->posY, 0, 0, imageX, imageY))
@@ -530,74 +689,68 @@ bool ExportGM2(ExportParameters* param, ExporterImg* exp)
 		param->layers.insert(param->layers.begin(), l);
 	}
 
-	//if (param->bTilesUnique)
-	//	param->bTilesName = false;
-
 	// File header
 	exp->WriteHeader();
 
+	ColorConflicts conflicts;
 	for (u32 l = 0; l < param->layers.size(); l++)
 	{
 		Layer* layer = &param->layers[l];
 
+		CheckLayerSize(layer, l);
 		u32 numX = layer->numX / 8;
 		u32 numY = layer->numY / 8;
 		if (!CheckImageRect("Layer", layer->posX, layer->posY, (i64)numX * 8, (i64)numY * 8, imageX, imageY))
 			return false;
+		if (param->bTiles3Banks && (numY > 3 * GM2_BANK_ROWS))
+			printf("Warning: Layer %u has %u rows of tiles but the screen has only 24: rows 24 and more use the third bank.\n", l, numY);
 
 		// Parse image
 		std::vector<u8> layoutTable;
 		for (u32 ny = 0; ny < numY; ny++)
 		{
+			u32 bank = std::min(ny / GM2_BANK_ROWS, bankNum - 1); // Bank of the tile row
 			for (u32 nx = 0; nx < numX; nx++)
 			{
 				ChunkGM2 chunk;
 
-				// Generate chunk
+				// Generate chunk: 2 colors for each line of 8 pixels
+				bool bConflict = false;
 				for (i32 j = 0; j < 8; j++)
 				{
-					u8 pattern = 0;
-					std::vector<u8> colors;
+					std::vector<u32> px(8);
 					for (i32 i = 0; i < 8; i++)
-					{
-						i32 idx = layer->posX + i + (nx * 8) + ((layer->posY + j + (ny * 8)) * imageX);
-						u32 c24 = 0xFFFFFF & ((u32*)rawData.data())[idx];
-						u8 c4 = GetNearestColorIndex(c24, (param->palType == PALETTE_MSX1) ? PaletteMSX1 : PaletteMSX2, 15, 1);
-						if (colors.empty()) // special case: first color
-						{
-							colors.push_back(c4);
-						}
-						else if ((colors.size() == 1) && (c4 != colors[0])) // special case: second color
-						{
-							colors.push_back(c4);
-						}
+						px[i] = 0xFFFFFF & ((u32*)rawData.data())[layer->posX + i + (nx * 8) + ((layer->posY + j + (ny * 8)) * imageX)];
+					u8 c0, c1;
+					std::vector<bool> useC1;
+					if (!GetTwoColors(px, param, c0, c1, useC1))
+						bConflict = true;
+					if (c1 == 0xFF)
+						c1 = c0;
 
-						if (c4 == colors[0])
-							continue;
-						else if (c4 == colors[1])
+					u8 pattern = 0;
+					for (i32 i = 0; i < 8; i++)
+						if (useC1[i])
 							pattern |= 1 << (7 - i);
-						else
-							printf("Warning: More than 2 colors on a 8 pixels line (%i, %i)\n", layer->posX + i + (nx * 8), layer->posY + j + (ny * 8));
-					}
-					if (colors.size() == 1)
-						colors.push_back(colors[0]);
 
-					if (colors[0] > colors[1])
+					if (c0 > c1)
 					{
 						chunk.Pattern[j] = ~pattern;
-						chunk.Color[j] = (colors[0] << 4) + colors[1];
+						chunk.Color[j] = (c0 << 4) + c1;
 					}
 					else
 					{
 						chunk.Pattern[j] = pattern;
-						chunk.Color[j] = (colors[1] << 4) + colors[0];
+						chunk.Color[j] = (c1 << 4) + c0;
 					}
 				}
+				if (bConflict)
+					conflicts.Add(param, layer->posX + (nx * 8), layer->posY + (ny * 8), "8x8 tile");
 
-				u8 patIdx;
-				if (!GetChunkIdGM2(chunkList, chunk, param, patIdx))
+				u8 patIdx, name;
+				if (!GetChunkIdGM2(chunkList[bank], chunk, param, patIdx) || !GetNameIndex(patIdx, param, name))
 					return false;
-				layoutTable.push_back(patIdx + param->offset);
+				layoutTable.push_back(name);
 			}
 		}
 
@@ -619,23 +772,25 @@ bool ExportGM2(ExportParameters* param, ExporterImg* exp)
 			exp->WriteTableEnd("");
 		}
 	}
+	conflicts.End(param, "8x8 tile");
 	i32 namesSize = exp->GetTotalBytes();
 	exp->WriteCommentLine(MSX::Format("Names size: %i Bytes", namesSize));
 
 	//-------------------------------------------------------------------------
-	// PATTERNS TABLE
+	// PATTERNS TABLE (one per bank)
 
-	i32 patternsSize = 0;
-	if (param->bTilesPattern)
+	for (u32 b = 0; (b < bankNum) && param->bTilesPattern; b++)
 	{
-		exp->WriteTableBegin(TABLE_U8, param->tabName + "_Patterns", "Patterns Table");
+		i32 start = exp->GetTotalBytes();
+		std::string suffix = (bankNum > 1) ? MSX::Format("%u", b) : "";
+		exp->WriteTableBegin(TABLE_U8, param->tabName + "_Patterns" + suffix, (bankNum > 1) ? MSX::Format("Patterns Table (bank %u)", b) : "Patterns Table");
 		if (param->comp != MSX::COMPRESS_None)
 		{
 			// Build data
 			std::vector<u8> bytes;
-			for (i32 i = 0; i < (i32)chunkList.size(); i++)
+			for (i32 i = 0; i < (i32)chunkList[b].size(); i++)
 				for (i32 j = 0; j < 8; j++)
-					bytes.push_back(chunkList[i].Pattern[j]);
+					bytes.push_back(chunkList[b][i].Pattern[j]);
 
 			// Compress
 			if (MSX::IsGenericCompressor(param->comp))
@@ -643,35 +798,36 @@ bool ExportGM2(ExportParameters* param, ExporterImg* exp)
 		}
 		else
 		{
-			for (i32 i = 0; i < (i32)chunkList.size(); i++)
+			for (i32 i = 0; i < (i32)chunkList[b].size(); i++)
 			{
 				// Print sprite header
 				exp->WriteSpriteHeader(i + param->offset);
 				for (i32 j = 0; j < 8; j++)
 				{
 					exp->WriteLineBegin();
-					exp->Write8BitsData(chunkList[i].Pattern[j]);
+					exp->Write8BitsData(chunkList[b][i].Pattern[j]);
 					exp->WriteLineEnd();
 				}
 			}
 		}
-		patternsSize = exp->GetTotalBytes() - namesSize;
-		exp->WriteTableEnd(MSX::Format("Patterns size: %i Bytes", patternsSize));
+		exp->WriteTableEnd(MSX::Format("Patterns size: %i Bytes", exp->GetTotalBytes() - start));
 	}
 
 	//-------------------------------------------------------------------------
-	// COLORS TABLE
+	// COLORS TABLE (one per bank)
 
-	if (param->bTilesColor)
+	for (u32 b = 0; (b < bankNum) && param->bTilesColor; b++)
 	{
-		exp->WriteTableBegin(TABLE_U8, param->tabName + "_Colors", "Colors Table");
+		i32 start = exp->GetTotalBytes();
+		std::string suffix = (bankNum > 1) ? MSX::Format("%u", b) : "";
+		exp->WriteTableBegin(TABLE_U8, param->tabName + "_Colors" + suffix, (bankNum > 1) ? MSX::Format("Colors Table (bank %u)", b) : "Colors Table");
 		if (param->comp != MSX::COMPRESS_None)
 		{
 			// Build data
 			std::vector<u8> bytes;
-			for (i32 i = 0; i < (i32)chunkList.size(); i++)
+			for (i32 i = 0; i < (i32)chunkList[b].size(); i++)
 				for (i32 j = 0; j < 8; j++)
-					bytes.push_back(chunkList[i].Color[j]);
+					bytes.push_back(chunkList[b][i].Color[j]);
 
 			// Compress
 			if (MSX::IsGenericCompressor(param->comp))
@@ -679,21 +835,25 @@ bool ExportGM2(ExportParameters* param, ExporterImg* exp)
 		}
 		else
 		{
-			for (i32 i = 0; i < (i32)chunkList.size(); i++)
+			for (i32 i = 0; i < (i32)chunkList[b].size(); i++)
 			{
 				// Print sprite header
 				exp->WriteSpriteHeader(i + param->offset);
 				exp->WriteLineBegin();
 				for (i32 j = 0; j < 8; j++)
 				{
-					exp->Write1ByteData(chunkList[i].Color[j]);
+					exp->Write1ByteData(chunkList[b][i].Color[j]);
 				}
 				exp->WriteLineEnd();
 			}
 		}
-		i32 colorsSize = exp->GetTotalBytes() - namesSize - patternsSize;
-		exp->WriteTableEnd(MSX::Format("Colors size: %i Bytes", colorsSize));
+		exp->WriteTableEnd(MSX::Format("Colors size: %i Bytes", exp->GetTotalBytes() - start));
 	}
+
+	//-------------------------------------------------------------------------
+	// PALETTE TABLE
+
+	ExportPalettes(param, exp);
 
 	exp->WriteLineEnd();
 	exp->WriteCommentLine(MSX::Format("Total size: %i Bytes", exp->GetTotalBytes()));
@@ -855,6 +1015,38 @@ GM2i_Chunk ConvertChunk(const std::array<RGB24, 8>& src, u32* pal, u8 first, u8 
 }
 
 //-----------------------------------------------------------------------------
+// Export a GM2i table (compressed with a generic compressor, or 1 tile per line block)
+void ExportGM2iTable(ExportParameters* param, ExporterImg* exp, const std::vector<u8>& data, const std::string& name, const c8* comment, bool bPattern)
+{
+	exp->WriteTableBegin(TABLE_U8, param->tabName + name, comment);
+	if (MSX::IsGenericCompressor(param->comp))
+		ExportCompressed(param, exp, data);
+	else
+	{
+		loop(i, data.size())
+		{
+			if ((i % 8) == 0)
+				exp->WriteCommentLine(MSX::Format("Tile[%i] (offset:%i)", i / 8, i));
+			if (bPattern) // One line per pattern byte
+			{
+				exp->WriteLineBegin();
+				exp->Write8BitsData(data[i]);
+				exp->WriteLineEnd();
+			}
+			else // One line per tile
+			{
+				if ((i % 8) == 0)
+					exp->WriteLineBegin();
+				exp->Write1ByteData(data[i]);
+				if ((i % 8) == 7)
+					exp->WriteLineEnd();
+			}
+		}
+	}
+	exp->WriteTableEnd();
+}
+
+//-----------------------------------------------------------------------------
 // Export GM2i (interlace mode with 2 images)
 bool ExportGM2i(ExportParameters* param, ExporterImg* exp)
 {
@@ -879,7 +1071,10 @@ bool ExportGM2i(ExportParameters* param, ExporterImg* exp)
 	i32 scanWidth = FreeImage_GetPitch(dib32);
 	std::vector<BYTE> rawData((size_t)scanWidth * imageY);
 	FreeImage_ConvertToRawBits(rawData.data(), dib32, scanWidth, 32, FI_RGBA_RED_MASK, FI_RGBA_GREEN_MASK, FI_RGBA_BLUE_MASK, TRUE);
+	bool bColors = PreparePalette(dib32, param, 0xFFFFFF & param->transColor, false, 0, 0, imageX, imageY); // The image is already cropped
 	FreeImage_Unload(dib32);
+	if (!bColors)
+		return false;
 	u32* rgb = (u32*)rawData.data();
 
 	if ((imageX <= 0) || (imageY <= 0) || ((imageX % 8) != 0))
@@ -888,12 +1083,18 @@ bool ExportGM2i(ExportParameters* param, ExporterImg* exp)
 		return false;
 	}
 
+	// File header
+	exp->WriteHeader();
+
 	i32 chunkNum = (imageX / 8) * imageY;
 	std::vector<u8> patternFrame1(chunkNum);
 	std::vector<u8> colorFrame1(chunkNum);
 	std::vector<u8> patternFrame2(chunkNum);
 	std::vector<u8> colorFrame2(chunkNum);
 
+	u32* pal = GetPalette(param);
+	u8 first = (u8)GetFirstColorIndex(param);
+	u8 last = (u8)(param->palOffset + param->palOutCount - 1);
 	for (i32 y = 0; y < param->sizeY; y++)
 	{
 		for (i32 x = 0; x < param->sizeX; x += 8)
@@ -901,13 +1102,9 @@ bool ExportGM2i(ExportParameters* param, ExporterImg* exp)
 			std::array<RGB24, 8> pixels;
 			loop(i, 8)
 				pixels[i] = RGB24(rgb[y * imageX + x + i]);
-			GM2i_Chunk chunk = ConvertChunk(pixels, PaletteMSX1, 1, 15, param->gm2iFlickerPenalty);
-			
-			i32 idx = x + y % 8 + ((y / 8) * imageX);
+			GM2i_Chunk chunk = ConvertChunk(pixels, pal, first, last, param->gm2iFlickerPenalty);
 
-			//printf("%04i | F1:[%02x][%02x] F2:[%02x][%02x] Idx:%i\n", cnt++,
-			//	chunk.Frame1.Pattern, (chunk.Frame1.Color1 << 4) + chunk.Frame1.Color0, 
-			//	chunk.Frame2.Pattern, (chunk.Frame2.Color1 << 4) + chunk.Frame2.Color0, idx);
+			i32 idx = x + y % 8 + ((y / 8) * imageX);
 
 			patternFrame1[idx] = chunk.Frame1.Pattern;
 			colorFrame1[idx]   = (chunk.Frame1.Color1 << 4) + chunk.Frame1.Color0;
@@ -916,59 +1113,27 @@ bool ExportGM2i(ExportParameters* param, ExporterImg* exp)
 		}
 	}
 
-	// Frame 1 pattern data
-	exp->WriteTableBegin(TABLE_U8, param->tabName + "_pattern1", "Frame 1 pattern data");
-	loop (i, patternFrame1.size())
+	// Names table: each tile has its own pattern (with one bank per third of the screen if there are more than 256 tiles)
+	if (param->bTilesName)
 	{
-		if ((i % 8) == 0)
-			exp->WriteCommentLine(MSX::Format("Tile[%i] (offset:%i)", i / 8, i));
-		exp->WriteLineBegin();
-		exp->Write8BitsData(patternFrame1[i]);
-		exp->WriteLineEnd();
+		std::vector<u8> names(chunkNum / 8);
+		loop(i, names.size())
+			if (!GetNameIndex(i % 256, param, names[i]))
+				return false;
+		exp->WriteTableBegin(TABLE_U8, param->tabName + "_Names", "Names Table");
+		if (param->bTilesCompressNames && MSX::IsGenericCompressor(param->comp))
+			ExportCompressed(param, exp, names);
+		else
+			ExportTable(param, exp, names, imageX / 8);
+		exp->WriteTableEnd();
 	}
-	exp->WriteTableEnd();
 
-	// Frame 1 color data
-	exp->WriteTableBegin(TABLE_U8, param->tabName + "_color1",   "Frame 1 color data");
-	loop(i, colorFrame1.size())
-	{
-		if ((i % 8) == 0)
-		{
-			exp->WriteCommentLine(MSX::Format("Tile[%i] (offset:%i)", i / 8, i));
-			exp->WriteLineBegin();
-		}
-		exp->Write1ByteData(colorFrame1[i]);
-		if ((i % 8) == 7)
-			exp->WriteLineEnd();
-	}
-	exp->WriteTableEnd();
+	ExportGM2iTable(param, exp, patternFrame1, "_pattern1", "Frame 1 pattern data", true);
+	ExportGM2iTable(param, exp, colorFrame1, "_color1", "Frame 1 color data", false);
+	ExportGM2iTable(param, exp, patternFrame2, "_pattern2", "Frame 2 pattern data", true);
+	ExportGM2iTable(param, exp, colorFrame2, "_color2", "Frame 2 color data", false);
 
-	// Frame 2 pattern data
-	exp->WriteTableBegin(TABLE_U8, param->tabName + "_pattern2", "Frame 2 pattern data");
-	loop(i, patternFrame2.size())
-	{
-		if ((i % 8) == 0)
-			exp->WriteCommentLine(MSX::Format("Tile[%i] (offset:%i)", i / 8, i));
-		exp->WriteLineBegin();
-		exp->Write8BitsData(patternFrame2[i]);
-		exp->WriteLineEnd();
-	}
-	exp->WriteTableEnd();
-
-	// Frame 2 color data
-	exp->WriteTableBegin(TABLE_U8, param->tabName + "_color2",   "Frame 2 color data");
-	loop(i, colorFrame2.size())
-	{
-		if ((i % 8) == 0)
-		{
-			exp->WriteCommentLine(MSX::Format("Tile[%i] (offset:%i)", i / 8, i));
-			exp->WriteLineBegin();
-		}
-		exp->Write1ByteData(colorFrame2[i]);
-		if ((i % 8) == 7)
-			exp->WriteLineEnd();
-	}
-	exp->WriteTableEnd();
+	ExportPalettes(param, exp);
 
 	bool bSaved = exp->Export();
 	return bSaved;

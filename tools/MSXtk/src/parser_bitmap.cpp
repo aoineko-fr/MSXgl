@@ -203,13 +203,114 @@ void ExportPalette(ExportParameters* param, ExporterImg* exp, const PaletteMod* 
 }
 
 //-----------------------------------------------------------------------------
+// Prepare the palette of the palette color modes (input, custom or partial palette in CustomPalette)
+// The palette is generated from the whole image, or from the [left, top, right, bottom] area with --palcrop
+// bReduceColor: image colors are already reduced to the palette precision
+bool PreparePalette(FIBITMAP* dib32, ExportParameters* param, u32 transRGB, bool bReduceColor, i32 left, i32 top, i32 right, i32 bottom)
+{
+	// Get custom palette for 16 colors mode
+	if ((param->palType == PALETTE_Input) || (param->palType == PALETTE_Partial))
+	{
+		for (i32 i = 0; i < param->palInCount; i++)
+			CustomPalette[i] = (param->palType == PALETTE_Partial) ? ReducePaletteColor(param->palInput[i], param) : ColorRGB(param->palInput[i], param);
+	}
+	
+	// Custom palette for palette color modes
+	if (IsPaletteColorMode(param->colorMode) && ((param->palType == PALETTE_Custom) || (param->palType == PALETTE_Partial)))
+	{
+		i32 inNum = (param->palType == PALETTE_Partial) ? param->palInCount : 0;
+		RGBQUAD* inPal = (param->palType == PALETTE_Partial) ? (RGBQUAD*)CustomPalette : NULL;
+
+		// Generate the palette from the whole image (default) or only from the exported area
+		FIBITMAP* dibArea = param->bPalCrop ? FreeImage_Copy(dib32, left, top, right, bottom) : FreeImage_Clone(dib32);
+		if (dibArea == NULL)
+		{
+			printf("Error: Fail to crop image for palette generation!\n");
+			return false;
+		}
+		FIBITMAP* dibSource = GetPaletteSourceImage(dibArea, param, transRGB);
+		FreeImage_Unload(dibArea);
+		dibArea = dibSource;
+		if (dibArea == NULL)
+		{
+			printf("Error: Fail to prepare image for palette generation!\n");
+			return false;
+		}
+		i32 quantCount = (param->palType == PALETTE_Custom) ? param->palOffset + param->palOutCount - GetFirstColorIndex(param) : param->palOutCount;
+		FIBITMAP* dibPal = FreeImage_ColorQuantizeEx(dibArea, FIQ_LFPQUANT, quantCount, inNum, inPal); // Try Lossless Fast Pseudo-Quantization algorithm (if there are 15 colors or less)
+		bool bLossless = (dibPal != NULL);
+		if (dibPal == NULL)
+		{
+			FIBITMAP* dib24 = FreeImage_ConvertTo24Bits(dibArea);
+			if (dib24 == NULL)
+			{
+				printf("Error: Fail to convert image to 24-bit colors for palette generation!\n");
+				FreeImage_Unload(dibArea);
+				return false;
+			}
+			FreeImage_Unload(dibArea);
+			dibArea = dib24;
+			dibPal = FreeImage_ColorQuantizeEx(dibArea, FIQ_NNQUANT, quantCount, inNum, inPal); // Else, use Efficient Statistical Computations for Optimal Color Quantization
+		}
+		FreeImage_Unload(dibArea);
+		if (dibPal == NULL)
+		{
+			printf("Error: Fail to quantize image colors!\n");
+			return false;
+		}
+		RGBQUAD* pal = FreeImage_GetPalette(dibPal);
+		if (bLossless) // Clear unused entries (they contain FreeImage default grayscale palette)
+		{
+			bool bUsed[256] = {};
+			for (u32 y = 0; y < FreeImage_GetHeight(dibPal); y++)
+			{
+				const BYTE* line = FreeImage_GetScanLine(dibPal, y);
+				for (u32 x = 0; x < FreeImage_GetWidth(dibPal); x++)
+					bUsed[line[x]] = true;
+			}
+			for (i32 c = 0; c < quantCount; c++)
+				if (!bUsed[c])
+					((u32*)pal)[c] = 0;
+		}
+		FillPalette(pal, CustomPalette, param);
+		FreeImage_Unload(dibPal);
+
+		// Palette generation can create new colors, so reduce them and remove the ones that would be identical on the VDP
+		if (param->pal24 || !bReduceColor)
+		{
+			i32 first = GetFirstColorIndex(param);
+			for (i32 i = first; i < param->palOffset + param->palOutCount; i++)
+			{
+				CustomPalette[i] = ReducePaletteColor(CustomPalette[i], param);
+				if (IsColorInPalette(CustomPalette[i], CustomPalette + first, i - first))
+					CustomPalette[i] = 0;
+			}
+		}
+	}
+	return true;
+}
+
+//-----------------------------------------------------------------------------
+// Export the palette tables (input, custom or partial palette, and their modified versions)
+void ExportPalettes(ExportParameters* param, ExporterImg* exp)
+{
+	if (IsPaletteColorMode(param->colorMode) && ((param->palType == PALETTE_Custom) || (param->palType == PALETTE_Partial) || (param->palType == PALETTE_Input)))
+	{
+		ExportPalette(param, exp, NULL);
+
+		for (u32 i = 0; i < param->palMod.size(); i++) // Modified palette
+			ExportPalette(param, exp, &param->palMod[i]);
+	}
+}
+
+//-----------------------------------------------------------------------------
 // Get palette index of a color (transparent pixel use index 0)
 u8 GetPaletteIndex(u32 rgb, ExportParameters* param, u32 transRGB)
 {
 	if (param->bUseTrans && (rgb == transRGB))
 		return 0;
 	i32 first = GetFirstColorIndex(param);
-	return GetNearestColorIndex(rgb, GetPalette(param), param->palOffset + param->palOutCount - first, first);
+	return GetNearestColorIndex(rgb, GetPalette(param), param->palOffset + param->palOutCount - first, first, param->colorDist);
 }
 
 //-----------------------------------------------------------------------------
@@ -430,6 +531,9 @@ bool ExportBitmap(ExportParameters * param, ExporterImg * exp)
 	i32 scanWidth = FreeImage_GetPitch(dib32);
 	std::vector<BYTE> rawData((size_t)scanWidth * imageY);
 	FreeImage_ConvertToRawBits(rawData.data(), dib32, scanWidth, 32, FI_RGBA_RED_MASK, FI_RGBA_GREEN_MASK, FI_RGBA_BLUE_MASK, TRUE);
+	std::vector<BYTE> srcData; // Source colors (for palette dithering)
+	if (IsPaletteColorMode(param->colorMode) && (param->dither != DITHER_None))
+		srcData = rawData;
 
 	if (bReduceColor) // convert image for use with 9-bit palette
 	{
@@ -498,88 +602,24 @@ bool ExportBitmap(ExportParameters * param, ExporterImg * exp)
 		return false;
 	}
 
-	// Get custom palette for 16 colors mode
-	if ((param->palType == PALETTE_Input) || (param->palType == PALETTE_Partial))
+	// Get the palette of palette color modes
+	if (!PreparePalette(dib32, param, transRGB, bReduceColor, param->posX, param->posY, (i32)right, (i32)bottom))
 	{
-		for (i32 i = 0; i < param->palInCount; i++)
-			CustomPalette[i] = (param->palType == PALETTE_Partial) ? ReducePaletteColor(param->palInput[i], param) : ColorRGB(param->palInput[i], param);
+		FreeImage_Unload(dib32);
+		return false;
 	}
-	
-	// Custom palette for palette color modes
-	if (IsPaletteColorMode(param->colorMode) && ((param->palType == PALETTE_Custom) || (param->palType == PALETTE_Partial)))
+
+	// Dithering of palette color modes (from the source colors, before their reduction)
+	if (IsPaletteColorMode(param->colorMode) && (param->dither != DITHER_None))
 	{
-		i32 inNum = (param->palType == PALETTE_Partial) ? param->palInCount : 0;
-		RGBQUAD* inPal = (param->palType == PALETTE_Partial) ? (RGBQUAD*)CustomPalette : NULL;
-
-		// Generate the palette from the whole image (default) or only from the exported area
-		FIBITMAP* dibArea = param->bPalCrop ? FreeImage_Copy(dib32, param->posX, param->posY, (i32)right, (i32)bottom) : FreeImage_Clone(dib32);
-		if (dibArea == NULL)
-		{
-			printf("Error: Fail to crop image for palette generation!\n");
-			FreeImage_Unload(dib32);
-			return false;
-		}
-		FIBITMAP* dibSource = GetPaletteSourceImage(dibArea, param, transRGB);
-		FreeImage_Unload(dibArea);
-		dibArea = dibSource;
-		if (dibArea == NULL)
-		{
-			printf("Error: Fail to prepare image for palette generation!\n");
-			FreeImage_Unload(dib32);
-			return false;
-		}
-		i32 quantCount = (param->palType == PALETTE_Custom) ? param->palOffset + param->palOutCount - GetFirstColorIndex(param) : param->palOutCount;
-		FIBITMAP* dibPal = FreeImage_ColorQuantizeEx(dibArea, FIQ_LFPQUANT, quantCount, inNum, inPal); // Try Lossless Fast Pseudo-Quantization algorithm (if there are 15 colors or less)
-		bool bLossless = (dibPal != NULL);
-		if (dibPal == NULL)
-		{
-			FIBITMAP* dib24 = FreeImage_ConvertTo24Bits(dibArea);
-			if (dib24 == NULL)
-			{
-				printf("Error: Fail to convert image to 24-bit colors for palette generation!\n");
-				FreeImage_Unload(dibArea);
-				FreeImage_Unload(dib32);
-				return false;
-			}
-			FreeImage_Unload(dibArea);
-			dibArea = dib24;
-			dibPal = FreeImage_ColorQuantizeEx(dibArea, FIQ_NNQUANT, quantCount, inNum, inPal); // Else, use Efficient Statistical Computations for Optimal Color Quantization
-		}
-		FreeImage_Unload(dibArea);
-		if (dibPal == NULL)
-		{
-			printf("Error: Fail to quantize image colors!\n");
-			FreeImage_Unload(dib32);
-			return false;
-		}
-		RGBQUAD* pal = FreeImage_GetPalette(dibPal);
-		if (bLossless) // Clear unused entries (they contain FreeImage default grayscale palette)
-		{
-			bool bUsed[256] = {};
-			for (u32 y = 0; y < FreeImage_GetHeight(dibPal); y++)
-			{
-				const BYTE* line = FreeImage_GetScanLine(dibPal, y);
-				for (u32 x = 0; x < FreeImage_GetWidth(dibPal); x++)
-					bUsed[line[x]] = true;
-			}
-			for (i32 c = 0; c < quantCount; c++)
-				if (!bUsed[c])
-					((u32*)pal)[c] = 0;
-		}
-		FillPalette(pal, CustomPalette, param);
-		FreeImage_Unload(dibPal);
-
-		// Palette generation can create new colors, so reduce them and remove the ones that would be identical on the VDP
-		if (param->pal24 || !bReduceColor)
-		{
-			i32 first = GetFirstColorIndex(param);
-			for (i32 i = first; i < param->palOffset + param->palOutCount; i++)
-			{
-				CustomPalette[i] = ReducePaletteColor(CustomPalette[i], param);
-				if (IsColorInPalette(CustomPalette[i], CustomPalette + first, i - first))
-					CustomPalette[i] = 0;
-			}
-		}
+		u32* src = (u32*)srcData.data();
+		u32* dst = (u32*)rawData.data();
+		i32 first = GetFirstColorIndex(param);
+		u32 srcTrans = 0xFFFFFF & param->transColor;
+		DitherToPalette(src, imageX, imageY, GetPalette(param), first, param->palOffset + param->palOutCount - first, param->dither, param->colorDist, param->bUseTrans, srcTrans);
+		for (i32 i = 0; i < imageX * imageY; i++)
+			if (!param->bUseTrans || ((src[i] & 0xFFFFFF) != srcTrans)) // Transparent pixels keep their (reduced) color
+				dst[i] = src[i];
 	}
 
 	// Apply dithering for 2 color mode
@@ -633,10 +673,9 @@ bool ExportBitmap(ExportParameters * param, ExporterImg * exp)
 		exp->WriteCommentLine("Font header data");
 		exp->Write1ByteLine((u8)((8 << 4) + (param->sizeY & 0x0F)), "Data size [x|y]");
 		exp->Write1ByteLine((u8)(((param->fontX & 0x0F) << 4) + (param->fontY & 0x0F)), "Font size [x|y]");
-		strData = MSX::Format("First character ASCII code (%c)", param->fontFirst);
-		exp->Write1ByteLine((u8)param->fontFirst, strData);
-		strData = MSX::Format("Last character ASCII code (%c)", param->fontLast);
-		exp->Write1ByteLine((u8)param->fontLast, strData);
+		auto CharName = [](c8 c) { u8 v = (u8)c; return ((v >= 32) && (v < 127)) ? MSX::Format("%c", v) : MSX::Format("0x%02X", v); }; // Only printable ASCII in comments
+		exp->Write1ByteLine((u8)param->fontFirst, "First character ASCII code (" + CharName(param->fontFirst) + ")");
+		exp->Write1ByteLine((u8)param->fontLast, "Last character ASCII code (" + CharName(param->fontLast) + ")");
 	}
 
 	// BLOAD header
@@ -1100,13 +1139,7 @@ bool ExportBitmap(ExportParameters * param, ExporterImg * exp)
 	//-------------------------------------------------------------------------
 	// PALETTE TABLE
 
-	if (IsPaletteColorMode(param->colorMode) && ((param->palType == PALETTE_Custom) || (param->palType == PALETTE_Partial) || (param->palType == PALETTE_Input)))
-	{
-		ExportPalette(param, exp, NULL);
-
-		for (u32 i = 0; i < param->palMod.size(); i++) // Modified palette
-			ExportPalette(param, exp, &param->palMod[i]);
-	}
+	ExportPalettes(param, exp);
 
 	// Write file
 	bool bSaved = exp->Export();

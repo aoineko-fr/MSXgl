@@ -23,6 +23,7 @@
 #include <iostream>
 #include <cmath>
 #include <memory>
+#include <cfloat>
 
 // MSXi
 #include "parser.h"
@@ -48,18 +49,16 @@ u32* GetPalette(ExportParameters* param)
 
 //-----------------------------------------------------------------------------
 // Get nearest color index
-u8 GetNearestColorIndex(u32 color, u32* pal, i32 count, i32 offset)
+u8 GetNearestColorIndex(u32 color, const u32* pal, i32 count, i32 offset, ColorDistMode dist)
 {
 	u8 bestIndex = 0;
-	i32 bestWeight = 256 * 4;
+	f32 bestWeight = FLT_MAX;
 
 	RGB24 c = RGB24(color);
 
 	for (i32 i = offset; i < count + offset; i++)
 	{
-		RGB24 p = RGB24(pal[i]);
-
-		i32 weight = abs(p.R - c.R) + abs(p.G - c.G) + abs(p.B - c.B);
+		f32 weight = GetColorDistance(RGB24(pal[i]), c, dist);
 		if (weight < bestWeight)
 		{
 			bestWeight = weight;
@@ -68,6 +67,122 @@ u8 GetNearestColorIndex(u32 color, u32* pal, i32 count, i32 offset)
 	}
 
 	return bestIndex;
+}
+
+//-----------------------------------------------------------------------------
+// Ordered dithering matrix: size and type (Bayer: dispersed dots; cluster: clustered dots)
+struct DitherMatrixInfo
+{
+	DitheringMethod Method;
+	i32             Size;
+	bool            bCluster;
+};
+const DitherMatrixInfo g_DitherMatrices[] =
+{
+	{ DITHER_Bayer4,    4,  false },
+	{ DITHER_Bayer8,    8,  false },
+	{ DITHER_Bayer16,   16, false },
+	{ DITHER_Cluster6,  6,  true },
+	{ DITHER_Cluster8,  8,  true },
+	{ DITHER_Cluster16, 16, true },
+};
+
+//-----------------------------------------------------------------------------
+// Build an ordered dithering threshold matrix (values in [0:1[)
+std::vector<f32> GetDitherMatrix(const DitherMatrixInfo& info)
+{
+	i32 n = info.Size;
+	std::vector<i32> rank(n * n);
+	if (info.bCluster) // Rank the cells by distance from the center (dots grow from the center)
+	{
+		std::vector<i32> order(n * n);
+		for (i32 i = 0; i < n * n; i++)
+			order[i] = i;
+		auto Dist = [n](i32 i) { f32 dx = (i % n) - (n - 1) / 2.f, dy = (i / n) - (n - 1) / 2.f; return dx * dx + dy * dy + atan2f(dy, dx) * 0.001f; };
+		std::stable_sort(order.begin(), order.end(), [&](i32 a, i32 b) { return Dist(a) < Dist(b); });
+		for (i32 i = 0; i < n * n; i++)
+			rank[order[i]] = i;
+	}
+	else // Bayer matrix: M(2n) = [4M, 4M+2; 4M+3, 4M+1]
+	{
+		rank[0] = 0;
+		for (i32 s = 1; s < n; s *= 2)
+			for (i32 y = s - 1; y >= 0; y--)
+				for (i32 x = s - 1; x >= 0; x--)
+				{
+					i32 v = 4 * rank[y * n + x];
+					rank[y * n + x] = v;
+					rank[y * n + x + s] = v + 2;
+					rank[(y + s) * n + x] = v + 3;
+					rank[(y + s) * n + x + s] = v + 1;
+				}
+	}
+	std::vector<f32> m(n * n);
+	for (i32 i = 0; i < n * n; i++)
+		m[i] = (rank[i] + 0.5f) / (n * n);
+	return m;
+}
+
+//-----------------------------------------------------------------------------
+// Dither an image with the given palette entries [first:first+count[
+// Each pixel is replaced by a palette color. Transparent pixels are kept and get no error.
+bool DitherToPalette(u32* pixels, i32 width, i32 height, const u32* pal, i32 first, i32 count, DitheringMethod method, ColorDistMode dist, bool bUseTrans, u32 transRGB)
+{
+	auto IsTrans = [&](u32 c) { return bUseTrans && ((c & 0xFFFFFF) == transRGB); };
+	auto Clamp = [](f32 v) { return (v < 0.f) ? 0.f : (v > 255.f) ? 255.f : v; };
+	auto Nearest = [&](f32 r, f32 g, f32 b) { return GetNearestColorIndex(((u32)Clamp(r) << 16) | ((u32)Clamp(g) << 8) | (u32)Clamp(b), pal, count, first, dist); };
+
+	if (method == DITHER_Floyd) // Error diffusion: 7/16 right, 3/16 bottom-left, 5/16 bottom, 1/16 bottom-right
+	{
+		std::vector<f32> err((size_t)(width + 2) * 2 * 3, 0.f); // 2 lines of errors (with 1 pixel margin on each side)
+		for (i32 y = 0; y < height; y++)
+		{
+			f32* cur = &err[(size_t)((y & 1) * (width + 2)) * 3];
+			f32* next = &err[(size_t)(((y + 1) & 1) * (width + 2)) * 3];
+			std::fill(next, next + (width + 2) * 3, 0.f);
+			for (i32 x = 0; x < width; x++)
+			{
+				u32& p = pixels[y * width + x];
+				if (IsTrans(p))
+					continue;
+				RGB24 c(p);
+				f32* e = &cur[(x + 1) * 3];
+				f32 v[3] = { c.R + e[0], c.G + e[1], c.B + e[2] };
+				u32 out = pal[Nearest(v[0], v[1], v[2])] & 0xFFFFFF;
+				RGB24 o(out);
+				f32 d[3] = { Clamp(v[0]) - o.R, Clamp(v[1]) - o.G, Clamp(v[2]) - o.B };
+				for (i32 k = 0; k < 3; k++)
+				{
+					cur[(x + 2) * 3 + k] += d[k] * 7.f / 16.f;
+					next[(x + 0) * 3 + k] += d[k] * 3.f / 16.f;
+					next[(x + 1) * 3 + k] += d[k] * 5.f / 16.f;
+					next[(x + 2) * 3 + k] += d[k] * 1.f / 16.f;
+				}
+				p = (p & 0xFF000000) | out;
+			}
+		}
+		return true;
+	}
+
+	for (const DitherMatrixInfo& info : g_DitherMatrices) // Ordered dithering: threshold added to each component before the nearest color search
+	{
+		if (info.Method != method)
+			continue;
+		std::vector<f32> m = GetDitherMatrix(info);
+		f32 spread = 255.f / cbrtf((f32)count); // Average gap between palette colors
+		for (i32 y = 0; y < height; y++)
+			for (i32 x = 0; x < width; x++)
+			{
+				u32& p = pixels[y * width + x];
+				if (IsTrans(p))
+					continue;
+				RGB24 c(p);
+				f32 t = (m[(y % info.Size) * info.Size + (x % info.Size)] - 0.5f) * spread;
+				p = (p & 0xFF000000) | (pal[Nearest(c.R + t, c.G + t, c.B + t)] & 0xFFFFFF);
+			}
+		return true;
+	}
+	return false;
 }
 
 //-----------------------------------------------------------------------------

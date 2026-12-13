@@ -47,12 +47,12 @@ enum TableFormat
 /// Sprit layer information
 struct Layer
 {
-	i32 posX;					///< Start X position for the layer (relative to block coordante)
-	i32 posY;					///< Start Y position for the layer (relative to block coordante)
-	u32 numX;					///< Width of the layer (in sprite size unit)
-	u32 numY;					///< Height of the layer (in sprite size unit)
-	bool size16;				///< 
-	bool include;				///< 
+	i32 posX = 0;				///< Start X position for the layer (relative to block coordinate)
+	i32 posY = 0;				///< Start Y position for the layer (relative to block coordinate)
+	u32 numX = 0;				///< Width of the layer (sprite mode: in sprite size unit; GM1/GM2 modes: in pixels)
+	u32 numY = 0;				///< Height of the layer (sprite mode: in sprite size unit; GM1/GM2 modes: in pixels)
+	bool size16 = false;		///< Sprite mode: 16x16 sprites (else 8x8)
+	bool include = true;		///< Sprite mode: include the layer colors (else exclude them)
 	std::vector<u32> colors;	///< Layer colors
 };
 
@@ -76,8 +76,8 @@ struct ConfigMGLV
 	u8   freq;					///< Display frequency (50 or 60 Hz)
 	u16  width;					///< Video width
 	u16  height;				///< Video height
-	u16  minSkip;				///< Video height
-	u16  minFill;				///< Video height
+	u16  minSkip;				///< Minimal size of a skip chunk
+	u16  minFill;				///< Minimal size of a fill chunk
 
 	ConfigMGLV(): 
 		headerMode(MGLV_HEADER_FULL),
@@ -127,14 +127,15 @@ struct ExportParameters
 	MSX::DataFormat format;		///< Data format to use for text export (@see MSX::DataFormat)
 	MSX::AsmSyntax syntax;		///< Assember syntax (@see MSX::AsmSyntax)
 	bool bSkipEmpty;			///< Skip empty block (be aware this option change the block index)
-	DitheringMethod dither;		///< The dithering method to use (only for 1-bit BPC)
+	DitheringMethod dither;		///< The dithering method to use (1-bit, palette color modes, GM1 and GM2)
+	ColorDistMode colorDist;	///< Distance used to search the nearest palette color
 	bool bAddCopy;				///< Add copyright information from file
 	std::string copyFile;		///< Copyright filename
 	bool bAddHeader;			///< Add export header table
 	bool bAddIndex;				///< Add index table (should be necessary if bSkipEmpty is True)
 	bool bAddFont;				///< Add font header information data (@see MSXi_Font)
-	c8 fontFirst;				///< First character ASCII code
-	c8 fontLast;				///< Last character ASCII code
+	c8 fontFirst;				///< First character ASCII code (0-255; read as a byte)
+	c8 fontLast;				///< Last character ASCII code (0-255; read as a byte)
 	u8 fontX;					///< Font width (can be equal or greater than sizeX)
 	u8 fontY;					///< Font height (can be equal or greater than sizeY)
 	u8 offset;					///< Offset of layout index for GM1 et GM2 mode
@@ -150,6 +151,8 @@ struct ExportParameters
 	bool bTilesName;			///< GM2 mode: Include name table
 	bool bTilesPattern;			///< GM2 mode: Include pattern table
 	bool bTilesColor;			///< GM2 mode: Include color table
+	bool bTilesNearest;			///< GM1/GM2 modes: use the 2 nearest colors when a tile (GM1) or a line (GM2) has more than 2 colors
+	bool bTiles3Banks;			///< GM2 mode: one patterns/colors bank per third of the screen (768 patterns)
 	bool bBLOAD;				///< Add header for BLOAD image
 	FilterMethod scaleFilter;
 	u16 scaleX;
@@ -192,6 +195,7 @@ struct ExportParameters
 		syntax = MSX::ASMSYNTAX_sdasz80;
 		bSkipEmpty = FALSE;
 		dither = DITHER_None;
+		colorDist = COLORDIST_RGB;
 		bAddCopy = FALSE;
 		copyFile = "";
 		bAddHeader = FALSE;
@@ -213,6 +217,8 @@ struct ExportParameters
 		bTilesName = TRUE;
 		bTilesPattern = TRUE;
 		bTilesColor = TRUE;
+		bTilesNearest = FALSE;
+		bTiles3Banks = FALSE;
 		bBLOAD = FALSE;
 		scaleFilter = FILTER_Catmull;
 		scaleX = 0;
@@ -310,7 +316,7 @@ public:
 		}
 		h.Params.push_back(MSX::Format("Compressor:     %s", GetCompressorName(Param->comp)));
 		h.Params.push_back(MSX::Format("Skip empty:     %s", Param->bSkipEmpty ? "TRUE" : "FALSE"));
-		if ((Param->mode == MODE_GM1) || (Param->mode == MODE_GM2))
+		if ((Param->mode == MODE_GM1) || (Param->mode == MODE_GM2) || (Param->mode == MODE_GM2i))
 			h.Params.push_back(MSX::Format("Offset:         %i", Param->offset));
 	}
 

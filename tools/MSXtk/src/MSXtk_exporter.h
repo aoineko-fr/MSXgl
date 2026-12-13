@@ -110,6 +110,42 @@ inline const c8* GetExportExtension(ExportTarget target)
 	return "";
 }
 
+/// Number format: example and targets that can write it (other targets use their default format)
+struct DataFormatInfo
+{
+	DataFormat Format;  ///< Number format
+	const c8*  Example; ///< Example of number (help and warnings)
+	u8         Targets; ///< Text targets that support the format (see ExportTargetMask)
+	bool       bSdas;   ///< Supported by sdasz80 (for EXPORT_Asm)
+};
+const DataFormatInfo g_DataFormats[] =
+{
+	{ DATAFORMAT_Decimal,         "210",        EXPORT_MASK_Text, true },
+	{ DATAFORMAT_DecimalSigned,   "-46",        EXPORT_MASK_Text, true },
+	{ DATAFORMAT_DecimalUnsigned, "210",        EXPORT_MASK_Text, true },
+	{ DATAFORMAT_Hexa,            "0xD2",       EXPORT_MASK_Text, true },
+	{ DATAFORMAT_HexaC,           "0xD2",       EXPORT_MASK_C | EXPORT_MASK_Asm, true },
+	{ DATAFORMAT_HexaASM,         "0D2h",       EXPORT_MASK_Asm, false },
+	{ DATAFORMAT_HexaPascal,      "$D2",        EXPORT_MASK_Asm, false },
+	{ DATAFORMAT_HexaBasic,       "&HD2",       EXPORT_MASK_BASIC, false },
+	{ DATAFORMAT_HexaAnd,         "&D2",        EXPORT_MASK_BASIC, false },
+	{ DATAFORMAT_HexaSharp,       "#D2",        EXPORT_MASK_Asm, false },
+	{ DATAFORMAT_HexaRaw,         "D2",         EXPORT_MASK_BASIC, false },
+	{ DATAFORMAT_Binary,          "0b11010010", EXPORT_MASK_Text, true },
+	{ DATAFORMAT_BinaryC,         "0b11010010", EXPORT_MASK_C | EXPORT_MASK_Asm, true },
+	{ DATAFORMAT_BinaryASM,       "11010010b",  EXPORT_MASK_Asm, false },
+	{ DATAFORMAT_Float,           "1.5",        EXPORT_MASK_Text, true },
+};
+
+/// Get the information of a number format (NULL if unknown)
+inline const DataFormatInfo* GetDataFormatInfo(DataFormat format)
+{
+	for (const DataFormatInfo& f : g_DataFormats)
+		if (f.Format == format)
+			return &f;
+	return NULL;
+}
+
 /// Exporter configuration
 struct ExporterConfig
 {
@@ -408,6 +444,8 @@ public:
 	bool Export(const std::string& filename)
 	{
 		std::vector<OutFile> files = Build(filename);
+		if (m_BuildError)
+			return false;
 		for (const OutFile& f : files)
 		{
 			FILE* file = fopen(f.Name.c_str(), "wb");
@@ -482,6 +520,28 @@ private:
 	i32                        m_Open = -1;
 	ExporterLine               m_Line;
 	bool                       m_LineOpen = false;
+	bool                       m_BuildError = false; // Last Build() failed (the error is already displayed)
+
+	/// Check that the index entries fit in 16 bits (display an error if not)
+	bool CheckIndex(bool pointers) const
+	{
+		for (u32 i = 0; i < m_Tables.size(); i++)
+		{
+			if (!m_Tables[i].InIndex)
+				continue;
+			if (m_Tables[i].GetSize() > 0xFFFF)
+			{
+				printf("Error: Table %s is %u bytes but the index table can only store sizes up to 65535 bytes!\n", m_Tables[i].Name.c_str(), m_Tables[i].GetSize());
+				return false;
+			}
+			if (!pointers && (GetIndexPos(i) > 0xFFFF))
+			{
+				printf("Error: Table %s is at %s 0x%X but the index table can only store 16-bit values!\n", m_Tables[i].Name.c_str(), (m_Address[i] != ADDRESS_INVALID) ? "address" : "offset", GetIndexPos(i));
+				return false;
+			}
+		}
+		return true;
+	}
 
 	ExporterTable& Current()
 	{
@@ -567,6 +627,8 @@ public:
 	virtual bool IsIndexFirst() const { return true; }
 	/// Mask of the raw text items to write (see ExportTargetMask)
 	virtual u8 GetRawMask() const = 0;
+	/// Has an error been found while rendering (the error is already displayed)
+	bool HasError() const { return m_Error; }
 
 	/// Comment line
 	virtual std::string Comment(const std::string& text) = 0;
@@ -669,6 +731,7 @@ public:
 protected:
 	const Exporter&       m_Exp;
 	const ExporterConfig& m_Cfg;
+	bool                  m_Error = false;
 
 	/// Hexadecimal number of 'digits' digits
 	virtual std::string Hexa(u32 v, u32 digits) const { return MSX::Format("0x%0*X", digits, v); }
@@ -897,6 +960,8 @@ protected:
 
 	std::string Hexa(u32 v, u32 digits) const override
 	{
+		if (IsSdas()) // sdasz80 only supports C syntax
+			return MSX::Format("0x%0*X", digits, v);
 		switch (m_Cfg.Format)
 		{
 		case DATAFORMAT_HexaC:      return MSX::Format("0x%0*X", digits, v);
@@ -909,7 +974,7 @@ protected:
 
 	std::string Binary(const std::string& bits) const override
 	{
-		if (IsSdas() && (m_Cfg.Format != DATAFORMAT_BinaryASM))
+		if (IsSdas() || (m_Cfg.Format == DATAFORMAT_BinaryC)) // sdasz80 only supports C syntax
 			return "0b" + bits;
 		return bits + "b";
 	}
@@ -1037,9 +1102,17 @@ public:
 	}
 
 protected:
-	u16 m_Line; ///< Next line number
+	u32 m_Line; ///< Next line number
 
-	std::string Hexa(u32 v, u32 digits) const override { return MSX::Format("&H%0*X", digits, v); }
+	std::string Hexa(u32 v, u32 digits) const override
+	{
+		switch (m_Cfg.Format)
+		{
+		case DATAFORMAT_HexaAnd: return MSX::Format("&%0*X", digits, v);
+		case DATAFORMAT_HexaRaw: return MSX::Format("%0*X", digits, v); // To be read as string (ex: READ A$:V=VAL("&H"+A$))
+		default:                 return MSX::Format("&H%0*X", digits, v);
+		}
+	}
 	std::string Binary(const std::string& bits) const override { return "&B" + bits; }
 
 	/// Get the next line number
@@ -1047,8 +1120,11 @@ protected:
 	{
 		u32 num = m_Line;
 		m_Line += m_Cfg.BasicStep;
-		if (num > 65529)
-			printf("Warning: BASIC line number %u exceeds 65529\n", num);
+		if ((num > 65529) && !m_Error)
+		{
+			printf("Error: BASIC line number %u exceeds 65529! Use a smaller start line or step, or split the data.\n", num);
+			m_Error = true;
+		}
 		return MSX::Format("%u ", num);
 	}
 };
@@ -1115,11 +1191,22 @@ inline std::vector<Exporter::OutFile> Exporter::Build(const std::string& filenam
 	if (m_Open >= 0)
 		EndTable();
 	std::vector<OutFile> files;
+	m_BuildError = false;
 	std::unique_ptr<Writer> w = CreateWriter(*this);
 	if (!w)
 		return files;
 
 	Layout(filename, Config.IndexTable && w->IsIndexFirst());
+	if (Config.IndexTable && !CheckIndex(Config.Target == EXPORT_C)) // C index uses pointers
+	{
+		m_BuildError = true;
+		return files;
+	}
+
+	// Number format not supported by the target: the target default format is used
+	const DataFormatInfo* fmt = GetDataFormatInfo(Config.Format);
+	if (!w->IsBinary() && fmt && (!(fmt->Targets & w->GetRawMask()) || ((Config.Target == EXPORT_Asm) && (Config.Asm == ASMSYNTAX_sdasz80) && !fmt->bSdas)))
+		printf("Warning: Number format '%s' is not supported by this output; default format is used.\n", fmt->Example);
 
 	std::string main = w->Header();
 	bool mainHasData = false;
@@ -1172,6 +1259,11 @@ inline std::vector<Exporter::OutFile> Exporter::Build(const std::string& filenam
 	if (Config.DefFile)
 		files.push_back({ DefFileName(filename), RenderDef(filename) });
 
+	if (w->HasError())
+	{
+		m_BuildError = true;
+		files.clear();
+	}
 	return files;
 }
 

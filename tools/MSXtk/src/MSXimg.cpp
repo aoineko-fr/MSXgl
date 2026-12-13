@@ -119,7 +119,7 @@ const LayerType g_LayerTypes[] =
 	{ "e16", "Exclude 16x16 sprites layer with all colors but the provided ones", true,  false },
 	{ "gm2", "Tiles layout layer (GM1 & GM2 modes; nx/ny are in pixels)",        false, true },
 	{ NULL,  " sx/sy is layer start position in pixel in a block",                false, false },
-	{ NULL,  " nx/ny is layer size in sprite count (1 equal 8 or 16 according to sprite size)", false, false },
+	{ NULL,  " nx/ny is layer size in sprite count (1 equal 8 or 16 according to sprite size; in pixels for gm2 layers)", false, false },
 	{ NULL,  " Colors are in RGB 24 bits format (0xFFFFFF)",                      false, false },
 };
 
@@ -194,7 +194,7 @@ int main(int argc, const char* argv[])
 	{
 		{ "auto",        COMPRESS_AUTO,             "Determine a good compression method according to parameters" },
 		{ "best",        COMPRESS_BEST,             "Search for best compressor according to input parameters (smallest data)" },
-		MSX::CLIValueText("Sprite, GM1, GM2 and text modes:"),
+		MSX::CLIValueText("Sprite, GM1, GM2, GM2i and text modes:"),
 	});
 	for (const std::unique_ptr<MSX::Packer>& p : MSX::GetPackers())
 		compValues.push_back({ p->GetName(), p->GetId(), MSX::Format("%s (unpack: %s)", p->GetDesc(), p->GetUnpacker()), "" });
@@ -250,7 +250,7 @@ int main(int argc, const char* argv[])
 		MSX::CLIGroup("Color options:"),
 		{ "-trans",   "color",  "Transparency color (in RGB 24 bits format : 0xFFFFFF)", MSX::Bind(param.transColor) + MSX::Flag(param.bUseTrans) },
 		{ "-opacity", "color",  "Opacity color (in RGB 24 bits format : 0xFFFFFF). All other colors are considered transparent", MSX::Bind(param.opacityColor) + MSX::Flag(param.bUseOpacity) },
-		{ "-bpc",     "?",      "Number of bits per color for the output image (support 1, 4 and 8-bits)", MSX::ChoiceTable(g_BpcPresets, [&param](const ColorPreset& p, MSX::CLIArgs&) { param.colorMode = p.Color; param.bpc = p.Bpc; }) },
+		{ "-bpc",     "?",      "Number of bits per color for the output image", MSX::ChoiceTable(g_BpcPresets, [&param](const ColorPreset& p, MSX::CLIArgs&) { param.colorMode = p.Color; param.bpc = p.Bpc; }) },
 		{ "-color",   "?",      "Color mode for bitmap export (override -bpc)",                            MSX::ChoiceTable(g_ColorPresets, [&param](const ColorPreset& p, MSX::CLIArgs&) { param.colorMode = p.Color; param.bpc = p.Bpc; }) },
 		{ "-pal",     "?",      "Palette to use for 16 colors mode", MSX::ChoiceCall({
 			{ "msx1",    PALETTE_MSX1,    "Use default MSX1 palette" },
@@ -281,7 +281,7 @@ int main(int argc, const char* argv[])
 				a.ReadAll(mod.scale, mod.contrast);
 				param.palMod.push_back(mod);
 			}) },
-		{ "-dither",  "?",      "Dithering method (for 1-bit color only)", MSX::Choice(param.dither, {
+		{ "-dither",  "?",      "Dithering method (1-bit color, palette color modes, text, GM1 and GM2 modes)", MSX::Choice(param.dither, {
 			{ "none",      DITHER_None,      "No dithering (default)" },
 			{ "floyd",     DITHER_Floyd,     "Floyd & Steinberg error diffusion algorithm" },
 			{ "bayer4",    DITHER_Bayer4,    "Bayer ordered dispersed dot dithering (order 2 - 4x4 - dithering matrix)" },
@@ -290,6 +290,10 @@ int main(int argc, const char* argv[])
 			{ "cluster6",  DITHER_Cluster6,  "Ordered clustered dot dithering (order 3 - 6x6 matrix)" },
 			{ "cluster8",  DITHER_Cluster8,  "Ordered clustered dot dithering (order 4 - 8x8 matrix)" },
 			{ "cluster16", DITHER_Cluster16, "Ordered clustered dot dithering (order 8 - 16x16 matrix)" } }) },
+		{ "-colordist", "?",    "Distance used to search the nearest palette color", MSX::Choice(param.colorDist, {
+			{ "rgb",       COLORDIST_RGB,      "Sum of the R, G and B differences (default)" },
+			{ "weighted",  COLORDIST_Weighted, "Distance weighted for human perception (\"redmean\")" },
+			{ "lab",       COLORDIST_Lab,      "Distance in CIE L*a*b* color space (slower)" } }) },
 
 		//.....................................................................
 		MSX::CLIGroup("Transformations:"),
@@ -318,18 +322,18 @@ int main(int argc, const char* argv[])
 		//.....................................................................
 		MSX::CLIGroup("Exporter options:"),
 		{ "-data",    "?",       "Text format for numbers", MSX::Choice(param.format, {
-			{ "dec",     MSX::DATAFORMAT_Decimal,    "Decimal data (c & asm)" },
-			{ "hexa",    MSX::DATAFORMAT_Hexa,       "Default hexadecimal data (depend on langage; default)" },
-			{ "hexa0x",  MSX::DATAFORMAT_HexaC,      "Hexadecimal data (0xFF; c & asm)" },
-			{ "hexaH",   MSX::DATAFORMAT_HexaASM,    "Hexadecimal data (0FFh; asm only)" },
-			{ "hexa$",   MSX::DATAFORMAT_HexaPascal, "Hexadecimal data ($FF; asm only)" },
-			{ "hexa&H",  MSX::DATAFORMAT_HexaBasic,  "Hexadecimal data (&HFF; basic only)" },
-			{ "hexa&",   MSX::DATAFORMAT_HexaAnd,    "Hexadecimal data (&FF)" },
-			{ "hexa#",   MSX::DATAFORMAT_HexaSharp,  "Hexadecimal data (#FF; asm only)" },
-			{ "hexaraw", MSX::DATAFORMAT_HexaRaw,    "Hexadecimal data without prefix (FF)" },
-			{ "bin",     MSX::DATAFORMAT_Binary,     "Binary data (11001100b; asm only)" },
-			{ "bin0b",   MSX::DATAFORMAT_BinaryC,    "Binary data (0b11001100)" },
-			{ "binB",    MSX::DATAFORMAT_BinaryASM,  "Binary data (11001100B)" } }) },
+			{ "dec",     MSX::DATAFORMAT_Decimal,    "Decimal data (210)" },
+			{ "hexa",    MSX::DATAFORMAT_Hexa,       "Default hexadecimal data of the output language (0xD2, $D2 or &HD2; default)" },
+			{ "hexa0x",  MSX::DATAFORMAT_HexaC,      "Hexadecimal data (0xD2; C and assembler)" },
+			{ "hexaH",   MSX::DATAFORMAT_HexaASM,    "Hexadecimal data (0D2h; assembler only, except sdasz80)" },
+			{ "hexa$",   MSX::DATAFORMAT_HexaPascal, "Hexadecimal data ($D2; assembler only, except sdasz80)" },
+			{ "hexa&H",  MSX::DATAFORMAT_HexaBasic,  "Hexadecimal data (&HD2; BASIC only)" },
+			{ "hexa&",   MSX::DATAFORMAT_HexaAnd,    "Hexadecimal data (&D2; BASIC only)" },
+			{ "hexa#",   MSX::DATAFORMAT_HexaSharp,  "Hexadecimal data (#D2; assembler only, except sdasz80)" },
+			{ "hexaraw", MSX::DATAFORMAT_HexaRaw,    "Hexadecimal data without prefix (D2; BASIC only, to be read as string)" },
+			{ "bin",     MSX::DATAFORMAT_Binary,     "Default binary data of the output language (0b11010010, 11010010b or &B11010010)" },
+			{ "bin0b",   MSX::DATAFORMAT_BinaryC,    "Binary data (0b11010010; C and assembler)" },
+			{ "binB",    MSX::DATAFORMAT_BinaryASM,  "Binary data (11010010b; assembler only, except sdasz80)" } }) },
 		{ "-asm",     "?",       "Assembler number format", MSX::Choice(param.syntax, {
 			{ "sdasz80", MSX::ASMSYNTAX_sdasz80, "SDCC format (default)" },
 			{ "tniasm",  MSX::ASMSYNTAX_tniASM,  "tniASM format" },
@@ -362,6 +366,8 @@ int main(int argc, const char* argv[])
 		{ "--noTilesName",               "",  "Exclude name table (default: false)",                     MSX::Flag(param.bTilesName, false) },
 		{ "--noTilesPattern",            "",  "Exclude pattern table (default: false)",                  MSX::Flag(param.bTilesPattern, false) },
 		{ "--noTilesColor",              "",  "Exclude color table (default: false)",                    MSX::Flag(param.bTilesColor, false) },
+		{ "--nearest",                   "",  "Use the 2 nearest colors when a tile (GM1) or a line of 8 pixels (GM2)\nhas more than 2 colors (default: the other colors use the first color)", MSX::Flag(param.bTilesNearest) },
+		{ "--tiles3Banks",               "",  "GM2: one patterns/colors bank per third of the screen (up to 768 patterns)\nThe bank is selected by the tile row (0-7: bank 0, 8-15: bank 1, 16-23: bank 2)", MSX::Flag(param.bTiles3Banks) },
 
 		//.....................................................................
 		MSX::CLIGroup("GM2i specific options:"),
@@ -374,11 +380,11 @@ int main(int argc, const char* argv[])
 			{ "short", MGLV_HEADER_SHORT, "Short data header without image information" },
 			{ "none",  MGLV_HEADER_NONE,  "No header" } }) },
 		{ "-mglvSeg",     "x", "Segment size (default: 8)",                                          MSX::Bind(param.mglvConfig.segmentSize) },
-		{ "-mglvFreq",    "x", "Movie frequency (default: 60)",                                      MSX::Bind(param.mglvConfig.freq) },
+		{ "-mglvFreq",    "x", "Movie frequency (default: 50)",                                      MSX::Bind(param.mglvConfig.freq) },
 		{ "-mglvTime",    "x", "Duration of image in screen frames (default: 5, for 12 fps at 60 Hz)", MSX::Bind(param.mglvConfig.frameSkip) },
 		{ "-mglvLoop",    "",  "Loop the movie when the end is reached",                             MSX::Flag(param.mglvConfig.isLooping) },
 		{ "-mglvMinSkip", "x", "Minimal size of skip chunk (default: 8)",                            MSX::Bind(param.mglvConfig.minSkip) },
-		{ "-mglvMinFill", "x", "Minimal size of fill chunk (default: 60)",                           MSX::Bind(param.mglvConfig.minFill) },
+		{ "-mglvMinFill", "x", "Minimal size of fill chunk (default: 8)",                           MSX::Bind(param.mglvConfig.minFill) },
 		MSX::CLIIntegerHelp(),
 	});
 
@@ -441,9 +447,9 @@ int main(int argc, const char* argv[])
 	{
 		printf("Warning: -skip as no effect without transparency color.\n");
 	}
-	if ((param.dither != DITHER_None) && (param.bpc != 1))
+	if ((param.dither != DITHER_None) && (param.bpc != 1) && (param.mode != MODE_Text) && (param.mode != MODE_GM1) && (param.mode != MODE_GM2) && !((param.mode == MODE_Bitmap) && IsPaletteColorMode(param.colorMode)))
 	{
-		printf("Warning: Dithering only work with 1-bit color format (current is %i-bits). Dithering value will be ignored.\n", param.bpc);
+		printf("Warning: Dithering only work with 1-bit color format, palette color modes, text, GM1 and GM2 modes (current is %s). Dithering value will be ignored.\n", GetColorModeName(param.colorMode));
 	}
 	if (IsYJKColorMode(param.colorMode) && ((param.sizeX % 4) != 0))
 	{
@@ -580,7 +586,7 @@ int main(int argc, const char* argv[])
 
 	//-------------------------------------------------------------------------
 	// Check the compressor against the export mode
-	// - Sprite, GM1, GM2 and text modes: generic compressors (RLEp, Pletter, Bitbuster, Bitbuster2, ZX0, LZ48)
+	// - Sprite, GM1, GM2, GM2i and text modes: generic compressors (RLEp, Pletter, Bitbuster, Bitbuster2, ZX0, LZ48)
 	// - Bitmap mode: crop and RLE compressors (MSXi format)
 	// - Other modes: no compressor
 	if (param.comp != MSX::COMPRESS_None)
@@ -589,7 +595,7 @@ int main(int argc, const char* argv[])
 		bool bValid;
 		switch (param.mode)
 		{
-		case MODE_Sprite: case MODE_GM1: case MODE_GM2: case MODE_Text: bValid = bGeneric; break;
+		case MODE_Sprite: case MODE_GM1: case MODE_GM2: case MODE_GM2i: case MODE_Text: bValid = bGeneric; break;
 		case MODE_Bitmap: bValid = !bGeneric; break;
 		default: bValid = false; break;
 		}

@@ -30,8 +30,6 @@
 struct ChunkSC0
 {
 	u8 Pattern[8];
-	u8 Coverage;
-	u8 Usage;
 
 	// Check if chunks are equals
 	bool IsEqual(ChunkSC0& chunk)
@@ -40,20 +38,6 @@ struct ChunkSC0
 			if (chunk.Pattern[i] != Pattern[i])
 				return false;
 		return true;
-	}
-
-	// Compute chunk information
-	void Compute()
-	{
-		Coverage = 0;
-		loop(i, 8)
-		{
-			loop(j, 8)
-			{
-				if (Pattern[i] & (1 << j))
-					Coverage++;
-			}
-		}
 	}
 
 	// Return empty chunk
@@ -82,14 +66,9 @@ u16 GetChunkIdSC0(std::vector<ChunkSC0>& list, ChunkSC0& chunk, ExportParameters
 	for (u32 i = 0; i < list.size(); i++)
 	{
 		if (list[i].IsEqual(chunk))
-		{
-			list[i].Usage++;
 			return i;
-		}
 	}
 
-	chunk.Usage = 1;
-	chunk.Compute();
 	list.push_back(chunk);
 	
 	return (u16)list.size() - 1;
@@ -178,9 +157,10 @@ bool ExportText(ExportParameters* param, ExporterImg* exp)
 	//-------------------------------------------------------------------------
 	// Analyze and prepare for export
 
-	if (chunkList.size() > 256)
+	if (chunkList.size() + param->offset > 256)
 	{
-		printf("Warning: Image needs more than 256 patterns (needed patterns: %i).\n", (i32)chunkList.size());
+		printf("Error: Image needs more than 256 patterns (needed patterns: %i, offset: %i).\n", (i32)chunkList.size(), param->offset);
+		return false;
 	}
 
 	std::vector<u8> layoutTableU8;
