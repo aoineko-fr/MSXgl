@@ -1,171 +1,216 @@
-MSXimg 1.23.1 - Image converter for MSX development
+MSXimg 1.24.0 - Image converter for MSX development
 Usage: MSXimg <filename> [options]
 
 General options:
- filename         Input filename. Can be 8, 16, 24 or 32 bits image
-                   Supported format: BMP, JPEG, PCX, PNG, TGA, PSD, GIF, etc.
- -out outFile     Output filename
- -format ?        Output file format
-    auto           Auto-detected from output file extension (default)
-    c              C header file output (auto selected for .H or .INC file)
-    asm            Assembler header file output (auto selected for .ASM or .S file)
-    bas            BASIC listing file output (auto selected for .BAS or .LST file)
-    bin            Raw binary data image (auto selected for .BIN or .ROW file)
- -name name       Name of the table to generate
- -mode ?          Exporter mode
-    bmp            Export image as bitmap (default)
-    txt            Generate all tables for Text mode 1 or 2 (Screen 0)
-    gm1            Generate all tables for Graphic mode 1 (Screen 1)
-    gm2            Generate all tables for Graphic mode 2 or 3 (Screen 2 or 4)
-    sprt           Export 16x16 sprites with specific block ordering
-    mglv           MGLV video format from multiple image
-                  Can also be any of those presets:
-    sc0|t1         Screen mode 0 (text, 40x24)
-    sc1|gm1        Screen mode 1 (tile, 32x24)
-    sc2|gm2        Screen mode 2 (tile, 32x24)
-    sc3|mc         Screen mode 3 (muticolor)
-    sc0_w80|t2     Screen mode 0 (text, 80x24)
-    sc4|gm3        Screen mode 4 (tile, 32x24)
-    sc5|gm4        Screen mode 5 (bmp, 256x212, 16 colors)
-    sc6|gm5        Screen mode 6 (bmp, 512x212, 4 colors)
-    sc7|gm6        Screen mode 7 (bmp, 512x212, 16 colors)
-    sc8|gm7        Screen mode 8 (bmp, 256x212, 256 colors)
-    sc10|sc11|yae  Screen mode 10 (bmp, 256x212, 12499 colors)
-    sc12|yjk       Screen mode 12 (bmp, 256x212, 19268 colors)
-    p1|p2          V9990's pattern screen mode
-    b0~b7          V9990's bitmap screen mode
- -pos x y         Start position in the input image
- -size x y        Width/height of a block to export (if 0, use image size)
- -num x y         Number of block to export (columns/rows number)
- -gap x y         Gap between blocks in pixels
- -l ? sx sy nx ny col1 [col2 col3 ...]
-                   Layer including the given color(s) (coordinate are relative to each expoted block)
-    i8             Include 8x8 sprites layer with only provided colors
-    i16            Include 16x16 sprites layer with only provided colors
-    e8             Exclude 8x8 sprites layer with all colors but the provided ones
-    e16            Exclude 16x16 sprites layer with all colors but the provided ones
-                   sx/sy is layer start position in pixel in a block
-                   nx/ny is layer size in sprite count (1 equal 8 or 16 according to sprite size)
-                   Colors are in RGB 24 bits format (0xFFFFFF)
- -help            Display this help
+ filename        Input filename. Can be 8, 16, 24 or 32 bits image
+                  Supported format: BMP, JPEG, PCX, PNG, TGA, PSD, GIF, etc.
+ -out outFile    Output filename
+ -format ?       Output file format
+    auto          Auto-detected from output file extension (default)
+    c|h           C header file output (auto selected for .H or .INC file)
+    asm           Assembler header file output (auto selected for .ASM or .S file)
+    bas           BASIC listing file output (auto selected for .BAS or .LST file)
+    bin           Raw binary data image (auto selected for .BIN, .DAT or .RAW file)
+ -name name      Name of the table to generate
+ -mode ?         Exporter mode
+    bmp           Export image as bitmap (default)
+    txt           Generate all tables for Text mode 1 or 2 (Screen 0)
+    gm1           Generate all tables for Graphic mode 1 (Screen 1)
+    gm2           Generate all tables for Graphic mode 2 or 3 (Screen 2 or 4)
+    gm2i          Generate all tables for Graphic mode 2 with interlaced colors
+    sprt          Export 16x16 sprites with specific block ordering
+    mglv          MGLV video format from multiple image
+   Can also be any of those presets:
+    sc0|t1        Screen mode 0 (text, 40x24)
+    sc1           Screen mode 1 (tile, 32x24)
+    sc2           Screen mode 2 (tile, 32x24)
+    sc0_w80|t2    Screen mode 0 (text, 80x24)
+    sc4|gm3       Screen mode 4 (tile, 32x24)
+    sc5|gm4       Screen mode 5 (bmp, 256x212, 16 colors)
+    sc6|gm5       Screen mode 6 (bmp, 512x212, 4 colors)
+    sc7|gm6       Screen mode 7 (bmp, 512x212, 16 colors)
+    sc8|gm7       Screen mode 8 (bmp, 256x212, 256 colors)
+    sc10|sc11|yjkp Screen mode 10 (bmp, 256x212, 12499 colors)
+    sc12|yjk      Screen mode 12 (bmp, 256x212, 19268 colors)
+    b0|b1|b2|b3|b4|b5|b6|b7 V9990's bitmap screen mode (same as bmp)
+ -pos x y        Start position in the input image
+ -size x y       Width/height of a block to export (if 0, use image size)
+ -num x y        Number of block to export (columns/rows number)
+ -gap x y        Gap between blocks in pixels
+ -l ? sx sy nx ny col1 [col2 col3 ...] 
+                  Layer including the given color(s) (coordinate are relative to each expoted block)
+    i8            Include 8x8 sprites layer with only provided colors
+    i16           Include 16x16 sprites layer with only provided colors
+    e8            Exclude 8x8 sprites layer with all colors but the provided ones
+    e16           Exclude 16x16 sprites layer with all colors but the provided ones
+    gm2           Tiles layout layer (GM1 & GM2 modes; nx/ny are in pixels)
+    sx/sy is layer start position in pixel in a block
+    nx/ny is layer size in sprite count (1 equal 8 or 16 according to sprite size; in pixels for gm2 layers)
+    Colors are in RGB 24 bits format (0xFFFFFF)
+ -retsize        Return the generated data size as exit code (-1 on error)
+                  instead of 0 on success and 1 on error
+ -ret0           Return 0 on success and 1 on error (default; kept for compatibility)
+ -help           Display this help
 
 Color options:
- -trans color     Transparency color (in RGB 24 bits format : 0xFFFFFF)
- -opacity color   Opacity color (in RGB 24 bits format : 0xFFFFFF). All other colors are considered transparent
- -bpc ?           Number of bits per color for the output image (support 1, 4 and 8-bits)
-    1	           1-bit black & white (0: tranparency or black, 1: other colors)
-    2	           2-bit index in 4 colors palette
-    4	           4-bits index in 16 colors palette
-    8	           8 bits RGB 256 colors (format: [G:3|R:3|B2]; default)
-    16	           16-bits RGB colors  (format: [G:5|R:5|B5])
- -color ?         Color mode for bitmap export (override -bpc)
-    p1             1-bit black & white (same as -bpc 1)
-    p2             2-bit palette (4 colors; same as -bpc 2)
-    p4             4-bit palette (16 colors; same as -bpc 4)
-    p6             6-bit palette (64 colors; v9990 only)
-    rgb8           8-bit RGB (256 colors; same as -bpc 8)
-    rgb16          16-bit RGB (32768 colors; same as -bpc 16; v9990 only)
-    yjk            8-bit YJK decoder (19268 colors; width must be a multiple of 4)
-    yjkp           8-bit YJK Decoder + palette (12615 colors; width must be a multiple of 4)
-    yuv            8-bit YUV decoder (19268 colors; width must be a multiple of 4; v9990 only)
-    yuvp           8-bit YUV Decoder + palette (12615 colors; width must be a multiple of 4; v9990 only)
- -pal ?           Palette to use for 16 colors mode
-    msx1           Use default MSX1 palette
-    custom         Generate a custom palette and add it to the output file
+ -trans color    Transparency color (in RGB 24 bits format : 0xFFFFFF)
+ -opacity color  Opacity color (in RGB 24 bits format : 0xFFFFFF). All other colors are considered transparent
+ -bpc ?          Number of bits per color for the output image
+    1             1-bit black & white (0: tranparency or black, 1: other colors)
+    2             2-bit index in 4 colors palette
+    4             4-bits index in 16 colors palette
+    8             8 bits RGB 256 colors (format: [G:3|R:3|B2]; default)
+    16            16-bits RGB colors  (format: [G:5|R:5|B5])
+ -color ?        Color mode for bitmap export (override -bpc)
+    p1            1-bit black & white (same as -bpc 1)
+    p2            2-bit palette (4 colors; same as -bpc 2)
+    p4            4-bit palette (16 colors; same as -bpc 4)
+    p6            6-bit palette (64 colors; v9990 only)
+    rgb8          8-bit RGB (256 colors; same as -bpc 8)
+    rgb16         16-bit RGB (32768 colors; same as -bpc 16; v9990 only)
+    yjk           8-bit YJK decoder (19268 colors; width must be a multiple of 4)
+    yjkp          8-bit YJK Decoder + palette (12615 colors; width must be a multiple of 4)
+    yuv           8-bit YUV decoder (19268 colors; width must be a multiple of 4; v9990 only)
+    yuvp          8-bit YUV Decoder + palette (12615 colors; width must be a multiple of 4; v9990 only)
+ -pal ?          Palette to use for 16 colors mode
+    msx1          Use default MSX1 palette
+    msx2          Use default MSX2 palette
+    custom        Generate a custom palette and add it to the output file
     input n [c1 c2 ...] Use the following colors for conversion
     partial n [c1 c2 ...] Use the following colors as base for custom palette
- --palcount n     Number of color in the custom palette to create (default: 15)
- --paloff n       Index offset of the palette (default: 1)
- --pal24          Use 24-bits palette (for v9990; default: false)
- --palcrop        Generate the palette only from the exported area instead of the whole image (bitmap mode; default: false)
- --palmod s c     Create a modified version of the palette (percentage of scale and contrast)
- -dither ?        Dithering method (for 1-bit color only)
-    none           No dithering (default)
-    floyd          Floyd & Steinberg error diffusion algorithm
-    bayer4         Bayer ordered dispersed dot dithering (order 2 – 4x4 - dithering matrix)
-    bayer8         Bayer ordered dispersed dot dithering (order 3 – 8x8 - dithering matrix)
-    bayer16        Bayer ordered dispersed dot dithering (order 4 – 16x16 dithering matrix)
-    cluster6       Ordered clustered dot dithering (order 3 - 6x6 matrix)
-    cluster8       Ordered clustered dot dithering (order 4 - 8x8 matrix)
-    cluster16      Ordered clustered dot dithering (order 8 - 16x16 matrix)
+ --palcount n    Number of color in the custom palette to create (default: 15)
+ --paloff n      Index offset of the palette (default: 1)
+ --pal24         Use 24-bits palette (for v9990; default: false)
+ --palcrop       Generate the palette only from the exported area instead of the whole image (bitmap mode; default: false)
+ --palmod s c    Create a modified version of the palette (percentage of scale and contrast)
+ -dither ?       Dithering method (1-bit color, palette color modes, text, GM1 and GM2 modes)
+    none          No dithering (default)
+    floyd         Floyd & Steinberg error diffusion algorithm
+    bayer4        Bayer ordered dispersed dot dithering (order 2 - 4x4 - dithering matrix)
+    bayer8        Bayer ordered dispersed dot dithering (order 3 - 8x8 - dithering matrix)
+    bayer16       Bayer ordered dispersed dot dithering (order 4 - 16x16 dithering matrix)
+    cluster6      Ordered clustered dot dithering (order 3 - 6x6 matrix)
+    cluster8      Ordered clustered dot dithering (order 4 - 8x8 matrix)
+    cluster16     Ordered clustered dot dithering (order 8 - 16x16 matrix)
+ -colordist ?    Distance used to search the nearest palette color
+    rgb           Sum of the R, G and B differences (default)
+    weighted      Distance weighted for human perception ("redmean")
+    lab           Distance in CIE L*a*b* color space (slower)
 
-Transformations
- -vflip           Vertical flip
- -hflip           Horizontal flip
- -rot x           Rotate image by X° (positive integer value)
- -resize x y      Resize the image to the given width & height (before starting export)
- -filter ?        Resize image filter
-    box            Box, pulse, Fourier window, 1st order (constant) B-Spline
-    bilinear       Bilinear filter
-    bspline        4th order(cubic) B - Spline
-    bicubic        Mitchell and Netravali's two-param cubic filter
-    catmull        Catmull - Rom spline, Overhauser spline (default)
-    lanczos        Lanczos - windowed sinc filter
- -compress ?      Compress mode
-    none           No compression (default)
-    crop16         Crop image to non transparent area (4-bits, max size 16x16)
-    cropline16     Crop image to non transparent area (4-bits per line, max size 16x16)
-    crop32         Crop image to non transparent area (5-bits, max size 32x32)
-    cropline32     Crop image to non transparent area (5-bits per line, max size 32x32)
-    crop256        Crop image to non transparent area (8-bits, max size 256x256)
-    cropline256    Crop image to non transparent area (8-bits per line, max size 256x256)
-    rle0           Run-length encoding of transparent blocs (7-bits for block length)
-    rle4           Run-length encoding for all colors (4-bits for block length)
-    rle8           Run-length encoding for all colors (8-bits for block length)
-    rlep           Pattern based run-length encoding (6-bits for block length)
-    auto           Determine a good compression method according to parameters
-    best           Search for best compressor according to input parameters (smallest data)
-    pletter        Pletter v0.5c1 by XL2S Entertainment
- -skip            Skip empty sprites (default: false)
+Transformations:
+ -vflip          Vertical flip
+ -hflip          Horizontal flip
+ -rot x          Rotate image by X degrees
+ -resize x y     Resize the image to the given width & height (before starting export)
+ -filter ?       Resize image filter
+    box           Box, pulse, Fourier window, 1st order (constant) B-Spline
+    bilinear      Bilinear filter
+    bspline       4th order(cubic) B - Spline
+    bicubic       Mitchell and Netravali's two-param cubic filter
+    catmull       Catmull - Rom spline, Overhauser spline (default)
+    lanczos       Lanczos - windowed sinc filter
+ -compress ?     Compress mode
+    none          No compression (default)
+   Bitmap mode:
+    crop16        Crop image to non transparent area (4-bits, max size 16x16)
+    cropline16    Crop image to non transparent area (4-bits per line, max size 16x16)
+    crop32        Crop image to non transparent area (5-bits, max size 32x32)
+    cropline32    Crop image to non transparent area (5-bits per line, max size 32x32)
+    crop256       Crop image to non transparent area (8-bits, max size 256x256)
+    cropline256   Crop image to non transparent area (8-bits per line, max size 256x256)
+    rle0          Run-length encoding of transparent blocs (7-bits for block length)
+    rle4          Run-length encoding for all colors (4-bits for block length)
+    rle8          Run-length encoding for all colors (8-bits for block length)
+    auto          Determine a good compression method according to parameters
+    best          Search for best compressor according to input parameters (smallest data)
+   Sprite, GM1, GM2, GM2i and text modes:
+    rlep          RLEp (pattern based run-length encoding) (unpack: RLEp_UnpackToRAM)
+    pletter       Pletter v0.5c1 by XL2S Entertainment (unpack: Pletter_UnpackToRAM/VRAM)
+    bitbuster     Bitbuster v1.2 by Team Bomba (unpack: Bitbuster_UnpackToRAM/VRAM)
+    bitbuster2    Bitbuster 2 by Arjan Bakker (unpack: Bitbuster2_UnpackToRAM)
+    zx0           ZX0 by Einar Saukas & Urusergi (unpack: ZX0_UnpackToRAM)
+    lz48          LZ48 by Roudoudou (unpack: LZ48_UnpackToRAM)
+ -skip           Skip empty sprites (default: false)
 
 Exporter options:
- -data ?          Text format for numbers
-    dec            Decimal data (c & asm)
-    hexa           Default hexadecimal data (depend on langage; default)
-    hexa0x         Hexadecimal data (0xFF; c & asm)
-    hexaH          Hexadecimal data (0FFh; asm only)
-    hexa$          Hexadecimal data ($FF; asm only)
-    hexa#          Hexadecimal data (#FF; asm only)
-    bin            Binary data (11001100b; asm only)
- -asm ?           Assembler number format
-    sdasz80        SDCC format (default)
-    tniasm         tniASM format
-    asmsx          asMSX format
-    sjasm          Sjasm format
- -idx             Add images index table (default: false)
- -notitle         Don't print the ASCII-art title in top of exported text file
- -nodate          Don't print the generation date
- -copy (file)     Add copyright information from text file
-                   If file name is empty, search for <inputFile>.txt
- -head            Add a header table contening input parameters (default: false)
- -bload           Add header for BLOAD image (default: false)
- -font x y f l    Add font header (default: false)
-                   x/y: Font width/heigt in pixels
-                   f/l: ASCII code of the first/last character to export
-                   Can be character (like: &) or hexadecimal value (0xFF format)
- -at x            Data starting address (can be decimal or hexadecimal starting with '0x')
- -def             Add defines for each table
- -ret0            Program return 0 for success instead of data size (default: data size)
+ -data ?         Text format for numbers
+    dec           Decimal data (210)
+    hexa          Default hexadecimal data of the output language (0xD2, $D2 or &HD2; default)
+    hexa0x        Hexadecimal data (0xD2; C and assembler)
+    hexaH         Hexadecimal data (0D2h; assembler only, except sdasz80)
+    hexa$         Hexadecimal data ($D2; assembler only, except sdasz80)
+    hexa&H        Hexadecimal data (&HD2; BASIC only)
+    hexa&         Hexadecimal data (&D2; BASIC only)
+    hexa#         Hexadecimal data (#D2; assembler only, except sdasz80)
+    hexaraw       Hexadecimal data without prefix (D2; BASIC only, to be read as string)
+    bin           Default binary data of the output language (0b11010010, 11010010b or &B11010010)
+    bin0b         Binary data (0b11010010; C and assembler)
+    binB          Binary data (11010010b; assembler only, except sdasz80)
+ -asm ?          Assembler number format
+    sdasz80       SDCC format (default)
+    tniasm        tniASM format
+    asmsx         asMSX format
+    sjasm         Sjasm format
+ -idx            Add images index table (default: false)
+ -notitle        Don't print the ASCII-art title in top of exported text file
+ -nodate         Don't print the generation date
+ -copy [file]    Add copyright information from text file
+                  If file name is empty, search for <inputFile>.txt
+ -head           Add a header table contening input parameters (default: false)
+ -bload          Add header for BLOAD image (default: false)
+ -font x y f l   Add font header (default: false)
+                  x/y: Font width/heigt in pixels
+                  f/l: ASCII code of the first/last character to export
+                  Can be a character (like: &) or an integer
+ -at x           Data starting address
+ -def            Add defines for each table
+
+Tables layout:
+ -tabfiles       Write each table in its own file (<dir>/<table>.<ext>); the main file
+                  keeps the index and the declarations
+ -tabindex       Add an index table <first table>_Index of {address or offset, size} entries for all tables
+                  (C: after the tables, with pointers; ASM, BASIC and binary: first, with offsets)
+ -tabdef         Write a <file>_def.h file with the externs and the size, count,
+                  address and offset defines of each table
+
+RLEp options:
+ --def auto|X    Default value for type 0 chunk (default: 0)
+ --incdef        Include default value (as first data)
+ --inczero       Include 0 terminator (as last data; default)
+ --nozero        Don't include 0 terminator
+
+Pletter options:
+ --incsize       Include unpacked size (as first 2 bytes)
+
+ZX0 options:
+ --quick         Limit offsets to 2176 bytes (faster compression, bigger data)
 
 GM1 & GM2 specific options:
- -offset x        Offset of layout index for GM1 et GM2 mode (default: 0)
- --tilesComp      Compress also names/layout table (default: false)
- --tilesUnique    Export all tiles as unique (default: false)
- --noTilesName    Exclude name table (default: false)
+ -offset x       Offset of layout index for GM1 et GM2 mode (default: 0)
+ --tilesComp     Compress also names/layout table (default: false)
+ --tilesUnique   Export all tiles as unique (default: false)
+ --noTilesName   Exclude name table (default: false)
  --noTilesPattern Exclude pattern table (default: false)
- --noTilesColor   Exclude color table (default: false)
+ --noTilesColor  Exclude color table (default: false)
+ --nearest       Use the 2 nearest colors when a tile (GM1) or a line of 8 pixels (GM2)
+                  has more than 2 colors (default: the other colors use the first color)
+ --tiles3Banks   GM2: one patterns/colors bank per third of the screen (up to 768 patterns)
+                  The bank is selected by the tile row (0-7: bank 0, 8-15: bank 1, 16-23: bank 2)
 
 GM2i specific options:
  -flickerPenalty n Luminance flicker penalty (0-100; 0=off, 100=identical colors)
 
 MGLV options:
- -mglvHead x      File header
+ -mglvHead x     File header
     full          Full data header (default)
     short         Short data header without image information
     none          No header
- -mglvSeg x       Segment size (default: 8)
- -mglvFreq x      Movie frequency (default: 60)
- -mglvTime x      Duration of image in screen frames (default: 5, for 12 fps at 60 Hz)
- -mglvLoop        
- -mglvMinSkip x   Minimal size of skip chunk (default: 8)
- -mglvMinFill x   Minimal size of fill chunk (default: 60)
+ -mglvSeg x      Segment size (default: 8)
+ -mglvFreq x     Movie frequency (default: 50)
+ -mglvTime x     Duration of image in screen frames (default: 5, for 12 fps at 60 Hz)
+ -mglvLoop       Loop the movie when the end is reached
+ -mglvMinSkip x  Minimal size of skip chunk (default: 8)
+ -mglvMinFill x  Minimal size of fill chunk (default: 8)
+
+All integers can be decimal, hexadecimal (0xFF, $FF, #FF or 0FFh) or binary (0b1010 or 1010b),
+with an optional K, M or G multiplier (ex: 8K = 8192, 1M = 1048576).

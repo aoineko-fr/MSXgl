@@ -1,29 +1,44 @@
-MSXbin 1.4.5 - Convert a binary file for use in MSX development
+MSXbin 1.5.0 - Convert a binary file for use in MSX development
 Usage: msxbin <inputfile> [options]
+
 Options:
-  -o output     Filename of the output file (default: use input filename with .h/.asm extension)
-  -t name       Data table name (default: use input filename)
-  -8b           8-bits data size (default)
-  -16b          16-bits data size
-  -32b          32-bits data size
-  -dec          Decimal data format
-  -hex          Hexadecimal data format (default)
-  -bin          Binary data format
-  -c            C language data (default)
-  -asm          Assembler language data
-  -n X          Number of data per line (default: 16)
+ inputfile     Input binary file
+ -o output     Filename of the output file (default: use input filename with .h/.asm extension)
+ -t name       Data table name (default: use input filename)
+ -8b           8-bits data size (default)
+ -16b          16-bits data size
+ -32b          32-bits data size
+ -dec          Decimal data format
+ -hex          Hexadecimal data format (default)
+ -bin          Binary data format
+ -c            C language data (default)
+ -asm          Assembler language data
+ -n X          Number of data per line (default: 16)
                 (0: means only one line)
-  -skip F S     Skip binary data from 'F' address to a 'S' size
-                Value can be hexadecimal (format: 0xFFFF) or decimal
+ -skip F S     Skip binary data from 'F' address to a 'S' size
                 Can be invoked multiple times to skip several sections
-  -ascii        Display ASCII code of each line (only for 8-bits data. default: false)
-  -ad           Display decimal address offset of the first element of each line
-  -ax           Display hexadecimal address offset of the first element of each line
-  -pt3			Extract PT3 header information and add it as comment (default: false)
-  -at X         Data starting address (can be decimal or hexadecimal starting with '0x')
-  -def			Add define before data structure (only for C language. default: false)
-  -size			Add size define after data structure (only for C language. default: false)
-  -nodeco       Don't display header decoration (default: false)
-  -nodate       Don't display generation date (default: false)
-  -copy file    Add copyright information from text file
-  -help         Display this help
+ -ascii        Display ASCII code of each line (only for 8-bits data. default: false)
+ -ad           Display decimal address offset of the first element of each line
+ -ax           Display hexadecimal address offset of the first element of each line
+ -pt3          Extract PT3 header information and add it as comment (default: false)
+ -at X         Data starting address
+ -def          Add define before data structure (only for C language. default: false)
+ -size         Add size define after data structure (only for C language. default: false)
+ -nodeco       Don't display header decoration (default: false)
+ -nodate       Don't display generation date (default: false)
+ -copy [file]  Add copyright information from text file
+                (default: use input filename with .txt extension)
+ -retsize      Return the generated data size as exit code (-1 on error)
+                instead of 0 on success and 1 on error
+ -help         Display this help
+
+Tables layout:
+ -tabfiles     Write each table in its own file (<dir>/<table>.<ext>); the main file
+                keeps the index and the declarations
+ -tabindex     Add an index table <first table>_Index of {address or offset, size} entries for all tables
+                (C: after the tables, with pointers; ASM, BASIC and binary: first, with offsets)
+ -tabdef       Write a <file>_def.h file with the externs and the size, count,
+                address and offset defines of each table
+
+All integers can be decimal, hexadecimal (0xFF, $FF, #FF or 0FFh) or binary (0b1010 or 1010b),
+with an optional K, M or G multiplier (ex: 8K = 8192, 1M = 1048576).

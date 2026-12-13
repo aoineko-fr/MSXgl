@@ -10,7 +10,7 @@
 
 #pragma once
 
-#define MSXi_VERSION "1.23.1" // Must match CMSXi_VERSION in engine/src/msxi/msxi.h
+#define MSXi_VERSION "1.24.0" // Must match CMSXi_VERSION in engine/src/msxi/msxi.h
 
 /// Header structure
 struct MSXi_Header

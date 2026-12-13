@@ -1,27 +1,28 @@
-MSXhex 1.1.0 - Convert Intel HEX file to binary
---------------------------------------------------------------------------------
+MSXhex 1.2.0 - Convert Intel HEX file to binary
 Usage: msxhex <inputfile> [options]
 
 Options:
- -o <filename>           Output filename (default: use input filename with '.bin')
- -e <ext>                Output filename extension (can't be use with -o)
- -s <addr>               Starting address (default: 0)
- -l <length>             Total data length (default: 0, means autodetect)
- -b <length>             Bank size (default: 0, means don't use)
- -p <value>              Pading value (default: 0xFF)
- -r <offset> <file>      Raw data 'file' to add at a given 'offset'
- -f <file>               Additionnal parameters (text) file
- --check                 Validate each record using checksum
- --log                   Log each record
- --segcheck              Check if segment size does not exceed the bank size
- --segstrict             Error if a banked segment (other than 0) exceed the bank size
+ inputfile              Input Intel HEX file
+ -o <filename>          Output filename (default: use input filename with '.bin')
+ -e <ext>               Output filename extension (can't be use with -o)
+ -s <addr>              Starting address (default: 0)
+ -l <length>            Total data length (default: 0, means autodetect)
+ -b <length>            Bank size (default: 0, means don't use)
+ -p <value>             Pading value (default: 0xFF)
+ -r <offset> <file>     Raw data 'file' to add at a given 'offset'
+ -f <file>              Additionnal parameters (text) file
+ --check                Validate each record using checksum
+ --log                  Log each record
+ --segcheck             Check if segment size does not exceed the bank size
+ --segstrict            Error if a banked segment (other than 0) exceed the bank size
                          By default, data continue into the following segments
- --segexcept <num>       Don't report oversize for this segment (can be use more than once)
- --segaddr <seg> <addr>  Base address of the given segment (can be use more than once)
+ --segexcept <num>      Don't report oversize for this segment (can be use more than once)
+ --segaddr <seg> <addr> Base address of the given segment (can be use more than once)
                          If no base address is supplied, autodetection is used
                          (first record address aligned on the bank size).
- -help                   Display this help
+ -retsize               Return the generated data size as exit code (-1 on error)
+                         instead of 0 on success and 1 on error
+ -help                  Display this help
 
- All integers can be decimal or hexadecimal starting with '0x'.
- One of the following named values can also be used:
-  1K, 2K, 4K, 8K, 16K, 24K, 32K, 48K, 64K, 128K, 256K, 512K, 1M, 2M, 4M, 8M, 16M, 32M, 64M
+All integers can be decimal, hexadecimal (0xFF, $FF, #FF or 0FFh) or binary (0b1010 or 1010b),
+with an optional K, M or G multiplier (ex: 8K = 8192, 1M = 1048576).

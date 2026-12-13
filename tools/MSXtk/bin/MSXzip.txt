@@ -1,29 +1,57 @@
-MSXzip 1.5.0 - Binary file compressor for MSX
-Usage: cmsxzip <inputfile> [options]
+MSXzip 1.6.0 - Binary file compressor for MSX
+Usage: MSXzip <inputfile> [options]
+
 Base options:
+ inputfile      Input file
  -o filename    Filename of the output file (default: use input filename with .h/.asm/.bin extension)
  -t name        Data table name (default: use input filename)
  -c             C data format (default)
  -asm           Assembler data format
  -bin           Binary data format
- -nocomp        No compression (default)
+ -basic         MSX-BASIC data format
  -nodeco        Don't display ASCII-art decoration
  -nodate        Don't display generation date
+ -retsize       Return the generated data size as exit code (-1 on error)
+                 instead of 0 on success and 1 on error
  -help          Display this help
+
+Compressors:
+ -nocomp        No compression (default)
+ -rlep          RLEp (pattern based run-length encoding) (unpack: RLEp_UnpackToRAM)
+ -pletter       Pletter v0.5c1 by XL2S Entertainment (unpack: Pletter_UnpackToRAM/VRAM)
+ -bitbuster     Bitbuster v1.2 by Team Bomba (unpack: Bitbuster_UnpackToRAM/VRAM)
+ -bitbuster2    Bitbuster 2 by Arjan Bakker (unpack: Bitbuster2_UnpackToRAM)
+ -zx0           ZX0 by Einar Saukas & Urusergi (unpack: ZX0_UnpackToRAM)
+ -lz48          LZ48 by Roudoudou (unpack: LZ48_UnpackToRAM)
+
 RLEp options:
- -rlep          RLEp compression
  --def auto|X   Default value for type 0 chunk (default: 0)
  --incdef       Include default value (as first data)
  --inczero      Include 0 terminator (as last data)
+ --nozero       Don't include 0 terminator (default)
+
+Pletter options:
+ --incsize      Include unpacked size (as first 2 bytes)
+
+ZX0 options:
+ --quick        Limit offsets to 2176 bytes (faster compression, bigger data)
+
 lVGM options:
  -lVGM          VGM to lVGM convertor
- --freq 50|60   Synchronization frequency (default: 60 Hz)
+ --freq ?       Synchronization frequency
+    50           50 Hz
+    60           60 Hz (default)
  --nohead       Don't include header
- --reorder      Reorder register writes
- --simplify     Reorder register writes and remove duplicate
  --split X      Split data in X bytes chunk
  --noreplay     Don't use replay opcode (FB)
 
- All integers can be decimal or hexadecimal starting with '0x'.
- One of the following named values can also be used:
-  1K, 2K, 4K, 8K, 16K, 24K, 32K, 48K, 64K, 128K, 256K, 512K, 1M, 2M, 4M
+Tables layout:
+ -tabfiles      Write each table in its own file (<dir>/<table>.<ext>); the main file
+                 keeps the index and the declarations
+ -tabindex      Add an index table <first table>_Index of {address or offset, size} entries for all tables
+                 (C: after the tables, with pointers; ASM, BASIC and binary: first, with offsets)
+ -tabdef        Write a <file>_def.h file with the externs and the size, count,
+                 address and offset defines of each table
+
+All integers can be decimal, hexadecimal (0xFF, $FF, #FF or 0FFh) or binary (0b1010 or 1010b),
+with an optional K, M or G multiplier (ex: 8K = 8192, 1M = 1048576).

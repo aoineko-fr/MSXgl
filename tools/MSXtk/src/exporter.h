@@ -315,7 +315,7 @@ public:
 			h.Params.push_back(str);
 		}
 		h.Params.push_back(MSX::Format("Compressor:     %s", GetCompressorName(Param->comp)));
-		h.Params.push_back(MSX::Format("Skip empty:     %s", Param->bSkipEmpty ? "TRUE" : "FALSE"));
+		h.Params.push_back(MSX::Format("Skip empty:     %s", Param->bSkipEmpty ? "True" : "False"));
 		if ((Param->mode == MODE_GM1) || (Param->mode == MODE_GM2) || (Param->mode == MODE_GM2i))
 			h.Params.push_back(MSX::Format("Offset:         %i", Param->offset));
 	}

@@ -27,7 +27,7 @@
 // DEFINES
 //=============================================================================
 
-const char* VERSION = "0.0.1";
+const char* VERSION = "0.1.0";
 
 #define TRUE  (u8)true
 #define FALSE (u8)false
