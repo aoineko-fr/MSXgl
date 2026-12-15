@@ -22,9 +22,14 @@
 // - The priority order rotates every frame, so the sprites over the 4-per-line
 //   limit take turns instead of always disappearing (see <SpriteMux_SetRotate>)
 // - "Pinned" sprites that are never multiplexed (ex: the player character)
-// - Hidden sprites are skipped so priority is never wasted on empty slots
-// - The table is closed with the end-of-list marker (Y=208) to minimize the
-//   number of bytes written to VRAM and the work done by the VDP
+// - No reordering in RAM: a rotated table is made of 2 contiguous parts of the
+//   shadow table (3 with pinned sprites), so it is uploaded directly from the
+//   shadow table with up to 3 VRAM writes
+// - Hidden sprites are kept out of the screen (Y=213): they don't count in the
+//   4-per-line limit and the rotation only stops on visible sprites, so each
+//   visible sprite keeps a fair share of the frames
+// - Only the logical sprites in use are handled: the number of sprites in use is
+//   tracked by the API (see <SpriteMux_GetCount>), nothing to configure
 //
 // Note: changing the priority order also changes which sprite is drawn on top
 // when two sprites overlap. Sprites that are layered on purpose (ex: a
@@ -74,20 +79,16 @@
 // DEFINES
 //=============================================================================
 
-// Y coordinate used to flag a shadow sprite as not used (it is the VDP end-of-list marker in Sprite Mode 1, so it can't be a valid visible position anyway)
-#define SPRITEMUX_HIDDEN				VDP_SPRITE_DISABLE_SM1
+// Y coordinate used to flag a shadow sprite as not used (out of the screen, so it doesn't count in the 4-per-line limit)
+#define SPRITEMUX_HIDDEN				VDP_SPRITE_HIDE
 
-// Shadow sprite attribute table (logical order)
+// Shadow sprite attribute table (logical order).
+// Private: use the API to access it. Code writing it directly must use <SpriteMux_GetSprite> to get the sprite address (so the sprite is counted in <g_SpriteMux_Count>).
 extern VDP_Sprite g_SpriteMux_Table[SPRITEMUX_MAX];
 
-// Maximum size of the frame buffer: SPRITEMUX_MAX sprites plus the end-of-list marker
-#define SPRITEMUX_BUFFER_SIZE			(SPRITEMUX_MAX * 4 + 1)
-
-// Buffer with the attribute table in the order of the current frame (ready to be uploaded to VRAM)
-extern u8 g_SpriteMux_Buffer[SPRITEMUX_BUFFER_SIZE];
-
-// Number of bytes to upload from g_SpriteMux_Buffer
-extern u8 g_SpriteMux_BufferSize;
+// Number of logical sprites in use: all the sprites from this index are hidden.
+// Upper bound updated by the functions that can make a sprite visible; only reset by <SpriteMux_HideAll> (hiding a sprite doesn't decrease it).
+extern u8 g_SpriteMux_Count;
 
 // Does the priority order rotate every frame?
 extern bool g_SpriteMux_Rotate;
@@ -113,7 +114,7 @@ void SpriteMux_Initialize();
 // sprites written directly to VRAM (ex: with <VDP_SetSpriteSM1>) are lost.
 // When disabled, <SpriteMux_Update> does nothing and all hardware sprites are hidden,
 // so code writing sprites directly to VRAM (ex: cutscenes, menus) starts from a clean table
-// (the end-of-list marker written by the multiplexer would otherwise disable some of its sprites).
+// (the end-of-list marker written by the multiplexer after the last managed sprite would otherwise disable some of its sprites).
 // The logical sprites are kept and displayed again when the multiplexer is enabled back.
 //
 // Parameters:
@@ -128,7 +129,7 @@ void SpriteMux_SetEnable(bool enable);
 inline bool SpriteMux_IsEnabled() { return g_SpriteMux_Enabled; }
 
 // Function: SpriteMux_HideAll
-// Hide all the logical sprites.
+// Hide all the logical sprites and reset the number of sprites in use (see <SpriteMux_GetCount>).
 void SpriteMux_HideAll();
 
 // Function: SpriteMux_SetRotate
@@ -158,13 +159,28 @@ inline bool SpriteMux_IsRotating() { return g_SpriteMux_Rotate; }
 //   num - Number of pinned sprites (should be lower than 4 to let other sprites a chance to be displayed on the same lines)
 inline void SpriteMux_SetPinned(u8 num) { g_SpriteMux_Pinned = num; }
 
+// Function: SpriteMux_Use
+// Add a logical sprite to the sprites in use (internal: called by the functions that can make a sprite visible).
+//
+// Parameters:
+//   id - Logical sprite index [0:SPRITEMUX_MAX-1]
+inline void SpriteMux_Use(u8 id) { if (id >= g_SpriteMux_Count) g_SpriteMux_Count = id + 1; }
+
+// Function: SpriteMux_GetCount
+// Get the number of logical sprites in use: the multiplexer only handles the sprites [0:count-1].
+// It's the highest index used since the last <SpriteMux_HideAll> plus one, so logical indexes should be allocated from 0 without big gaps.
+//
+// Return:
+//   Number of logical sprites in use
+inline u8 SpriteMux_GetCount() { return g_SpriteMux_Count; }
+
 // Function: SpriteMux_Set
 // Set all the attributes of a logical sprite.
 //
 // Parameters:
 //   id      - Logical sprite index [0:SPRITEMUX_MAX-1]
 //   x       - X screen coordinate
-//   y       - Y screen coordinate (must not be <SPRITEMUX_HIDDEN>)
+//   y       - Y screen coordinate (must not be 208: in Sprite Mode 1 it's the end-of-list marker that would disable all the sprites uploaded after it)
 //   pattern - Sprite pattern index (in 16x16 mode, only multiple of 4 can be used)
 //   color   - Sprite color (LSB 4-bits) + optional EC flag (VDP_SPRITE_EC)
 void SpriteMux_Set(u8 id, u8 x, u8 y, u8 pattern, u8 color);
@@ -175,8 +191,8 @@ void SpriteMux_Set(u8 id, u8 x, u8 y, u8 pattern, u8 color);
 // Parameters:
 //   id - Logical sprite index [0:SPRITEMUX_MAX-1]
 //   x  - X screen coordinate
-//   y  - Y screen coordinate (must not be <SPRITEMUX_HIDDEN>)
-inline void SpriteMux_SetPosition(u8 id, u8 x, u8 y) { g_SpriteMux_Table[id].X = x; g_SpriteMux_Table[id].Y = y; }
+//   y  - Y screen coordinate (must not be 208, see <SpriteMux_Set>)
+inline void SpriteMux_SetPosition(u8 id, u8 x, u8 y) { SpriteMux_Use(id); g_SpriteMux_Table[id].X = x; g_SpriteMux_Table[id].Y = y; }
 
 // Function: SpriteMux_SetPattern
 // Set the pattern of a logical sprite.
@@ -195,7 +211,7 @@ inline void SpriteMux_SetPattern(u8 id, u8 pattern) { g_SpriteMux_Table[id].Patt
 inline void SpriteMux_SetColor(u8 id, u8 color) { g_SpriteMux_Table[id].Color = color; }
 
 // Function: SpriteMux_Hide
-// Hide a logical sprite. Hidden sprites don't use any hardware slot.
+// Hide a logical sprite: it is moved out of the screen and skipped by the priority rotation.
 //
 // Parameters:
 //   id - Logical sprite index [0:SPRITEMUX_MAX-1]
@@ -212,27 +228,29 @@ inline void SpriteMux_Hide(u8 id) { g_SpriteMux_Table[id].Y = SPRITEMUX_HIDDEN; 
 inline bool SpriteMux_IsVisible(u8 id) { return g_SpriteMux_Table[id].Y != SPRITEMUX_HIDDEN; }
 
 // Function: SpriteMux_GetSprite
-// Get direct access to a logical sprite attributes.
+// Get direct access to a logical sprite attributes (the sprite is added to the sprites in use).
 //
 // Parameters:
 //   id - Logical sprite index [0:SPRITEMUX_MAX-1]
 //
 // Return:
 //   Pointer to the sprite attributes in the shadow table
-inline VDP_Sprite* SpriteMux_GetSprite(u8 id) { return &g_SpriteMux_Table[id]; }
+inline VDP_Sprite* SpriteMux_GetSprite(u8 id) { SpriteMux_Use(id); return &g_SpriteMux_Table[id]; }
 
 // Function: SpriteMux_Prepare
-// Build the attribute table for the current frame (in RAM).
-// Can be called at any time during the frame (ex: at the end of the game logic) to keep the V-Blank work as short as possible.
+// Choose the priority order of the current frame: advance the rotation to the next visible non-pinned sprite.
+// Only a few operations: nothing is copied (see <SpriteMux_Flush>).
 void SpriteMux_Prepare();
 
 // Function: SpriteMux_Flush
-// Upload the attribute table built by <SpriteMux_Prepare> to VRAM.
+// Upload the shadow table to VRAM in the priority order chosen by <SpriteMux_Prepare>:
+// pinned sprites, then the non-pinned sprites from the first one in priority to the end of the table, then the remaining ones (up to 3 VRAM writes).
+// All the sprites in use are uploaded every frame (hidden ones included), followed by the end-of-list marker (see <SpriteMux_GetCount>).
 // Should be called during V-Blank. Does nothing while the multiplexer is disabled (see <SpriteMux_SetEnable>).
 void SpriteMux_Flush();
 
 // Function: SpriteMux_Update
-// Build the attribute table for the current frame and upload it to VRAM (<SpriteMux_Prepare> + <SpriteMux_Flush>).
+// Choose the priority order of the current frame and upload the table to VRAM (<SpriteMux_Prepare> + <SpriteMux_Flush>).
 // Should be called once per frame during V-Blank. Does nothing while the multiplexer is disabled (see <SpriteMux_SetEnable>).
 // Can be called automatically by the game state module (see GAME_USE_SPRITEMUX option).
 void SpriteMux_Update();

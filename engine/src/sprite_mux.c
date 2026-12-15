@@ -16,11 +16,8 @@
 // Shadow sprite attribute table (logical order)
 VDP_Sprite g_SpriteMux_Table[SPRITEMUX_MAX];
 
-// Buffer with the attribute table in the order of the current frame
-u8 g_SpriteMux_Buffer[SPRITEMUX_BUFFER_SIZE];
-
-// Number of bytes to upload from g_SpriteMux_Buffer
-u8 g_SpriteMux_BufferSize;
+// Number of logical sprites in use (upper bound)
+u8 g_SpriteMux_Count;
 
 // Does the priority order rotate every frame?
 bool g_SpriteMux_Rotate;
@@ -28,11 +25,14 @@ bool g_SpriteMux_Rotate;
 // Number of pinned sprites
 u8 g_SpriteMux_Pinned;
 
-// Rotation offset
-static u8 g_SpriteMux_Offset;
+// Size in bytes of the pinned sprites attributes for the current frame
+static u8 g_SpriteMux_PinnedSize;
 
-// Logical indexes of the visible non-pinned sprites (in logical order)
-static u8 g_SpriteMux_Active[SPRITEMUX_MAX];
+// Size in bytes of the sprites in use for the current frame
+static u8 g_SpriteMux_UsedSize;
+
+// First non-pinned sprite in priority for the current frame (rotation head)
+static const VDP_Sprite* g_SpriteMux_Head;
 
 // Is the multiplexer the owner of the hardware sprite attribute table?
 bool g_SpriteMux_Enabled;
@@ -49,8 +49,9 @@ void SpriteMux_Initialize()
 	g_SpriteMux_Enabled = TRUE;
 	g_SpriteMux_Rotate = TRUE;
 	g_SpriteMux_Pinned = 0;
-	g_SpriteMux_Offset = 0;
-	g_SpriteMux_BufferSize = 0;
+	g_SpriteMux_PinnedSize = 0;
+	g_SpriteMux_UsedSize = 0;
+	g_SpriteMux_Head = g_SpriteMux_Table;
 }
 
 //-----------------------------------------------------------------------------
@@ -59,6 +60,7 @@ void SpriteMux_HideAll()
 {
 	loop(i, SPRITEMUX_MAX)
 		g_SpriteMux_Table[i].Y = SPRITEMUX_HIDDEN;
+	g_SpriteMux_Count = 0;
 }
 
 //-----------------------------------------------------------------------------
@@ -74,7 +76,7 @@ void SpriteMux_SetEnable(bool enable)
 // Set all the attributes of a logical sprite
 void SpriteMux_Set(u8 id, u8 x, u8 y, u8 pattern, u8 color)
 {
-	VDP_Sprite* sprt = &g_SpriteMux_Table[id];
+	VDP_Sprite* sprt = SpriteMux_GetSprite(id);
 	sprt->Y = y;
 	sprt->X = x;
 	sprt->Pattern = pattern;
@@ -82,74 +84,84 @@ void SpriteMux_Set(u8 id, u8 x, u8 y, u8 pattern, u8 color)
 }
 
 //-----------------------------------------------------------------------------
-// Copy a logical sprite to the frame buffer
-static u8* SpriteMux_Emit(u8* dst, u8 id)
-{
-	const u8* src = (const u8*)&g_SpriteMux_Table[id];
-	*dst++ = *src++;
-	*dst++ = *src++;
-	*dst++ = *src++;
-	*dst++ = *src;
-	return dst;
-}
-
-//-----------------------------------------------------------------------------
-// Build the attribute table for the current frame
+// Choose the priority order of the current frame
 void SpriteMux_Prepare()
 {
-	u8* dst = g_SpriteMux_Buffer;
+	// Only the sprites in use are handled (all the following ones are hidden)
+	u8 count = g_SpriteMux_Count;
+	g_SpriteMux_UsedSize = count * 4;
+	const VDP_Sprite* end = &g_SpriteMux_Table[count];
 
 	// Pinned sprites always get the highest priorities
 	u8 pinned = g_SpriteMux_Pinned;
-	if (pinned > SPRITEMUX_MAX)
-		pinned = SPRITEMUX_MAX;
-	for (u8 i = 0; i < pinned; ++i)
-		if (g_SpriteMux_Table[i].Y != SPRITEMUX_HIDDEN)
-			dst = SpriteMux_Emit(dst, i);
+	if (pinned > count)
+		pinned = count;
+	g_SpriteMux_PinnedSize = pinned * 4;
+	const VDP_Sprite* base = &g_SpriteMux_Table[pinned];
 
-	// Gather the visible non-pinned sprites
-	u8 num = 0;
-	for (u8 i = pinned; i < SPRITEMUX_MAX; ++i)
-		if (g_SpriteMux_Table[i].Y != SPRITEMUX_HIDDEN)
-			g_SpriteMux_Active[num++] = i;
-
-	// Emit them in the order of the current strategy
-	if (num)
+	const VDP_Sprite* head = g_SpriteMux_Head;
+	if (!g_SpriteMux_Rotate || (base == end))
 	{
-		// The first active sprite in priority is j: rotating every frame, or logical order when the rotation is disabled
-		u8 j = 0;
-		if (g_SpriteMux_Rotate)
+		// Logical order when the rotation is disabled (or when all the sprites are pinned)
+		head = base;
+	}
+	else
+	{
+		// The number of pinned sprites and of sprites in use can change from a frame to another
+		if ((head < base) || (head >= end))
+			head = base;
+
+		// Move the head to the next visible sprite.
+		// Hidden sprites are skipped so the visible ones get the same share of frames whatever the gaps between their indexes
+		const VDP_Sprite* start = head;
+		loop(step, SPRITEMUX_ROTATE_STEP)
 		{
-			// The number of active sprites can change from a frame to another
-			while (g_SpriteMux_Offset >= num)
-				g_SpriteMux_Offset -= num;
-			j = g_SpriteMux_Offset;
-			g_SpriteMux_Offset += SPRITEMUX_ROTATE_STEP;
-		}
-		for (u8 i = 0; i < num; ++i)
-		{
-			dst = SpriteMux_Emit(dst, g_SpriteMux_Active[j]);
-			if (++j == num)
-				j = 0;
+			do
+			{
+				if (++head == end)
+					head = base;
+			}
+			while ((head->Y == SPRITEMUX_HIDDEN) && (head != start));
 		}
 	}
-
-	// Close the list so the VDP stops scanning the attribute table
-	g_SpriteMux_BufferSize = (u8)(dst - g_SpriteMux_Buffer);
-	if (g_SpriteMux_BufferSize < 32 * 4)
-	{
-		*dst = SPRITEMUX_HIDDEN;
-		g_SpriteMux_BufferSize++;
-	}
+	g_SpriteMux_Head = head;
 }
 
 //-----------------------------------------------------------------------------
-// Upload the attribute table to VRAM
+// Upload the shadow table to VRAM in the priority order of the current frame
 void SpriteMux_Flush()
 {
 	if (!g_SpriteMux_Enabled)
 		return;
-	VDP_WriteVRAM(g_SpriteMux_Buffer, g_SpriteAttributeLow, g_SpriteAttributeHigh, g_SpriteMux_BufferSize);
+
+	u16 dst = g_SpriteAttributeLow;
+	const u8* head = (const u8*)g_SpriteMux_Head;
+	const u8* base = (const u8*)g_SpriteMux_Table + g_SpriteMux_PinnedSize;
+
+	// 1. Pinned sprites (logical order)
+	u8 size = g_SpriteMux_PinnedSize;
+	if (size)
+	{
+		VDP_WriteVRAM((const u8*)g_SpriteMux_Table, dst, g_SpriteAttributeHigh, size);
+		dst += size;
+	}
+
+	// 2. Non-pinned sprites, from the head to the last sprite in use
+	size = (u8)((const u8*)g_SpriteMux_Table + g_SpriteMux_UsedSize - head);
+	if (size)
+	{
+		VDP_WriteVRAM(head, dst, g_SpriteAttributeHigh, size);
+		dst += size;
+	}
+
+	// 3. Non-pinned sprites before the head
+	size = (u8)(head - base);
+	if (size)
+		VDP_WriteVRAM(base, dst, g_SpriteAttributeHigh, size);
+
+	// Close the list so the VDP ignores the hardware sprites after the ones in use
+	if (g_SpriteMux_UsedSize < 32 * 4)
+		VDP_Poke(VDP_SPRITE_DISABLE_SM1, g_SpriteAttributeLow + g_SpriteMux_UsedSize, g_SpriteAttributeHigh);
 }
 
 //-----------------------------------------------------------------------------
