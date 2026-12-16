@@ -72,6 +72,12 @@ bool PreparePalette(FIBITMAP* dib32, ExportParameters* param, u32 transRGB, bool
 // Export the palette tables (input, custom or partial palette, and their modified versions)
 void ExportPalettes(ExportParameters* param, ExporterImg* exp);
 
+// Reduce color to the 9-bit precision of the VDP (except with 24-bits palette)
+u32 ColorRGB(u32 color, ExportParameters* param);
+
+// Reduce color to the precision of the output palette (R5G5B5 for 24-bits palette, else R3G3B3)
+u32 ReducePaletteColor(u32 color, ExportParameters* param);
+
 // Get the first palette index usable by opaque pixels (index 0 is reserved for transparent pixels)
 i32 GetFirstColorIndex(ExportParameters* param);
 

@@ -78,8 +78,10 @@ struct ConfigMGLV
 	u16  height;				///< Video height
 	u16  minSkip;				///< Minimal size of a skip chunk
 	u16  minFill;				///< Minimal size of a fill chunk
+	bool isDoubleBuffer;		///< Encode frames from frame N-2 (double buffer playback)
+	u8   load;					///< Maximum decoding load in percent of the frame duration
 
-	ConfigMGLV(): 
+	ConfigMGLV():
 		headerMode(MGLV_HEADER_FULL),
 		segmentSize(8),
 		screenMode(5),
@@ -89,7 +91,9 @@ struct ConfigMGLV
 		width(256),
 		height (144),
 		minSkip (MGLV_SKIP_COUNT_MIN),
-		minFill (MGLV_FILL_COUNT_MIN)
+		minFill (MGLV_FILL_COUNT_MIN),
+		isDoubleBuffer(false),
+		load(90)
 	{}
 };
 

@@ -1,4 +1,4 @@
-MSXimg 1.24.0 - Image converter for MSX development
+MSXimg 1.24.6 - Image converter for MSX development
 Usage: MSXimg <filename> [options]
 
 General options:
@@ -19,7 +19,7 @@ General options:
     gm2           Generate all tables for Graphic mode 2 or 3 (Screen 2 or 4)
     gm2i          Generate all tables for Graphic mode 2 with interlaced colors
     sprt          Export 16x16 sprites with specific block ordering
-    mglv          MGLV video format from multiple image
+    mglv          MGLV video from multiple images with a common palette
    Can also be any of those presets:
     sc0|t1        Screen mode 0 (text, 40x24)
     sc1           Screen mode 1 (tile, 32x24)
@@ -209,8 +209,12 @@ MGLV options:
  -mglvFreq x     Movie frequency (default: 50)
  -mglvTime x     Duration of image in screen frames (default: 5, for 12 fps at 60 Hz)
  -mglvLoop       Loop the movie when the end is reached
- -mglvMinSkip x  Minimal size of skip chunk (default: 8)
- -mglvMinFill x  Minimal size of fill chunk (default: 8)
+ -mglvDouble     Encode for double buffer playback (frames encoded from frame N-2)
+                  The player must be built with MGLV_USE_DOUBLE_BUFFER set to TRUE
+ -mglvLoad x     Maximum decoding load in percent of a frame duration (default: 90)
+                  Frames that can be decoded faster are encoded smaller
+ -mglvMinSkip x  Minimal size of skip chunk (default: 1)
+ -mglvMinFill x  Minimal size of fill chunk (default: 1)
 
 All integers can be decimal, hexadecimal (0xFF, $FF, #FF or 0FFh) or binary (0b1010 or 1010b),
 with an optional K, M or G multiplier (ex: 8K = 8192, 1M = 1048576).

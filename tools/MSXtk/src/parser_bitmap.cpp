@@ -275,16 +275,14 @@ bool PreparePalette(FIBITMAP* dib32, ExportParameters* param, u32 transRGB, bool
 		FillPalette(pal, CustomPalette, param);
 		FreeImage_Unload(dibPal);
 
-		// Palette generation can create new colors, so reduce them and remove the ones that would be identical on the VDP
-		if (param->pal24 || !bReduceColor)
+		// Palette generation can create new colors (even from reduced colors: NNQUANT averages them),
+		// so reduce them and remove the ones that would be identical on the VDP
+		i32 first = GetFirstColorIndex(param);
+		for (i32 i = first; i < param->palOffset + param->palOutCount; i++)
 		{
-			i32 first = GetFirstColorIndex(param);
-			for (i32 i = first; i < param->palOffset + param->palOutCount; i++)
-			{
-				CustomPalette[i] = ReducePaletteColor(CustomPalette[i], param);
-				if (IsColorInPalette(CustomPalette[i], CustomPalette + first, i - first))
-					CustomPalette[i] = 0;
-			}
+			CustomPalette[i] = ReducePaletteColor(CustomPalette[i], param);
+			if (IsColorInPalette(CustomPalette[i], CustomPalette + first, i - first))
+				CustomPalette[i] = 0;
 		}
 	}
 	return true;

@@ -10,7 +10,7 @@
 
 #pragma once
 
-#define CMSXi_VERSION "1.24.0" // Must match MSXi_VERSION in tools/MSXtk/src/MSXimg.h
+#define CMSXi_VERSION "1.24.6" // Must match MSXi_VERSION in tools/MSXtk/src/MSXimg.h
 
 // Compression mode
 enum CMSXi_Compressor

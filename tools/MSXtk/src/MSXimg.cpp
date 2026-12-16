@@ -54,7 +54,7 @@ const ModePreset g_ModePresets[] =
 	{ "gm2",                      "Generate all tables for Graphic mode 2 or 3 (Screen 2 or 4)",   MODE_GM2,    4, COLORMODE_P4 },
 	{ "gm2i",                     "Generate all tables for Graphic mode 2 with interlaced colors", MODE_GM2i,   4, COLORMODE_P4 },
 	{ "sprt",                     "Export 16x16 sprites with specific block ordering",             MODE_Sprite, 0, COLORMODE_RGB8 },
-	{ "mglv",                     "MGLV video format from multiple image",                         MODE_MGLV,   0, COLORMODE_RGB8 },
+	{ "mglv",                     "MGLV video from multiple images with a common palette",         MODE_MGLV,   0, COLORMODE_RGB8 },
 	{ NULL,                       "Can also be any of those presets:",                             MODE_Bitmap, 0, COLORMODE_RGB8 },
 	{ "sc0|t1",                   "Screen mode 0 (text, 40x24)",                                   MODE_Text,   1, COLORMODE_P1 },
 	{ "sc1",                      "Screen mode 1 (tile, 32x24)",                                   MODE_GM1,    4, COLORMODE_P4 },
@@ -383,8 +383,10 @@ int main(int argc, const char* argv[])
 		{ "-mglvFreq",    "x", "Movie frequency (default: 50)",                                      MSX::Bind(param.mglvConfig.freq) },
 		{ "-mglvTime",    "x", "Duration of image in screen frames (default: 5, for 12 fps at 60 Hz)", MSX::Bind(param.mglvConfig.frameSkip) },
 		{ "-mglvLoop",    "",  "Loop the movie when the end is reached",                             MSX::Flag(param.mglvConfig.isLooping) },
-		{ "-mglvMinSkip", "x", "Minimal size of skip chunk (default: 8)",                            MSX::Bind(param.mglvConfig.minSkip) },
-		{ "-mglvMinFill", "x", "Minimal size of fill chunk (default: 8)",                           MSX::Bind(param.mglvConfig.minFill) },
+		{ "-mglvDouble",  "",  "Encode for double buffer playback (frames encoded from frame N-2)\nThe player must be built with MGLV_USE_DOUBLE_BUFFER set to TRUE", MSX::Flag(param.mglvConfig.isDoubleBuffer) },
+		{ "-mglvLoad",    "x", "Maximum decoding load in percent of a frame duration (default: 90)\nFrames that can be decoded faster are encoded smaller", MSX::BindRange(param.mglvConfig.load, 1, 100) },
+		{ "-mglvMinSkip", "x", "Minimal size of skip chunk (default: 1)",                            MSX::Bind(param.mglvConfig.minSkip) },
+		{ "-mglvMinFill", "x", "Minimal size of fill chunk (default: 1)",                            MSX::Bind(param.mglvConfig.minFill) },
 		MSX::CLIIntegerHelp(),
 	});
 
