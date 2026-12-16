@@ -1,0 +1,1 @@
+﻿NDFramePage.OnPageTitleLoaded("File:mgc/mgc_player.h","mgc_player.h");NDSummary.OnSummaryLoaded("File:mgc/mgc_player.h",[["C/C++","C"]],[["Groups","Group"]],[[1726,0,0,"Core","Core"],[1727,0,0,"Asset","Asset"]]);

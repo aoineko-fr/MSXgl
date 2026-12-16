@@ -1,0 +1,1 @@
+﻿NDSummary.OnToolTipsLoaded("File:mgc/mgc_player.h",{});

@@ -208,29 +208,6 @@ extern u8 g_MGV_Page14;
 //   cb - Event callback function
 inline void MGV_Initialize(MGV_EventCallback cb) { g_MGV_EventCallback = cb; }
 
-// Function: MGV_SetFrameDuration
-// Set frame duration in number of screen refresh.
-// Note: Overwritten by MGV_Play() if the movie has a full header.
-//
-// Parameters:
-//   timer - Duration of a frame
-inline void MGV_SetFrameDuration(u8 timer) { g_MGV_Timer = timer; }
-
-// Function: MGV_SetLoop
-// Set looping flag.
-// Note: Overwritten by MGV_Play() if the movie has a full header.
-//
-// Parameters:
-//   loop - TRUE if movie should loop when reaching the end
-inline void MGV_SetLoop(bool loop) { if (loop) g_MGV_Flag |= MGV_FLAG_LOOP; else g_MGV_Flag &= ~MGV_FLAG_LOOP; }
-
-// Function: MGV_IsLooping
-// Get looping flag.
-//
-// Return:
-//   TRUE if the loop flag is set
-inline bool MGV_IsLooping() { return (g_MGV_Flag & MGV_FLAG_LOOP) != 0; }
-
 // Function: MGV_Play
 // Start movie playback.
 // The video format is set by the MGV_FORMAT_xxx defines (the format data of the movie header are ignored).
@@ -254,6 +231,29 @@ void MGV_VBlankHandler();
 // In single buffer mode, the frame is decoded when its display time is reached.
 // In double buffer mode, the next frame is decoded in the hidden page as soon as possible.
 void MGV_Decode();
+
+// Function: MGV_SetFrameDuration
+// Set frame duration in number of screen refresh.
+// Note: Overwritten by MGV_Play() if the movie has a full header.
+//
+// Parameters:
+//   timer - Duration of a frame
+inline void MGV_SetFrameDuration(u8 timer) { g_MGV_Timer = timer; }
+
+// Function: MGV_SetLoop
+// Set looping flag.
+// Note: Overwritten by MGV_Play() if the movie has a full header.
+//
+// Parameters:
+//   loop - TRUE if movie should loop when reaching the end
+inline void MGV_SetLoop(bool loop) { if (loop) g_MGV_Flag |= MGV_FLAG_LOOP; else g_MGV_Flag &= ~MGV_FLAG_LOOP; }
+
+// Function: MGV_IsLooping
+// Get looping flag.
+//
+// Return:
+//   TRUE if the loop flag is set
+inline bool MGV_IsLooping() { return (g_MGV_Flag & MGV_FLAG_LOOP) != 0; }
 
 #if (MGV_HAS_HEADER)
 
