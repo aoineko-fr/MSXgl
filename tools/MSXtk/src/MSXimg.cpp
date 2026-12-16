@@ -54,7 +54,7 @@ const ModePreset g_ModePresets[] =
 	{ "gm2",                      "Generate all tables for Graphic mode 2 or 3 (Screen 2 or 4)",   MODE_GM2,    4, COLORMODE_P4 },
 	{ "gm2i",                     "Generate all tables for Graphic mode 2 with interlaced colors", MODE_GM2i,   4, COLORMODE_P4 },
 	{ "sprt",                     "Export 16x16 sprites with specific block ordering",             MODE_Sprite, 0, COLORMODE_RGB8 },
-	{ "mglv",                     "MGLV video from multiple images with a common palette",         MODE_MGLV,   0, COLORMODE_RGB8 },
+	{ "mgv",                      "MGV video from multiple images with a common palette",         MODE_MGV,   0, COLORMODE_RGB8 },
 	{ NULL,                       "Can also be any of those presets:",                             MODE_Bitmap, 0, COLORMODE_RGB8 },
 	{ "sc0|t1",                   "Screen mode 0 (text, 40x24)",                                   MODE_Text,   1, COLORMODE_P1 },
 	{ "sc1",                      "Screen mode 1 (tile, 32x24)",                                   MODE_GM1,    4, COLORMODE_P4 },
@@ -158,8 +158,8 @@ const i64 COMPRESS_BEST = -2; ///< Search for best compressor
 //const char* ARGV[] = { "", "testcases/menu.png", "-out", "select.h", "-mode", "gm2", "-name", "g_DataSelect", "-pos", "0", "0", "-size", "256", "96" };
 //const char* ARGV[] = { "", "../testcases/poc2.png", "-out", "../testcases/room5.h", "-mode", "gm1", "--noTilesName", "", "-name", "g_DataRoom0", "-pos", "0", "0", "-size", "256", "192" };
 //const char* ARGV[] = { "", "../testcases/poc2.png", "-out", "../testcases/room5.bas", "-format", "bas", "-data", "hexaraw", "-mode", "gm1", "-name", "g_DataRoom0", "-pos", "0", "0", "-size", "256", "192" };
-//const char* ARGV[] = { "", "../testcases/JoyAndHeron", "-out", "../testcases/JoyAndHeron.mglv", "-mode", "mglv", "-format", "bin", "-size", "256", "144", "-bpc", "4", "-pal", "custom" };
-//const char* ARGV[] = { "", "../testcases/JoyAndHeron", "-out", "../testcases/JoyAndHeron.h", "-mode", "mglv", "-format", "c", "-size", "256", "144", "-bpc", "4", "-pal", "custom" };
+//const char* ARGV[] = { "", "../testcases/JoyAndHeron", "-out", "../testcases/JoyAndHeron.mgv", "-mode", "mgv", "-format", "bin", "-size", "256", "144", "-bpc", "4", "-pal", "custom" };
+//const char* ARGV[] = { "", "../testcases/JoyAndHeron", "-out", "../testcases/JoyAndHeron.h", "-mode", "mgv", "-format", "c", "-size", "256", "144", "-bpc", "4", "-pal", "custom" };
 //const char* ARGV[] = { "", "../testcases/image03.png", "-out", "../testcases/screen0.h", "-mode", "sc0", "-size", "150", "150" };
 //const char* ARGV[] = { "", "../testcases/cursor.png", "-out", "../testcases/cursor.h", "-mode", "bmp", "-bpc", "4", "-pal", "partial", "2", "0x000000", "0xFFFFFF", "--paloff", "0", "--palcount", "16", "-pos", "0", "32", "-size", "256", "16" };
 //const char* ARGV[] = { "", "C:/dev/MSX/MSXgl/projects/samples/datasrc/img/data_bg.png", "-out", "../testcases/gm2i.h", "-mode", "gm2i", "-pos", "0", "96", "-size", "256", "40" };
@@ -374,19 +374,19 @@ int main(int argc, const char* argv[])
 		{ "-flickerPenalty", "n", "Luminance flicker penalty (0-100; 0=off, 100=identical colors)", MSX::BindRange(param.gm2iFlickerPenalty, 0, 100) },
 
 		//.....................................................................
-		MSX::CLIGroup("MGLV options:"),
-		{ "-mglvHead",    "x", "File header", MSX::Choice(param.mglvConfig.headerMode, {
-			{ "full",  MGLV_HEADER_FULL,  "Full data header (default)" },
-			{ "short", MGLV_HEADER_SHORT, "Short data header without image information" },
-			{ "none",  MGLV_HEADER_NONE,  "No header" } }) },
-		{ "-mglvSeg",     "x", "Segment size (default: 8)",                                          MSX::Bind(param.mglvConfig.segmentSize) },
-		{ "-mglvFreq",    "x", "Movie frequency (default: 50)",                                      MSX::Bind(param.mglvConfig.freq) },
-		{ "-mglvTime",    "x", "Duration of image in screen frames (default: 5, for 12 fps at 60 Hz)", MSX::Bind(param.mglvConfig.frameSkip) },
-		{ "-mglvLoop",    "",  "Loop the movie when the end is reached",                             MSX::Flag(param.mglvConfig.isLooping) },
-		{ "-mglvDouble",  "",  "Encode for double buffer playback (frames encoded from frame N-2)\nThe player must be built with MGLV_USE_DOUBLE_BUFFER set to TRUE", MSX::Flag(param.mglvConfig.isDoubleBuffer) },
-		{ "-mglvLoad",    "x", "Maximum decoding load in percent of a frame duration (default: 90)\nFrames that can be decoded faster are encoded smaller", MSX::BindRange(param.mglvConfig.load, 1, 100) },
-		{ "-mglvMinSkip", "x", "Minimal size of skip chunk (default: 1)",                            MSX::Bind(param.mglvConfig.minSkip) },
-		{ "-mglvMinFill", "x", "Minimal size of fill chunk (default: 1)",                            MSX::Bind(param.mglvConfig.minFill) },
+		MSX::CLIGroup("MGV options:"),
+		{ "-mgvHead",    "x", "File header", MSX::Choice(param.mgvConfig.headerMode, {
+			{ "full",  MGV_HEADER_FULL,  "Full data header (default)" },
+			{ "short", MGV_HEADER_SHORT, "Short data header without image information" },
+			{ "none",  MGV_HEADER_NONE,  "No header" } }) },
+		{ "-mgvSeg",     "x", "Segment size (default: 8)",                                          MSX::Bind(param.mgvConfig.segmentSize) },
+		{ "-mgvFreq",    "x", "Movie frequency (default: 50)",                                      MSX::Bind(param.mgvConfig.freq) },
+		{ "-mgvTime",    "x", "Duration of image in screen frames (default: 5, for 12 fps at 60 Hz)", MSX::Bind(param.mgvConfig.frameSkip) },
+		{ "-mgvLoop",    "",  "Loop the movie when the end is reached",                             MSX::Flag(param.mgvConfig.isLooping) },
+		{ "-mgvDouble",  "",  "Encode for double buffer playback (frames encoded from frame N-2)\nThe player must be built with MGV_USE_DOUBLE_BUFFER set to TRUE", MSX::Flag(param.mgvConfig.isDoubleBuffer) },
+		{ "-mgvLoad",    "x", "Maximum decoding load in percent of a frame duration (default: 90)\nFrames that can be decoded faster are encoded smaller", MSX::BindRange(param.mgvConfig.load, 1, 100) },
+		{ "-mgvMinSkip", "x", "Minimal size of skip chunk (default: 1)",                            MSX::Bind(param.mgvConfig.minSkip) },
+		{ "-mgvMinFill", "x", "Minimal size of fill chunk (default: 1)",                            MSX::Bind(param.mgvConfig.minFill) },
 		MSX::CLIIntegerHelp(),
 	});
 

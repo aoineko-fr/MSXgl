@@ -376,6 +376,6 @@ bool ParseImage(ExportParameters* param, ExporterImg* exp)
 	case MODE_GM2i:		return ExportGM2i(param, exp);
 	case MODE_Sprite:	return ExportSprite(param, exp);
 	case MODE_Text:		return ExportText(param, exp);
-	case MODE_MGLV:		return ExportMGLV(param, exp);
+	case MODE_MGV:		return ExportMGV(param, exp);
 	};
 }

@@ -106,5 +106,5 @@ bool ExportSprite(ExportParameters* param, ExporterImg* exp);
 // Export TEXT image (parser_text.cpp)
 bool ExportText(ExportParameters* param, ExporterImg* exp);
 
-// Convert multiple images into MGLV video data (parser_mglv.cpp)
-bool ExportMGLV(ExportParameters* param, ExporterImg* exp);
+// Convert multiple images into MGV video data (parser_mgv.cpp)
+bool ExportMGV(ExportParameters* param, ExporterImg* exp);

@@ -298,7 +298,7 @@ $(ProjectDir)..\bin\$(TargetName)$(TargetExt) -help &gt; $(ProjectDir)..\bin\$(T
     <ClCompile Include="..\src\image.cpp" />
     <ClCompile Include="..\src\parser.cpp" />
     <ClCompile Include="..\src\parser_bitmap.cpp" />
-    <ClCompile Include="..\src\parser_mglv.cpp" />
+    <ClCompile Include="..\src\parser_mgv.cpp" />
     <ClCompile Include="..\src\parser_sprite.cpp" />
     <ClCompile Include="..\src\parser_text.cpp" />
     <ClCompile Include="..\src\parser_tilemap.cpp" />

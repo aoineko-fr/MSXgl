@@ -509,6 +509,13 @@
 #define LVGM_USE_REPLAY				TRUE	// Add support for replay opcode (FB)
 #define LVGM_USE_PAUSE				TRUE	// Add Pause/Resume functions (else only Play and Stop)
 
+// MGV video player options
+#define MGV_HAS_HEADER				TRUE	// Movie data starts with a MGV header
+#define MGV_USE_DOUBLE_BUFFER		FALSE	// Decode frames in a hidden page and switch page at V-Blank (movie must be exported with -mgvDouble)
+#define MGV_FORMAT_WIDTH			256		// Movie width in pixels (256 or 512; must match the screen width)
+#define MGV_FORMAT_BPP				4		// Bits per pixel (1, 2, 4 or 8)
+#define MGV_FORMAT_POS_Y			0		// First screen line of the movie
+
 // WYZ Tracker replayer options
 // Channels number
 // - WYZ_3CH

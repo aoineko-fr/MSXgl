@@ -18,7 +18,7 @@
 // MSXi
 #include "MSXimg.h"
 #include "color.h"
-#include "MGLV.h"
+#include "MGV.h"
 
 /// Export mode
 enum MSXi_Mode
@@ -29,7 +29,7 @@ enum MSXi_Mode
 	MODE_GM2i,					///< Export name/pattern/color tables for Graphic 2 & 3 mode using 2 interlaced images
 	MODE_Sprite,				///< Export 16x16 sprites with specific block ordering (0,2,1,3)
 	MODE_Text,					///< Export name/pattern tables for Text 1 & 2 mode
-	MODE_MGLV,					///< Export movie data in MGLV format
+	MODE_MGV,					///< Export movie data in MGV format
 };
 
 /// Format of the data
@@ -64,11 +64,11 @@ struct PaletteMod
 	i32 contrast;				///< Contrast for additionnal palette
 };
 
-// Struct: ConfigMGLV
-// MGLV video player parameters
-struct ConfigMGLV
+// Struct: ConfigMGV
+// MGV video player parameters
+struct ConfigMGV
 {
-	MGLV_HEADER_MODE headerMode;			///< Header mode
+	MGV_HEADER_MODE headerMode;			///< Header mode
 	u8   segmentSize;			///< Segment size in KB (usually 8 or 16 KB)
 	u8   screenMode;			///< Screen mode of the video
 	u8   frameSkip;				///< Number of frame to skip (depend of video FPS and display frequency)
@@ -81,8 +81,8 @@ struct ConfigMGLV
 	bool isDoubleBuffer;		///< Encode frames from frame N-2 (double buffer playback)
 	u8   load;					///< Maximum decoding load in percent of the frame duration
 
-	ConfigMGLV():
-		headerMode(MGLV_HEADER_FULL),
+	ConfigMGV():
+		headerMode(MGV_HEADER_FULL),
 		segmentSize(8),
 		screenMode(5),
 		frameSkip(5),
@@ -90,8 +90,8 @@ struct ConfigMGLV
 		freq(50),
 		width(256),
 		height (144),
-		minSkip (MGLV_SKIP_COUNT_MIN),
-		minFill (MGLV_FILL_COUNT_MIN),
+		minSkip (MGV_SKIP_COUNT_MIN),
+		minFill (MGV_FILL_COUNT_MIN),
 		isDoubleBuffer(false),
 		load(90)
 	{}
@@ -164,7 +164,7 @@ struct ExportParameters
 	bool flipH;
 	bool flipV;
 	f32 rotAngle;
-	ConfigMGLV mglvConfig;
+	ConfigMGV mgvConfig;
 	MSX::ExporterConfig layout;	///< Tables layout options (separate files, index, definition file; see MSX::GetExporterOptions)
 
 	ExportParameters()
