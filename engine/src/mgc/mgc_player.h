@@ -5,6 +5,7 @@
 // ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀────────┘                 ▀▀
 //  Program template
 //─────────────────────────────────────────────────────────────────────────────
+#pragma once
 
 //=============================================================================
 // INCLUDES
@@ -192,7 +193,7 @@ enum MGC_OP
 };
 
 // MGC file structure
-#define MGC_DATA(name, nun)			const struct { MGC_Header Header; const MGC_Asset Assets[nun]; const u8 Data[]; } name
+#define MGC_DATA(name, nun)			const struct MGC_CineData { MGC_Header Header; const MGC_Asset Assets[nun]; const u8 Data[]; } name
 
 // MGC delta number format
 #define MGC_DELTA(x)				((x) * 16)
@@ -245,6 +246,10 @@ inline bool MGC_IsSkipable() { return (g_MGC_Header->Option & MGC_OPTION_SKIP) =
 //-----------------------------------------------------------------------------
 // Update a cinematic frame
 void MGC_Update();
+
+//-----------------------------------------------------------------------------
+// Handle v-blank interruption
+inline void MGC_InterruptHandler() {}
 
 // Group: Asset
 
