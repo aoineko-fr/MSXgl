@@ -165,7 +165,7 @@ void SpriteMux_Flush()
 }
 
 //-----------------------------------------------------------------------------
-// Build the attribute table for the current frame and upload it to VRAM
+// Choose the priority order of the current frame and upload the shadow table to VRAM
 void SpriteMux_Update()
 {
 	if (!g_SpriteMux_Enabled)
