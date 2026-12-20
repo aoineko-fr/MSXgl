@@ -136,7 +136,8 @@ void SpriteMux_HideAll();
 // Enable or disable the rotation of the priority order.
 //
 // When enabled, the first non-pinned sprite in priority changes every frame (by <SPRITEMUX_ROTATE_STEP>):
-// with N sprites on the same line, each one is displayed 4/N of the frames (flickering) instead of some of them never being displayed.
+// with N sprites on the same line, each one is displayed 4/N of the frames (flickering) instead of some of them never being displayed
+// (with P pinned sprites on that line, each non-pinned one is displayed (4-P)/(N-P) of the frames).
 // When disabled, sprites keep their logical order: priorities (and so overlaps) are stable, but sprites over the 4-per-line limit disappear.
 // Hidden sprites are skipped in both cases.
 //
