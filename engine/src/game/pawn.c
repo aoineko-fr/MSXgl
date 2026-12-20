@@ -642,7 +642,7 @@ u8 g_Pawn_FrameOffset;
 
 //-----------------------------------------------------------------------------
 // Write the first bytes of a sprite attribute (Y, X and optionally pattern) from g_Pawn_Buffer
-static void PawnSprite_WriteAttribute(u8 sprtIdx, u8 size)
+inline void PawnSprite_WriteAttribute(u8 sprtIdx, u8 size)
 {
 #if (PAWN_USE_SPRITEMUX)
 	u8* dest = (u8*)SpriteMux_GetSprite(sprtIdx);
