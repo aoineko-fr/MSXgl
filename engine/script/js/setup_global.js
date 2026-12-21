@@ -372,6 +372,9 @@ global.GenCompileDB = false;
 //-- Command lines to be executed before the build process (array)
 global.PreBuildScripts = [];
 
+//-- Command lines to be executed after engine library generation but before linking (array)
+global.PreLinkScripts = [];
+
 //-- Command lines to be executed after the build process (array)
 global.PostBuildScripts = [];
 
