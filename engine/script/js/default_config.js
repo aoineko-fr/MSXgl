@@ -259,6 +259,9 @@ GenCompileDB = false;
 //-- Command lines to be executed before the build process (array)
 PreBuildScripts = [];
 
+//-- Command lines to be executed after engine library generation but before linking (array)
+PreLinkScripts = [];
+
 //-- Command lines to be executed after the build process (array)
 PostBuildScripts = [];
 

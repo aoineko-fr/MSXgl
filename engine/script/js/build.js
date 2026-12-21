@@ -657,6 +657,23 @@ if (DoMake)
 		util.print("Success", PrintSuccess);
 	}
 
+	//-- Command lines to be executed after engine library generation but before
+	//-- linking (array). Projects can use this to prune msxgl.lib.
+	if (PreLinkScripts.length)
+	{
+		util.print("Executing pre-link scripts...", PrintHighlight);
+		for (let i = 0; i < PreLinkScripts.length; i++)
+		{
+			let err = util.execSync(PreLinkScripts[i]);
+			if (err)
+			{
+				util.print(`Pre-link scripts error! Code: ${err}`, PrintError);
+				process.exit(1);
+			}
+		}
+		util.print("Success", PrintSuccess);
+	}
+
 	//=========================================================================
 	// Generate Mapper Segment Package
 	//=========================================================================
