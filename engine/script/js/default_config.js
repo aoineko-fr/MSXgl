@@ -61,6 +61,9 @@ ProjModules = [];
 //-- Project segments base name (string). ProjName will be used if not defined
 ProjSegments = "";
 
+//-- Project source directory relative to ProjDir (string). Empty = ProjDir
+ProjSrcDir = "";
+
 //-- List of library modules to build (array)
 LibModules = [ "system", "bios", "vdp", "print", "input", "memory" ];
 

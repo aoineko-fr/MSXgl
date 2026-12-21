@@ -171,6 +171,12 @@ global.ProjModules = [];
 //-- Project segments base name (string). ProjName will be used if not defined
 global.ProjSegments = "";
 
+//-- Project source directory relative to ProjDir (string). Empty = ProjDir
+global.ProjSrcDir = "";
+
+//-- Resolved project source path (string). Set by check_config.js
+global.ProjSrcPath = "";
+
 //-- List of library modules to build (array)
 global.LibModules = [];
 

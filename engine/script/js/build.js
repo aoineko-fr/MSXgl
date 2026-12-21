@@ -386,6 +386,31 @@ if (DoCompile)
 	MapList = [];
 	const codeExtList = [ "c", "s", "asm" ];
 
+	const resolveProjectFile = (name, extList) =>
+	{
+		let exts = extList || [""];
+		for (let e = 0; e < exts.length; e++)
+		{
+			let ext = exts[e] ? `.${exts[e]}` : "";
+			if (ProjSrcDir)
+			{
+				let srcPath = `${ProjSrcPath}${name}${ext}`;
+				if (fs.existsSync(srcPath))
+					return srcPath;
+				let rootPath = `${ProjDir}${name}${ext}`;
+				if (fs.existsSync(rootPath))
+					return rootPath;
+			}
+			else
+			{
+				let rootPath = `${ProjDir}${name}${ext}`;
+				if (fs.existsSync(rootPath))
+					return rootPath;
+			}
+		}
+		return null;
+	};
+
 	if (Crt0)
 		SrcList.push(`${LibDir}src/crt0/${Crt0}.asm`);
 
@@ -398,23 +423,18 @@ if (DoCompile)
 	// Add project sources to build list
 	for (let i = 0; i < ProjModules.length; i++)
 	{
-		let bFound = false;
+		let srcPath = resolveProjectFile(ProjModules[i], codeExtList);
 
-		for (let e = 0; e < codeExtList.length; e++)
+		if (srcPath)
 		{
-			if (fs.existsSync(`${ProjDir}${ProjModules[i]}.${codeExtList[e]}`))
-			{
-				SrcList.push(`${ProjDir}${ProjModules[i]}.${codeExtList[e]}`);
-				let fileName = path.parse(ProjModules[i]).name;
-				RelList.push(`${OutDir}${fileName}.rel`);
-				bFound = true;
-				break;
-			}
+			SrcList.push(srcPath);
+			let fileName = path.parse(ProjModules[i]).name;
+			RelList.push(`${OutDir}${fileName}.rel`);
 		}
-
-		if (!bFound)
+		else
 		{
-			util.print(`Source file ${ProjModules[i]}.c not found!`, PrintError);
+			let where = ProjSrcDir ? `${ProjSrcPath}${ProjModules[i]} or ${ProjDir}${ProjModules[i]}` : `${ProjDir}${ProjModules[i]}`;
+			util.print(`Source file ${where}.{c,s,asm} not found!`, PrintError);
 			process.exit(100);
 		}
 	}
@@ -440,15 +460,38 @@ if (DoCompile)
 	// Additional source files to build
 	for (let i = 0; i < AddSources.length; i++)
 	{
-		if (!fs.existsSync(`./${AddSources[i]}`))
+		let src = AddSources[i];
+		let srcPath = null;
+		if (path.isAbsolute(src))
 		{
-			util.print(`Additionnal source ${AddSources[i]} not found!`, PrintError);
+			if (fs.existsSync(src))
+				srcPath = src;
+		}
+		else
+		{
+			let cleanSrc = src.replace(/^\.\//, "");
+			if (ProjSrcDir)
+			{
+				if (fs.existsSync(`${ProjSrcPath}${cleanSrc}`))
+					srcPath = `${ProjSrcPath}${cleanSrc}`;
+				else if (fs.existsSync(`${ProjDir}${cleanSrc}`))
+					srcPath = `${ProjDir}${cleanSrc}`;
+			}
+			if (!srcPath && fs.existsSync(`${ProjDir}${cleanSrc}`))
+				srcPath = `${ProjDir}${cleanSrc}`;
+			if (!srcPath && fs.existsSync(`./${cleanSrc}`))
+				srcPath = `./${cleanSrc}`;
+		}
+
+		if (!srcPath)
+		{
+			util.print(`Additionnal source ${src} not found!`, PrintError);
 			process.exit(120);
 		}
 
-		SrcList.push(`./${AddSources[i]}`);
+		SrcList.push(srcPath);
 
-		let fileName = path.parse(AddSources[i]).name;
+		let fileName = path.parse(src).name;
 		RelList.push(`${OutDir}${fileName}.rel`);
 	}
 
@@ -490,11 +533,12 @@ if (DoCompile)
 					{
 						let segPath = `${ProjSegments}_s${s}_b${b}`;
 						let segName = path.parse(segPath).name;
-						if (fs.existsSync(`${segPath}.${segExtList[e]}`))
+						let srcPath = resolveProjectFile(segPath, [segExtList[e]]);
+						if (srcPath)
 						{
 							let bankHex = util.getHex(bankAddr);
-							util.print(`Segment found: ${segPath}.${segExtList[e]} (addr: ${segHex}${bankHex}h)`);
-							compiler.compile(`${ProjDir}${segPath}.${segExtList[e]}`, SegSize, `SEG${s}`);
+							util.print(`Segment found: ${srcPath} (addr: ${segHex}${bankHex}h)`);
+							compiler.compile(srcPath, SegSize, `SEG${s}`);
 							MapperBanks += `-Wl-b_SEG${s}=0x${segHex}${bankHex} `;
 							if (PackSegments)
 								MapList.push(`${OutDir}${segName}.rel`);
@@ -530,10 +574,11 @@ if (DoCompile)
 
 			for (let e = 0; e < segExtList.length; e++) // Parse all supported extension
 			{
-				if (fs.existsSync(`${pageName}.${segExtList[e]}`))
+				let srcPath = resolveProjectFile(pageName, [segExtList[e]]);
+				if (srcPath)
 				{
-					util.print(`Page 0 found: ${pageName}.${segExtList[e]} (address:${pageStartAddr})`);
-					compiler.compile(`${ProjDir}${pageName}.${segExtList[e]}`, 16 * 1024, `PAGE0`);
+					util.print(`Page 0 found: ${srcPath} (address:${pageStartAddr})`);
+					compiler.compile(srcPath, 16 * 1024, `PAGE0`);
 					MapperBanks += `-Wl-b_PAGE0=${pageStartAddr} `;
 					RelList.push(`${OutDir}${pageName}.rel`);
 					HexBinOpt += ` --segaddr ${pageStartAddr >> 16} 0x0000`;
@@ -568,10 +613,11 @@ if (DoCompile)
 
 			for (let e = 0; e < segExtList.length; e++) // Parse all supported extension
 			{
-				if (fs.existsSync(`${pageName}.${segExtList[e]}`))
+				let srcPath = resolveProjectFile(pageName, [segExtList[e]]);
+				if (srcPath)
 				{
-					util.print(`Page ${p} found: ${pageName}.${segExtList[e]} (address:${pageStartAddr})`);
-					compiler.compile(`${ProjDir}${pageName}.${segExtList[e]}`, 16 * 1024, `PAGE${p}`);
+					util.print(`Page ${p} found: ${srcPath} (address:${pageStartAddr})`);
+					compiler.compile(srcPath, 16 * 1024, `PAGE${p}`);
 					MapperBanks += `-Wl-b_PAGE${p}=${pageStartAddr} `;
 					RelList.push(`${OutDir}${pageName}.rel`);
 					pageFound++;
@@ -1109,8 +1155,9 @@ if (DoDeploy)
 		// Copy all available header files
 		for (let i = 0; i < ProjModules.length; i++)
 		{
-			if (fs.existsSync(`${ProjDir}${ProjModules[i]}.h`))
-				util.copyFile(`${ProjDir}${ProjModules[i]}.h`, `${ProjDir}lib/${ProjModules[i]}.h`);
+			let headerPath = resolveProjectFile(ProjModules[i], ["h"]);
+			if (headerPath)
+				util.copyFile(headerPath, `${ProjDir}lib/${path.parse(ProjModules[i]).name}.h`);
 		}	
 	}
 	util.print("Success", PrintSuccess);
