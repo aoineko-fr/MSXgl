@@ -2,17 +2,23 @@
 // ██  ▀  █▄  ▀██▄ ▀ ▄█ ▀▀██ ▄  ██▀▄
 // █  █ █  ▀▀  ▄█  █  █ ██▄▄ ██ ██▀
 // ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀         ▀▀
-// MSXzip 1.5.0 by Guillaume 'Aoineko' Blanchard (2022) under CC-BY-SA free license
-// Source file: vgm\mm_ff_03.vgm (12546 bytes)
-// Compressor: lVGM
+// Data generated using MSXzip 1.6.1
+// by Guillaume "Aoineko" Blanchard under CC BY-SA free license
+// ─────────────────────────────────────────────────────────────────────────────
+// Generation parameters:
+//  - Source file: vgm\mm_ff_03.vgm (12546 bytes)
+//  - Compressor: lVGM
+// ─────────────────────────────────────────────────────────────────────────────
 // VGM version: 1.51 (chips:PSG, OPLL)
-const unsigned char g_lVGM_mm_ff_03[] = {
-// ---- Header ----
+
+const unsigned char g_lVGM_mm_ff_03[] =
+{
+	// ---- Header ----
 	0x6C, 0x56, 0x47, 0x4D, // Ident "lVGM"
 	0x06, // Options (freq:60Hz loop:1 dev:1)
 	0x03, // Devices (chips:PSG, OPLL)
 	0xB8, // PSG - More common byte
-// ---- Data ----
+	// ---- Data ----
 	0x07, 0xBF, // R#7: 07 nn
 	0x00, 0xAA, // R#0: 00 nn
 	0x10, // R#1: 1n

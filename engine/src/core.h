@@ -10,7 +10,7 @@
 // Library version
 #define VERSION_MAJOR				1		// 4-bits (0-15)
 #define VERSION_MINOR				6		// 6-bits (0-63)
-#define VERSION_PATCH				1		// 6-bits (0-63)
+#define VERSION_PATCH				2		// 6-bits (0-63)
 
 // Macro: VERSION
 // Combines major, minor, and patch versions into a single version number.
@@ -86,7 +86,6 @@ typedef void (*callback)(void); // Callback default signature
 //-----------------------------------------------------------------------------
 #pragma disable_warning	110		// Remove "conditional flow changed by optimizer: so said EVELYN the modified DOG" warning
 #pragma disable_warning	126		// Remove "unreachable code" warning
-// #pragma disable_warning	218 	// Remove "z80instructionSize() failed to parse line node, assuming 999 bytes" info
 #pragma disable_warning	283 	// Remove "function declarator with no prototype" warning
 #pragma disable_warning 323		// Function main should be void main(void) or int main(void) --> false for MSX-DOS application that can get command line parameters
 
@@ -165,7 +164,7 @@ typedef void (*callback)(void); // Callback default signature
 #define MACRO_MERGE(a, b)			a##b
 
 // Macro to overcome # in macro error with SDCC 4.3.0 
-#define HASH #
+#define HASH						#
 
 // Get the number of elements of a static initialized structure
 #define numberof(tab)				(sizeof(tab) / sizeof(tab[0]))

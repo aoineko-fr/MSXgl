@@ -2,9 +2,15 @@
 // ██  ▀  █▄  ▀██▄ ▀ ▄█ ██▄  ▄  ██▀▄
 // █  █ █  ▀▀  ▄█  █  █ ██▄▀ ██ ██ █
 // ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-// MSXbin 1.4.5 by Guillaume "Aoineko" Blanchard (2022) under CC BY-SA free license
-// Soure file: arkos\HEPPE.akm
-const unsigned char g_AKM_HEPPE[] = {
+// Data generated using MSXbin 1.5.1
+// by Guillaume "Aoineko" Blanchard under CC BY-SA free license
+// ─────────────────────────────────────────────────────────────────────────────
+// Generation parameters:
+//  - Source file: arkos\HEPPE.akm
+// ─────────────────────────────────────────────────────────────────────────────
+
+const unsigned char g_AKM_HEPPE[] =
+{
 	0x08, 0xA0, 0x23, 0xA2, 0x00, 0x00, 0xD9, 0xA2, 0x1C, 0xA0, 0x21, 0xA0, 0x6B, 0xA0, 0x91, 0xA0, //      0
 	0xBB, 0xA0, 0x0F, 0xA1, 0x40, 0xA1, 0x94, 0xA1, 0xDA, 0xA1, 0x20, 0xA2, 0xFF, 0x00, 0x04, 0x1D, //     16
 	0xA0, 0x00, 0x39, 0x35, 0x71, 0x01, 0x00, 0x6D, 0x01, 0x00, 0x69, 0x02, 0x00, 0x71, 0x02, 0x00, //     32

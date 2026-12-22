@@ -30,6 +30,12 @@
 	#define MSXAUDIO_USE_CHANNEL	TRUE
 #endif
 
+// MSXAUDIO_USE_ADPCM
+#ifndef MSXAUDIO_USE_ADPCM
+	#warning MSXAUDIO_USE_ADPCM is not defined in "msxgl_config.h"! Default value will be used: TRUE
+	#define MSXAUDIO_USE_ADPCM		TRUE
+#endif
+
 //=============================================================================
 // DEFINES
 //=============================================================================
@@ -126,4 +132,20 @@ u8 MSXAudio_GetChannelVolume(u8 chan);
 // Return:
 //   Channel type
 inline u8 MSXAudio_GetChannelType(u8 chan) { return (chan < 9) ? CHANNEL_TYPE_FM_INST : (chan < 14) ? CHANNEL_TYPE_FM_RHYTHM : CHANNEL_TYPE_SAMPLE; }
+#endif
+
+#if (MSXAUDIO_USE_ADPCM)
+// Group: ADPCM
+// MSXAUDIO_USE_ADPCM need to be set to TRUE to use functions from this group
+
+// Function: MSXAudio_ADPCMLoad
+// Write ADPCM data into the cartridge sample RAM (256 Kbit DRAM of the MSX-Audio cartridges)
+// Addresses are in memory units of 4 bytes, like the OPNA (see <OPNA_ADPCMLoad>)
+// Note: ADPCM playback is stopped, and no other MSX-Audio access (e.g. music replayer in interrupt) must occur during the load
+//
+// Parameters:
+//   data - Pointer to the ADPCM data to load
+//   addr - Start address in RAM (in 4 bytes unit)
+//   size - Size of the data (in 4 bytes unit; 0 means 65536 units)
+void MSXAudio_ADPCMLoad(const u8* data, u16 addr, u16 size);
 #endif

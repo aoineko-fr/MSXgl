@@ -66,6 +66,11 @@
 //  │	└────────────────────────── Mask timer-1 flag
 //  └────────────────────────────── Reset the IRQ status
 #define MSXAUDIO_REG_FLAG_CTRL		0x04
+#define MSXAUDIO_F_IRQ_RESET		0b10000000 // Reset the IRQ status (all flags)
+#define MSXAUDIO_F_MASK_T1			0b01000000 // Mask timer-1 flag
+#define MSXAUDIO_F_MASK_T2			0b00100000 // Mask timer-2 flag
+#define MSXAUDIO_F_MASK_EOS			0b00010000 // Mask end of sequence flag
+#define MSXAUDIO_F_MASK_BUF			0b00001000 // Mask buffer ready flag
 
 //-----------------------------------------------------------------------------
 // R#05-06    Keyboard in/out
@@ -84,6 +89,12 @@
 //  │	└────────────────────────── REC
 //  └────────────────────────────── START
 #define MSXAUDIO_REG_ADPCM_CTRL		0x07
+#define MSXAUDIO_F_ADPCM_START		0b10000000 // Start of ADPCM analysis/synthesis
+#define MSXAUDIO_F_ADPCM_REC		0b01000000 // Analysis (record) or memory write
+#define MSXAUDIO_F_ADPCM_MEM		0b00100000 // External memory access
+#define MSXAUDIO_F_ADPCM_REPEAT		0b00010000 // Repeat playback
+#define MSXAUDIO_F_ADPCM_SPOFF		0b00001000 // Speaker off
+#define MSXAUDIO_F_ADPCM_RESET		0b00000001 // Reset
 
 //-----------------------------------------------------------------------------
 // R#08    Composite sinusoidal modeling mode, AD/DA conversion, and type of external memory

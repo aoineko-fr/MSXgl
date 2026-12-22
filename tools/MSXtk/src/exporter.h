@@ -29,6 +29,7 @@ enum MSXi_Mode
 	MODE_GM2i,					///< Export name/pattern/color tables for Graphic 2 & 3 mode using 2 interlaced images
 	MODE_Sprite,				///< Export 16x16 sprites with specific block ordering (0,2,1,3)
 	MODE_Text,					///< Export name/pattern tables for Text 1 & 2 mode
+	MODE_MC,					///< Export name/pattern tables for Multicolor mode (Screen 3)
 	MODE_MGV,					///< Export movie data in MGV format
 };
 
@@ -70,12 +71,9 @@ struct ConfigMGV
 {
 	MGV_HEADER_MODE headerMode;			///< Header mode
 	u8   segmentSize;			///< Segment size in KB (usually 8 or 16 KB)
-	u8   screenMode;			///< Screen mode of the video
 	u8   frameSkip;				///< Number of frame to skip (depend of video FPS and display frequency)
 	bool isLooping;				///< Is video looping when end is reached
 	u8   freq;					///< Display frequency (50 or 60 Hz)
-	u16  width;					///< Video width
-	u16  height;				///< Video height
 	u16  minSkip;				///< Minimal size of a skip chunk
 	u16  minFill;				///< Minimal size of a fill chunk
 	bool isDoubleBuffer;		///< Encode frames from frame N-2 (double buffer playback)
@@ -84,12 +82,9 @@ struct ConfigMGV
 	ConfigMGV():
 		headerMode(MGV_HEADER_FULL),
 		segmentSize(8),
-		screenMode(5),
 		frameSkip(5),
 		isLooping(false),
 		freq(50),
-		width(256),
-		height (144),
 		minSkip (MGV_SKIP_COUNT_MIN),
 		minFill (MGV_FILL_COUNT_MIN),
 		isDoubleBuffer(false),
@@ -144,6 +139,7 @@ struct ExportParameters
 	u8 fontY;					///< Font height (can be equal or greater than sizeY)
 	u8 offset;					///< Offset of layout index for GM1 et GM2 mode
 	u8 gm2iFlickerPenalty;		///< GM2i luminance flicker penalty (0-100)
+	u32 split;					///< Bitmap mode with a generic compressor: maximum packed size of each part (0: no split)
 	bool bStartAddr;			///< Add starting address in the data definition
 	u32 startAddr;				///< Data starting adress
 	bool bDefine;				///< Add define block for C file that allow to add directive to table definition (to place data at a given address for e.g.)
@@ -153,6 +149,7 @@ struct ExportParameters
 	bool bTilesCompressNames;	///< GM2 mode: Compress names/layout table
 	bool bTilesUnique;			///< GM2 mode: Export all unique tiles
 	bool bTilesName;			///< GM2 mode: Include name table
+	bool bTilesLayerOnly;		///< GM1/GM2 modes: with user layers, don't export the name table of the main area (-pos/-size)
 	bool bTilesPattern;			///< GM2 mode: Include pattern table
 	bool bTilesColor;			///< GM2 mode: Include color table
 	bool bTilesNearest;			///< GM1/GM2 modes: use the 2 nearest colors when a tile (GM1) or a line (GM2) has more than 2 colors
@@ -211,6 +208,7 @@ struct ExportParameters
 		fontY = 0;
 		offset = 0;
 		gm2iFlickerPenalty = 0;
+		split = 0;
 		bDefine = FALSE;
 		bStartAddr = FALSE;
 		startAddr = 0;
@@ -219,6 +217,7 @@ struct ExportParameters
 		bTilesCompressNames = FALSE;
 		bTilesUnique = FALSE;
 		bTilesName = TRUE;
+		bTilesLayerOnly = FALSE;
 		bTilesPattern = TRUE;
 		bTilesColor = TRUE;
 		bTilesNearest = FALSE;
@@ -270,10 +269,11 @@ protected:
 	ExportParameters* Param;
 	MSX::Exporter Exp;
 	bool bLineBits; ///< Current line contains bit patterns (Write8BitsData)
+	bool bError;    ///< A conversion error occurred: nothing is exported
 
 public:
 	/// Target EXPORT_None: data is only computed (size, binary data), nothing is written
-	ExporterImg(MSX::ExportTarget target, ExportParameters* p) : Param(p), bLineBits(false)
+	ExporterImg(MSX::ExportTarget target, ExportParameters* p) : Param(p), bLineBits(false), bError(false)
 	{
 		MSX::ExporterConfig cfg = p->layout;
 		cfg.Target = target;
@@ -320,7 +320,7 @@ public:
 		}
 		h.Params.push_back(MSX::Format("Compressor:     %s", GetCompressorName(Param->comp)));
 		h.Params.push_back(MSX::Format("Skip empty:     %s", Param->bSkipEmpty ? "True" : "False"));
-		if ((Param->mode == MODE_GM1) || (Param->mode == MODE_GM2) || (Param->mode == MODE_GM2i))
+		if ((Param->mode == MODE_GM1) || (Param->mode == MODE_GM2) || (Param->mode == MODE_GM2i) || (Param->mode == MODE_MC))
 			h.Params.push_back(MSX::Format("Offset:         %i", Param->offset));
 	}
 
@@ -416,8 +416,10 @@ public:
 		WriteLineEnd(comment);
 	}
 
-	/// Generated data size (all tables)
-	u32 GetTotalBytes() const { return Exp.GetTotalSize(); }
+	/// Generated data size (all tables, without the -tabindex index): position in the data
+	u32 GetTotalBytes() const { return Exp.GetDataSize(); }
+	/// Exported size (tables and -tabindex index)
+	u32 GetExportBytes() const { return Exp.GetTotalSize(); }
 
 	/// Generated data of a table
 	std::vector<u8> GetData(u32 idx = 0) const
@@ -425,6 +427,10 @@ public:
 		return (idx < Exp.GetTableNum()) ? Exp.GetTableData(idx) : std::vector<u8>();
 	}
 
+	/// Flag a conversion error (e.g. compression failure): Export() then writes nothing
+	void SetError() { bError = true; }
+	bool HasError() const { return bError; }
+
 	/// Write the output file (nothing is written for EXPORT_None)
-	bool Export() { return Exp.Export(Param->outFile); }
+	bool Export() { return !bError && Exp.Export(Param->outFile); }
 };

@@ -2,9 +2,15 @@
 // ██  ▀  █▄  ▀██▄ ▀ ▄█ ██▄  ▄  ██▀▄
 // █  █ █  ▀▀  ▄█  █  █ ██▄▀ ██ ██ █
 // ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-// MSXbin 1.4.5 by Guillaume "Aoineko" Blanchard (2022) under CC BY-SA free license
-// Soure file: vgm\psg_usas_03.vgm
-const unsigned char g_VGM_psg_usas_03[] = {
+// Data generated using MSXbin 1.5.1
+// by Guillaume "Aoineko" Blanchard under CC BY-SA free license
+// ─────────────────────────────────────────────────────────────────────────────
+// Generation parameters:
+//  - Source file: vgm\psg_usas_03.vgm
+// ─────────────────────────────────────────────────────────────────────────────
+
+const unsigned char g_VGM_psg_usas_03[] =
+{
 	0x56, 0x67, 0x6D, 0x20, 0x65, 0x33, 0x00, 0x00, 0x51, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, //      0
 	0x00, 0x00, 0x00, 0x00, 0x6B, 0x32, 0x00, 0x00, 0xE4, 0xE7, 0x15, 0x00, 0x48, 0x01, 0x00, 0x00, //     16
 	0x00, 0x90, 0x15, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, //     32

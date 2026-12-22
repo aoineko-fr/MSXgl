@@ -769,7 +769,14 @@ public:
 	bool IsIndexFirst() const override { return false; } // The index is placed after the tables to use pointers
 	u8 GetRawMask() const override { return EXPORT_MASK_C; }
 
-	std::string Comment(const std::string& text) override { return text.empty() ? "//\n" : "// " + text + "\n"; }
+	/// A "//" comment that ends with a backslash would continue on the next line (preprocessor line splicing): close it with "//"
+	static std::string EndComment(const std::string& text)
+	{
+		size_t last = text.find_last_not_of(" \t");
+		return ((last != std::string::npos) && (text[last] == '\\')) ? text.substr(0, last + 1) + " //" : text;
+	}
+
+	std::string Comment(const std::string& text) override { return text.empty() ? "//\n" : "// " + EndComment(text) + "\n"; }
 
 	std::string Table(u32 idx) override
 	{
@@ -798,7 +805,7 @@ public:
 				line.pop_back(); // trailing space
 			std::string c = LineComment(l);
 			if (!c.empty())
-				line += (l.Values.empty() ? "// " : " // ") + c;
+				line += (l.Values.empty() ? "// " : " // ") + EndComment(c);
 			s += line + "\n";
 		}
 		s += "};\n";
@@ -1286,8 +1293,7 @@ inline std::string Exporter::RenderDef(const std::string& filename) const
 		s += MSX::Format("#define %s_COUNT %u\n", m.c_str(), t.GetCount());
 		if (m_Address[i] != ADDRESS_INVALID)
 			s += MSX::Format("#define %s_ADDR 0x%04X\n", m.c_str(), m_Address[i]);
-		if (offsets)
-			s += MSX::Format("#define %s_OFFSET %u\n", m.c_str(), m_Offset[i]);
+		s += MSX::Format("#define %s_OFFSET 0x%04X\n", m.c_str(), m_Offset[i]); // Offset in the data, for every target
 		if (externs)
 			s += c.Extern(t, (target == EXPORT_C) ? m_Address[i] : ADDRESS_INVALID) + "\n";
 	}
@@ -1297,7 +1303,7 @@ inline std::string Exporter::RenderDef(const std::string& filename) const
 	{
 		s += MSX::Format("#define %s_INDEX_COUNT %u\n", base.c_str(), GetIndexCount());
 		if (offsets)
-			s += MSX::Format("#define %s_INDEX_OFFSET 0\n", base.c_str());
+			s += MSX::Format("#define %s_INDEX_OFFSET 0x0000\n", base.c_str());
 		if (externs)
 		{
 			s += WriterC::IndexType();

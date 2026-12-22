@@ -2,17 +2,23 @@
 // ██  ▀  █▄  ▀██▄ ▀ ▄█ ▀▀██ ▄  ██▀▄
 // █  █ █  ▀▀  ▄█  █  █ ██▄▄ ██ ██▀
 // ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀         ▀▀
-// MSXzip 1.5.0 by Guillaume 'Aoineko' Blanchard (2022) under CC-BY-SA free license
-// Source file: vgm\psg2_battlevalley.vgm (486403 bytes)
-// Compressor: lVGM
+// Data generated using MSXzip 1.6.1
+// by Guillaume "Aoineko" Blanchard under CC BY-SA free license
+// ─────────────────────────────────────────────────────────────────────────────
+// Generation parameters:
+//  - Source file: vgm\psg2_battlevalley.vgm (486403 bytes)
+//  - Compressor: lVGM
+// ─────────────────────────────────────────────────────────────────────────────
 // VGM version: 1.71 (chips:PSG, PSGx2)
-const unsigned char g_lVGM_psg2_battlevalley[] = {
-// ---- Header ----
+
+const unsigned char g_lVGM_psg2_battlevalley[] =
+{
+	// ---- Header ----
 	0x6C, 0x56, 0x47, 0x4D, // Ident "lVGM"
 	0x06, // Options (freq:60Hz loop:1 dev:1)
 	0x21, // Devices (chips:PSG, PSGx2)
 	0xB8, // PSG - More common byte
-// ---- Data ----
+	// ---- Data ----
 	0xFE, // Loop marker
 	0xF0, // ---- Start PSG section
 	0x00, 0xC5, // R#0: 00 nn
@@ -7197,7 +7203,8 @@ const unsigned char g_lVGM_psg2_battlevalley[] = {
 	0xD7, // R#n: Dn
 	0x6E, // R#8: 6n
 	0xFD, 0x00, // ======== End of data segment
-	0x00, // Padding
+	// Padding (1 bytes)
+	0x00,
 	0x0B, 0x71, // R#11: 0B nn
 	0x0C, 0x00, // R#12: 0C nn
 	0xCC, // R#13: Cn
@@ -21685,8 +21692,8 @@ const unsigned char g_lVGM_psg2_battlevalley[] = {
 	0x02, 0x5C, // R#2: 02 nn
 	0x2D, // R#3: 2n
 	0xFD, 0x00, // ======== End of data segment
-	0x00, // Padding
-	0x00, // Padding
+	// Padding (2 bytes)
+	0x00, 0x00,
 	0x88, // R#9: 8n
 	0x0B, 0x4E, // R#11: 0B nn
 	0x0C, 0x06, // R#12: 0C nn
@@ -55639,9 +55646,8 @@ const unsigned char g_lVGM_psg2_battlevalley[] = {
 	0x6E, // R#8: 6n
 	0x90, // R#9: 9n | 0x10
 	0xFD, 0x00, // ======== End of data segment
-	0x00, // Padding
-	0x00, // Padding
-	0x00, // Padding
+	// Padding (3 bytes)
+	0x00, 0x00, 0x00,
 	0x0B, 0x7F, // R#11: 0B nn
 	0x0C, 0x00, // R#12: 0C nn
 	0xCC, // R#13: Cn
@@ -70781,7 +70787,8 @@ const unsigned char g_lVGM_psg2_battlevalley[] = {
 	0xFB, 0x04, 0x26, 0x1E, // FB nn dddd => Replay 9 bytes (-7718)
 	0xE1, // -------- Wait: Ex
 	0xFD, 0x00, // ======== End of data segment
-	0x00, // Padding
+	// Padding (1 bytes)
+	0x00,
 	0x45, // R#6: 4n
 	0x07, 0xAB, // R#7: 07 nn
 	0x8B, // R#9: 8n

@@ -2,16 +2,22 @@
 // ██  ▀  █▄  ▀██▄ ▀ ▄█ ▀▀██ ▄  ██▀▄
 // █  █ █  ▀▀  ▄█  █  █ ██▄▄ ██ ██▀
 // ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀         ▀▀
-// MSXzip 1.5.0 by Guillaume 'Aoineko' Blanchard (2022) under CC-BY-SA free license
-// Source file: vgm\psg_penguin_12.vgm (13858 bytes)
-// Compressor: lVGM
+// Data generated using MSXzip 1.6.1
+// by Guillaume "Aoineko" Blanchard under CC BY-SA free license
+// ─────────────────────────────────────────────────────────────────────────────
+// Generation parameters:
+//  - Source file: vgm\psg_penguin_12.vgm (13858 bytes)
+//  - Compressor: lVGM
+// ─────────────────────────────────────────────────────────────────────────────
 // VGM version: 1.51 (chips:PSG)
-const unsigned char g_lVGM_psg_penguin_12[] = {
-// ---- Header ----
+
+const unsigned char g_lVGM_psg_penguin_12[] =
+{
+	// ---- Header ----
 	0x6C, 0x56, 0x47, 0x4D, // Ident "lVGM"
 	0x02, // Options (freq:60Hz loop:1 dev:0)
 	0x00, // PSG - More common byte
-// ---- Data ----
+	// ---- Data ----
 	0x07, 0x80, // R#7: 07 nn
 	0x11, // R#1: 1n
 	0xD0, // R#n: Dn

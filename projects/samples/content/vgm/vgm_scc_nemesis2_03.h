@@ -2,9 +2,15 @@
 // ██  ▀  █▄  ▀██▄ ▀ ▄█ ██▄  ▄  ██▀▄
 // █  █ █  ▀▀  ▄█  █  █ ██▄▀ ██ ██ █
 // ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-// MSXbin 1.4.5 by Guillaume "Aoineko" Blanchard (2022) under CC BY-SA free license
-// Soure file: vgm\scc_nemesis2_03.vgm
-const unsigned char g_VGM_scc_nemesis2_03[] = {
+// Data generated using MSXbin 1.5.1
+// by Guillaume "Aoineko" Blanchard under CC BY-SA free license
+// ─────────────────────────────────────────────────────────────────────────────
+// Generation parameters:
+//  - Source file: vgm\scc_nemesis2_03.vgm
+// ─────────────────────────────────────────────────────────────────────────────
+
+const unsigned char g_VGM_scc_nemesis2_03[] =
+{
 	0x56, 0x67, 0x6D, 0x20, 0x31, 0xCB, 0x00, 0x00, 0x61, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, //      0
 	0x00, 0x00, 0x00, 0x00, 0xC9, 0xC9, 0x00, 0x00, 0xEC, 0xFF, 0x16, 0x00, 0x10, 0x01, 0x00, 0x00, //     16
 	0x8F, 0xFF, 0x16, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, //     32

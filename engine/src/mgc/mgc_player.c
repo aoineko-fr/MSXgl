@@ -11,8 +11,16 @@
 //=============================================================================
 #include "msxgl.h"
 #include "memory.h"
+#include "debug.h"
+
+#include "localize.h"
+
 #include "mgc_player.h"
+
 #include "compress/pletter.h"
+#if (MGC_MUSIC_PLAYER == MGC_MUSIC_PLAYER_AKY_6CH)
+#include "arkos/aky_6ch_player.h"
+#endif
 
 //=============================================================================
 // DEFINES
@@ -28,6 +36,7 @@ bool MGC_UpdateSprite(u8 op);
 bool MGC_UpdatePrint(u8 op);
 bool MGC_UpdateBitmap(u8 op);
 bool MGC_UpdatePalette(u8 op);
+bool MGC_UpdatePawn(u8 op);
 bool MGC_UpdateAudio(u8 op);
 bool MGC_UpdateWait(u8 op);
 bool MGC_UpdateSystem(u8 op);
@@ -54,7 +63,7 @@ const MGC_UpdateFunc g_MGC_UpdateCB[16] =
 	MGC_UpdatePrint,   // 3x - PRINT
 	MGC_UpdateBitmap,  // 4x - BITMAP
 	MGC_UpdatePalette, // 5x - PALETTE
-	MGC_UpdateDummy,   // 6x - 
+	MGC_UpdatePawn,    // 6x - PAWN
 	MGC_UpdateDummy,   // 7x - 
 	MGC_UpdateAudio,   // 8x - AUDIO
 	MGC_UpdateDummy,   // 9x - 
@@ -73,9 +82,14 @@ const MGC_UpdateFunc g_MGC_UpdateCB[16] =
 u16 g_MGC_Wait;
 const MGC_Header* g_MGC_Header = NULL;
 const MGC_Asset* g_MGC_Assets = NULL;
-const u8* g_MGC_Data = NULL;
+const u8* g_MGC_Pointer = NULL;
+const u8* g_MGC_Return = NULL;
 MGC_EventCB g_MGC_EventCB = NULL;
 MGC_Task g_MGC_Task[MGC_TASK_MAX];
+
+#if (MGC_MUSIC_PLAYER != MGC_MUSIC_PLAYER_NONE)
+u8 g_MGC_MusicSeg = 0xFF;
+#endif
 
 //=============================================================================
 // FUNCTIONS
@@ -96,10 +110,29 @@ bool MGC_Initialize(const u8* data)
 	// Initialize replayer
 	g_MGC_Header = (const MGC_Header*)data;
 	g_MGC_Assets = (const MGC_Asset*)(data + (u16)sizeof(MGC_Header));
-	g_MGC_Data = data + sizeof(MGC_Header) + g_MGC_Header->AssetNumber * sizeof(MGC_Asset);
+	g_MGC_Pointer = data + sizeof(MGC_Header) + g_MGC_Header->AssetNumber * sizeof(MGC_Asset);
 	g_MGC_Wait = 0;
 	Mem_Set(0, g_MGC_Task, sizeof(MGC_Task) * MGC_TASK_MAX);
 	return TRUE;
+}
+
+//-----------------------------------------------------------------------------
+// Handle v-blank interruption
+void MGC_InterruptHandler()
+{
+#if (MGC_MUSIC_PLAYER != MGC_MUSIC_PLAYER_NONE)
+	if (g_MGC_MusicSeg != 0xFF)
+	{
+		u16 seg = GET_BANK_SEGMENT(MGC_DATA_BANK);
+		SET_BANK_SEGMENT(MGC_DATA_BANK, g_MGC_MusicSeg);
+	
+	#if (MGC_MUSIC_PLAYER == MGC_MUSIC_PLAYER_AKY_6CH)
+		AKY6ch_Update();
+	#endif
+	
+		SET_BANK_SEGMENT(MGC_DATA_BANK, seg);
+	}
+#endif
 }
 
 //-----------------------------------------------------------------------------
@@ -126,6 +159,7 @@ const void* MGC_GetAssetAddress(u8 asset)
 // Load data to tile bank(s) in VRAM 
 void MGC_LoadtileBank(u8 asset, u16 destLow, u8 destHigh, u8 bank)
 {
+	SET_BANK_SEGMENT(MGC_DATA_BANK, MGC_GetAssetSegment(asset));
 	const void* src = MGC_GetAssetAddress(asset);
 
 	if (MGC_IsAssetCompressed(asset))
@@ -232,7 +266,7 @@ bool MGC_UpdateScreen(u8 op)
 		break;
 
 	case MGC_OP_SCR_MODE:
-		VDP_SetMode(*++g_MGC_Data);
+		VDP_SetMode(*++g_MGC_Pointer);
 		break;
 
 	case MGC_OP_SCR_CLEAR:
@@ -240,10 +274,10 @@ bool MGC_UpdateScreen(u8 op)
 		break;
 
 	case MGC_OP_SCR_COLOR:
-		VDP_SetColor(*++g_MGC_Data);
+		VDP_SetColor(*++g_MGC_Pointer);
 		break;
 	}
-	g_MGC_Data++;
+	g_MGC_Pointer++;
 	return TRUE;
 }
 
@@ -253,78 +287,83 @@ bool MGC_UpdateTile(u8 op)
 {
 	switch (op)
 	{
-	case MGC_OP_TILE_PATTERN: // aa ii				Load tile pattern from asset aa to Pattern Table at index ii
-	{
-		u8 asset = *++g_MGC_Data;
-		u8 index = *++g_MGC_Data;
-		MGC_LoadtileBank(asset, g_ScreenPatternLow + (index * 8), g_ScreenPatternHigh, 1);
-		break;
-	}
-
-	case MGC_OP_TILE_PAT_BANK: // aa ii bb			Load tile pattern from asset aa to Pattern Table at index ii in banks bb
-	{
-		u8 asset = *++g_MGC_Data;
-		u8 index = *++g_MGC_Data;
-		u8 bank = *++g_MGC_Data;
-		MGC_LoadtileBank(asset, g_ScreenPatternLow + (index * 8), g_ScreenPatternHigh, bank);
-		break;
-	}
-
-	case MGC_OP_TILE_COLOR: // aa ii				Load tile color from asset aa to Color Table at index ii
-	{
-		u8 asset = *++g_MGC_Data;
-		u8 index = *++g_MGC_Data;
-		MGC_LoadtileBank(asset, g_ScreenColorLow + (index * 8), g_ScreenColorHigh, 1);
-		break;
-	}
-
-	case MGC_OP_TILE_COLOR_BANK: // aa ii bb			Load tile color from asset aa to Color Table at index ii in banks bb
-	{
-		u8 asset = *++g_MGC_Data;
-		u8 index = *++g_MGC_Data;
-		u8 bank = *++g_MGC_Data;
-		MGC_LoadtileBank(asset, g_ScreenColorLow + (index * 8), g_ScreenColorHigh, bank);
-		break;
-	}
-
-	case MGC_OP_TILE_DRAW: // aa xx yy				Draw tile layout from asset aa at position (xx, yy)
-	{
-		u8 asset = *++g_MGC_Data;
-		u8 x = *++g_MGC_Data;
-		u8 y = *++g_MGC_Data;
-		u8 w = MGC_GetAssetSize(asset) & 0xFF;
-		u8 h = MGC_GetAssetSize(asset) >> 8;
-		const u8* src = MGC_GetAssetAddress(asset);
-		u16 dest = g_ScreenLayoutLow + (y * 32) + x;
-		loop (j, h)
+		case MGC_OP_TILE_PATTERN: // aa ii				Load tile pattern from asset aa to Pattern Table at index ii
 		{
-			VDP_WriteVRAM(src, dest, g_ScreenLayoutHigh, w);
-			src += w;
-			dest += 32;
+			u8 asset = *++g_MGC_Pointer;
+			u8 index = *++g_MGC_Pointer;
+			MGC_LoadtileBank(asset, g_ScreenPatternLow + (index * 8), g_ScreenPatternHigh, 1);
+			break;
 		}
-		break;
-	}
 
-	case MGC_OP_TILE_FILL: // xx yy ww hh tt		Fill tile tt from position (xx, yy) of size (ww, hh)
-	{
-		u8 x = *++g_MGC_Data;
-		u8 y = *++g_MGC_Data;
-		u8 w = *++g_MGC_Data;
-		u8 h = *++g_MGC_Data;
-		u8 v = *++g_MGC_Data;
-		u16 dest = g_ScreenLayoutLow + (y * 32) + x;
-		loop (j, h)
+		case MGC_OP_TILE_PAT_BANK: // aa ii bb			Load tile pattern from asset aa to Pattern Table at index ii in banks bb
 		{
-			VDP_FillVRAM(v, dest, g_ScreenLayoutHigh, w);
-			dest += 32;
+			u8 asset = *++g_MGC_Pointer;
+			u8 index = *++g_MGC_Pointer;
+			u8 bank = *++g_MGC_Pointer;
+			MGC_LoadtileBank(asset, g_ScreenPatternLow + (index * 8), g_ScreenPatternHigh, bank);
+			break;
 		}
-		break;
-	}
 
-	case MGC_OP_TILE_SET: // xx yy tt			Put tile tt at position (xx, yy)
-		break;
+		case MGC_OP_TILE_COLOR: // aa ii				Load tile color from asset aa to Color Table at index ii
+		{
+			u8 asset = *++g_MGC_Pointer;
+			u8 index = *++g_MGC_Pointer;
+			MGC_LoadtileBank(asset, g_ScreenColorLow + (index * 8), g_ScreenColorHigh, 1);
+			break;
+		}
+
+		case MGC_OP_TILE_COLOR_BANK: // aa ii bb			Load tile color from asset aa to Color Table at index ii in banks bb
+		{
+			u8 asset = *++g_MGC_Pointer;
+			u8 index = *++g_MGC_Pointer;
+			u8 bank = *++g_MGC_Pointer;
+			MGC_LoadtileBank(asset, g_ScreenColorLow + (index * 8), g_ScreenColorHigh, bank);
+			break;
+		}
+
+		case MGC_OP_TILE_DRAW: // aa xx yy				Draw tile layout from asset aa at position (xx, yy)
+		{
+			u8 asset = *++g_MGC_Pointer;
+			u8 x = *++g_MGC_Pointer;
+			u8 y = *++g_MGC_Pointer;
+			u8 w = MGC_GetAssetSize(asset) & 0xFF;
+			u8 h = MGC_GetAssetSize(asset) >> 8;
+			SET_BANK_SEGMENT(MGC_DATA_BANK, MGC_GetAssetSegment(asset));
+			const u8* src = MGC_GetAssetAddress(asset);
+			u16 dest = g_ScreenLayoutLow + (y * 32) + x;
+			loop (j, h)
+			{
+				VDP_WriteVRAM(src, dest, g_ScreenLayoutHigh, w);
+				src += w;
+				dest += 32;
+			}
+			break;
+		}
+
+		case MGC_OP_TILE_SET: // xx yy tt			Put tile tt at position (xx, yy)
+			break;
+
+		case MGC_OP_TILE_FILL: // xx yy ww hh tt		Fill tile tt from position (xx, yy) of size (ww, hh)
+		{
+			u8 x = *++g_MGC_Pointer;
+			u8 y = *++g_MGC_Pointer;
+			u8 w = *++g_MGC_Pointer;
+			u8 h = *++g_MGC_Pointer;
+			u8 v = *++g_MGC_Pointer;
+			u16 dest = g_ScreenLayoutLow + (y * 32) + x;
+			loop (j, h)
+			{
+				VDP_FillVRAM(v, dest, g_ScreenLayoutHigh, w);
+				dest += 32;
+			}
+			break;
+		}
+
+		case MGC_OP_TILE_CLEAR: // ii					Fill the whole layout table with the given tile index
+			VDP_FillVRAM(*++g_MGC_Pointer, g_ScreenLayoutLow, g_ScreenLayoutHigh, 32 * 24);
+			break;
 	}
-	g_MGC_Data++;
+	g_MGC_Pointer++;
 	return TRUE;
 }
 
@@ -335,7 +374,7 @@ bool MGC_UpdateSprite(u8 op)
 	switch (op)
 	{
 	case MGC_OP_SPRITE_FLAG:		// ff					Set sprite flags
-		VDP_SetSpriteFlag(*++g_MGC_Data);
+		VDP_SetSpriteFlag(*++g_MGC_Pointer);
 		break;
 
 	case MGC_OP_SPRITE_DISABLE:		// -					Disable sprites
@@ -348,8 +387,9 @@ bool MGC_UpdateSprite(u8 op)
 
 	case MGC_OP_SPRITE_LOAD:		// aa pp				Load sprite pattern from asset aa to Sprite Pattern Table at index ii
 	{
-		u8 asset = *++g_MGC_Data;
-		u8 pat   = *++g_MGC_Data;
+		u8 asset = *++g_MGC_Pointer;
+		u8 pat   = *++g_MGC_Pointer;
+		SET_BANK_SEGMENT(MGC_DATA_BANK, MGC_GetAssetSegment(asset));
 		if (MGC_IsAssetCompressed(asset))
 			Pletter_UnpackToVRAM(MGC_GetAssetAddress(asset), g_SpritePatternLow + (pat * 8));
 		else
@@ -360,102 +400,98 @@ bool MGC_UpdateSprite(u8 op)
 
 	case MGC_OP_SPRITE_SET:			// ii xx yy pp cc		Set sprite SM1
 	{
-		u8 id    = *++g_MGC_Data;
-		u8 x     = *++g_MGC_Data;
-		u8 y     = *++g_MGC_Data;
-		u8 shape = *++g_MGC_Data;
-		u8 color = *++g_MGC_Data;		
+		u8 id    = *++g_MGC_Pointer;
+		u8 x     = *++g_MGC_Pointer;
+		u8 y     = *++g_MGC_Pointer;
+		u8 shape = *++g_MGC_Pointer;
+		u8 color = *++g_MGC_Pointer;		
 		VDP_SetSpriteSM1(id, x, y, shape, color);
 		break;
 	}
 
 	case MGC_OP_SPRITE_SET2:		// ii xx yy pp cc		Set sprite SM2
 	{
-		u8 id    = *++g_MGC_Data;
-		u8 x     = *++g_MGC_Data;
-		u8 y     = *++g_MGC_Data;
-		u8 shape = *++g_MGC_Data;
-		u8 color = *++g_MGC_Data;		
+		u8 id    = *++g_MGC_Pointer;
+		u8 x     = *++g_MGC_Pointer;
+		u8 y     = *++g_MGC_Pointer;
+		u8 shape = *++g_MGC_Pointer;
+		u8 color = *++g_MGC_Pointer;		
 		VDP_SetSpriteExUniColor(id, x, y, shape, color);
 		break;
 	}
 
 	case MGC_OP_SPRITE_POS:			// ii xx yy				Set sprite position
 	{
-		u8 id = *++g_MGC_Data;
-		u8 x  = *++g_MGC_Data;
-		u8 y  = *++g_MGC_Data;
+		u8 id = *++g_MGC_Pointer;
+		u8 x  = *++g_MGC_Pointer;
+		u8 y  = *++g_MGC_Pointer;
 		VDP_SetSpritePosition(id, x, y);
 		break;
 	}
 
 	case MGC_OP_SPRITE_PAT:			// ii pp				Set sprite pattern
 	{
-		u8 id  = *++g_MGC_Data;
-		u8 pat = *++g_MGC_Data;
+		u8 id  = *++g_MGC_Pointer;
+		u8 pat = *++g_MGC_Pointer;
 		VDP_SetSpritePattern(id, pat);
 		break;
 	}
 
 	case MGC_OP_SPRITE_COL:			// ii cc				Set sprite color
 	{
-		u8 id  = *++g_MGC_Data;
-		u8 col = *++g_MGC_Data;
+		u8 id  = *++g_MGC_Pointer;
+		u8 col = *++g_MGC_Pointer;
 		VDP_SetSpriteColorSM1(id, col);
 		break;
 	}
 
 	case MGC_OP_SPRITE_HIDE:		// ii					Hide sprite
-		VDP_HideSprite(*++g_MGC_Data);
+		VDP_HideSprite(*++g_MGC_Pointer);
 		break;
 
 	case MGC_OP_SPRITE_HIDE_ALL:	// ii					Hide all sprites from the given index
-		VDP_DisableSpritesFrom(*++g_MGC_Data);
+		VDP_DisableSpritesFrom(*++g_MGC_Pointer);
 		break;
 
 	case MGC_OP_SPRITE_MOVE:		// tt ii xx yy			
 	{
 		u8 task = MGC_GetFreeTask();
-		if (task != MGC_TASK_INVALID)
-		{
-			g_MGC_Task[task].Id = MGC_TASK_SPRITE_MOVE;
-			g_MGC_Task[task].Timer = *++g_MGC_Data;
-			u8 sprt = *++g_MGC_Data;
-			g_MGC_Task[task].SpriteMoveData.Sprite = sprt; 
-			g_MGC_Task[task].SpriteMoveData.X = VDP_GetSpritePositionX(sprt) << 4;
-			g_MGC_Task[task].SpriteMoveData.Y = VDP_GetSpritePositionY(sprt) << 4;
-			g_MGC_Task[task].SpriteMoveData.DX = (i8)*++g_MGC_Data; 
-			g_MGC_Task[task].SpriteMoveData.DY = (i8)*++g_MGC_Data;
-		}
+		DEBUG_ASSERT(task == MGC_TASK_INVALID);
+		g_MGC_Task[task].Id = MGC_TASK_SPRITE_MOVE;
+		g_MGC_Task[task].Timer = *++g_MGC_Pointer;
+		u8 sprt = *++g_MGC_Pointer;
+		g_MGC_Task[task].SpriteMoveData.Sprite = sprt; 
+		g_MGC_Task[task].SpriteMoveData.X = VDP_GetSpritePositionX(sprt) << 4;
+		g_MGC_Task[task].SpriteMoveData.Y = VDP_GetSpritePositionY(sprt) << 4;
+		g_MGC_Task[task].SpriteMoveData.DX = (i8)*++g_MGC_Pointer; 
+		g_MGC_Task[task].SpriteMoveData.DY = (i8)*++g_MGC_Pointer;
 		break;
 	}	
 
 	case MGC_OP_SPRITE_MOVE_GRP:	// nn tt ii xx yy
 	{
-		u8 n = *++g_MGC_Data;
-		u8 t = *++g_MGC_Data;
-		u8 s = *++g_MGC_Data;
-		i8 dx = *++g_MGC_Data;
-		i8 dy = *++g_MGC_Data;
+		u8 n = *++g_MGC_Pointer;
+		u8 t = *++g_MGC_Pointer;
+		u8 s = *++g_MGC_Pointer;
+		i8 dx = *++g_MGC_Pointer;
+		i8 dy = *++g_MGC_Pointer;
 		loop (i, n)
 		{
 			u8 task = MGC_GetFreeTask();
-			if (task != MGC_TASK_INVALID)
-			{
-				g_MGC_Task[task].Id = MGC_TASK_SPRITE_MOVE;
-				g_MGC_Task[task].Timer = t;
-				g_MGC_Task[task].SpriteMoveData.Sprite = s; 
-				g_MGC_Task[task].SpriteMoveData.X = VDP_GetSpritePositionX(s) << 4;
-				g_MGC_Task[task].SpriteMoveData.Y = VDP_GetSpritePositionY(s) << 4;
-				g_MGC_Task[task].SpriteMoveData.DX = dx; 
-				g_MGC_Task[task].SpriteMoveData.DY = dy;
-				s++;
-			}
+			DEBUG_ASSERT(task == MGC_TASK_INVALID);
+			g_MGC_Task[task].Id = MGC_TASK_SPRITE_MOVE;
+			g_MGC_Task[task].Timer = t;
+			g_MGC_Task[task].SpriteMoveData.Sprite = s; 
+			g_MGC_Task[task].SpriteMoveData.X = VDP_GetSpritePositionX(s) << 4;
+			g_MGC_Task[task].SpriteMoveData.Y = VDP_GetSpritePositionY(s) << 4;
+			g_MGC_Task[task].SpriteMoveData.DX = dx; 
+			g_MGC_Task[task].SpriteMoveData.DY = dy;
+			s++;
 		}
 		break;
 	}
 	}
-	g_MGC_Data++;
+	g_MGC_Pointer++;
 	return TRUE;
 }
 
@@ -465,64 +501,81 @@ bool MGC_UpdatePrint(u8 op)
 {
 	switch (op)
 	{
-		case MGC_OP_PRINT_LOAD:		// aa ii				Load a font (Size.L of asset gize the type of font; 0=tile, 1=bitmap, 2=vram)
+		case MGC_OP_PRINT_LOAD: // aa ii				Load a font (Size.L of asset gize the type of font; 0=tile, 1=bitmap, 2=vram)
 		{
-			u8 asset = *++g_MGC_Data;
-			u8 offset = *++g_MGC_Data;
+			u8 asset = *++g_MGC_Pointer;
+			u8 offset = *++g_MGC_Pointer;
+			SET_BANK_SEGMENT(MGC_DATA_BANK, MGC_GetAssetSegment(asset));
 			Print_SetTextFont(MGC_GetAssetAddress(asset), offset);
 			break;
 		}
 	
-		case MGC_OP_PRINT_COLOR:	// cc					Set text color [fg:4|bg:4]
+		case MGC_OP_PRINT_COLOR: // cc					Set text color [fg:4|bg:4]
 		{
-			u8 col = *++g_MGC_Data;
+			u8 col = *++g_MGC_Pointer;
 			Print_SetColor(col >> 4, col & 0x0F);
 			break;
 		}
 
-		case MGC_OP_PRINT_FRAME:	// xx yy ww hh			Set text frame (disabled if xx == 0)
+		case MGC_OP_PRINT_FRAME: // xx yy ww hh			Set text frame (disabled if xx == 0)
 		{
-			u8 x = *++g_MGC_Data;
-			u8 y = *++g_MGC_Data;
-			u8 w = *++g_MGC_Data;
-			u8 h = *++g_MGC_Data;
+			u8 x = *++g_MGC_Pointer;
+			u8 y = *++g_MGC_Pointer;
+			u8 w = *++g_MGC_Pointer;
+			u8 h = *++g_MGC_Pointer;
 			Print_SetFrame(x, y, w, h);
 			break;
 		}
 
-		case MGC_OP_PRINT_CLEAR:	// vv					Clear the text frame
-			Print_ClearFrame(*++g_MGC_Data);
+		case MGC_OP_PRINT_CLEAR: // vv					Clear the text frame
+			Print_ClearFrame(*++g_MGC_Pointer);
 			break;
 
-		case MGC_OP_PRINT_POS:		// xx yy				Set text cursor position
+		case MGC_OP_PRINT_POS: // xx yy				Set text cursor position
 		{
-			u8 x = *++g_MGC_Data;
-			u8 y = *++g_MGC_Data;
+			u8 x = *++g_MGC_Pointer;
+			u8 y = *++g_MGC_Pointer;
 			Print_SetPosition(x, y);
 			break;
 		}
 
-		case MGC_OP_PRINT_TEXT:		// aa					Print text at the current cursor position
-			Print_DrawText(MGC_GetAssetAddress(*++g_MGC_Data));
+		case MGC_OP_PRINT_TEXT: // aa					Print text at the current cursor position
+		{
+			u8 asset = *++g_MGC_Pointer;
+			SET_BANK_SEGMENT(MGC_DATA_BANK, MGC_GetAssetSegment(asset));
+			Print_DrawText(MGC_GetAssetAddress(asset));
 			break;
+		}
 
-		case MGC_OP_PRINT_LOC:		// ii					Print localized text at the current cursor position
+		case MGC_OP_PRINT_LOC: // ii					Print localized text at the current cursor position
+		{
+			Print_DrawText(Loc_GetText(*++g_MGC_Pointer));
 			break;
+		}
 
-		case MGC_OP_PRINT_SEQ:		// aa tt				Print text characte per character
+		case MGC_OP_PRINT_TXT_SEQ: // aa tt				Print text character per character
 		{
 			u8 task = MGC_GetFreeTask();
-			if (task != MGC_TASK_INVALID)
-			{
-				g_MGC_Task[task].Id = MGC_TASK_PRINT_SEQ;
-				g_MGC_Task[task].Timer = 1;
-				g_MGC_Task[task].PrintSeqData.Text = MGC_GetAssetAddress(*++g_MGC_Data);
-				g_MGC_Task[task].PrintSeqData.Wait = *++g_MGC_Data;
-			}
+			DEBUG_ASSERT(task == MGC_TASK_INVALID);
+			g_MGC_Task[task].Id = MGC_TASK_PRINT_SEQ;
+			g_MGC_Task[task].Timer = 1;
+			g_MGC_Task[task].PrintSeqData.Text = MGC_GetAssetAddress(*++g_MGC_Pointer);
+			g_MGC_Task[task].PrintSeqData.Wait = *++g_MGC_Pointer;
+			break;
+		}
+
+		case MGC_OP_PRINT_LOC_SEQ: // ii tt				Print localized text character per character
+		{
+			u8 task = MGC_GetFreeTask();
+			DEBUG_ASSERT(task == MGC_TASK_INVALID);
+			g_MGC_Task[task].Id = MGC_TASK_PRINT_SEQ;
+			g_MGC_Task[task].Timer = 1;
+			g_MGC_Task[task].PrintSeqData.Text = Loc_GetText(*++g_MGC_Pointer);
+			g_MGC_Task[task].PrintSeqData.Wait = *++g_MGC_Pointer;
 			break;
 		}
 	}
-	g_MGC_Data++;
+	g_MGC_Pointer++;
 	return TRUE;
 }
 
@@ -531,6 +584,7 @@ bool MGC_UpdatePrint(u8 op)
 bool MGC_UpdateBitmap(u8 op)
 {
 	op;
+	g_MGC_Pointer++;
 	return TRUE;
 }
 
@@ -539,6 +593,16 @@ bool MGC_UpdateBitmap(u8 op)
 bool MGC_UpdatePalette(u8 op)
 {
 	op;
+	g_MGC_Pointer++;
+	return TRUE;
+}
+
+//-----------------------------------------------------------------------------
+// 6 - Pawn operators handler
+bool MGC_UpdatePawn(u8 op)
+{
+	op;
+	g_MGC_Pointer++;
 	return TRUE;
 }
 
@@ -546,7 +610,39 @@ bool MGC_UpdatePalette(u8 op)
 // 8 - Audio operators handler
 bool MGC_UpdateAudio(u8 op)
 {
-	op;
+	switch (op)
+	{
+		case MGC_OP_MUSIC_PLAY:			// aa					Play the given music
+		{
+			u8 asset = *++g_MGC_Pointer;
+#if (MGC_MUSIC_PLAYER != MGC_MUSIC_PLAYER_NONE)
+			SET_BANK_SEGMENT(MGC_DATA_BANK, MGC_GetAssetSegment(asset));
+	#if (MGC_MUSIC_PLAYER == MGC_MUSIC_PLAYER_AKY_6CH)
+			AKY6ch_Play(MGC_GetAssetAddress(asset));
+	#endif
+			g_MGC_MusicSeg = (u8)MGC_GetAssetSegment(asset); // Enable interrupt
+#endif
+			break;
+		}
+
+		case MGC_OP_MUSIC_STOP:			// -					Stop current music
+#if (MGC_MUSIC_PLAYER != MGC_MUSIC_PLAYER_NONE)
+			g_MGC_MusicSeg = 0xFF; // Disable interrupt
+#endif
+			break;
+
+		case MGC_OP_SFX_INIT:			// aa					Initialize SFX bank
+			break;
+		case MGC_OP_SFX_PLAY:			// ii					Play the given SFX
+			break;
+		case MGC_OP_SFX_STOP:			// -					Stop current SFX
+			break;
+		case MGC_OP_AUDIO_FADE_IN:		// tt					Fade in sound
+			break;
+		case MGC_OP_AUDIO_FADE_OUT:		// tt					Fade out sound
+			break;
+	}
+	g_MGC_Pointer++;
 	return TRUE;
 }
 
@@ -555,7 +651,7 @@ bool MGC_UpdateAudio(u8 op)
 bool MGC_UpdateWait(u8 op)
 {
 	g_MGC_Wait = (op & 0x0F);
-	g_MGC_Data++;
+	g_MGC_Pointer++;
 	return FALSE;
 }
 
@@ -565,44 +661,60 @@ bool MGC_UpdateSystem(u8 op)
 {
 	switch (op)
 	{
-	case MGC_OP_WAIT8:
-		g_MGC_Wait = *++g_MGC_Data;
-		g_MGC_Data++;
-		return FALSE;
-
-	case MGC_OP_WAIT16:
-		g_MGC_Wait = *++g_MGC_Data;
-		g_MGC_Wait |= (*++g_MGC_Data << 8);
-		g_MGC_Data++;
-		return FALSE;
-
-	case MGC_OP_WAIT_TASK:
-		if (MGC_ActiveTaskNumber())
+		case MGC_OP_WAIT8:
+			g_MGC_Wait = *++g_MGC_Pointer;
+			g_MGC_Pointer++;
 			return FALSE;
-		break;
 
-	case MGC_OP_WAIT_EVENT:
-		break;
+		case MGC_OP_WAIT16:
+			g_MGC_Wait = *++g_MGC_Pointer;
+			g_MGC_Wait |= (*++g_MGC_Pointer << 8);
+			g_MGC_Pointer++;
+			return FALSE;
 
-	case MGC_OP_EVENT:
-		if (g_MGC_EventCB)
-			g_MGC_EventCB(*++g_MGC_Data);
-		break;
+		case MGC_OP_WAIT_TASK:
+			if (MGC_ActiveTaskNumber())
+				return FALSE;
+			break;
 
-	case MGC_OP_LABEL:
-	case MGC_OP_GATE:
-	case MGC_OP_SEG_END:
-		break;
-	
-	case MGC_OP_END:
-		if (MGC_IsLooping())
+		case MGC_OP_WAIT_EVENT:
+			break;
+
+		case MGC_OP_EVENT:
 		{
-			g_MGC_Data = (const u8*)g_MGC_Header + sizeof(MGC_Header) + g_MGC_Header->AssetNumber * sizeof(MGC_Asset);
-			g_MGC_Wait = 0;
+			g_MGC_Pointer++;
+			if (g_MGC_EventCB)
+				g_MGC_EventCB(*g_MGC_Pointer);
+			break;
 		}
-		return FALSE;
+		
+		case MGC_OP_CALL: // aaaa				Call a sub-routine
+		{
+			g_MGC_Return = g_MGC_Pointer + 3;
+			g_MGC_Pointer = (const u8*)(*((const u16*)(g_MGC_Pointer + 1)));
+			return TRUE;
+		}
+
+		case MGC_OP_START:				// aaaa				Start parallel task
+			break;
+
+		case MGC_OP_RETURN:				// -				Return from a sub-routine 
+			g_MGC_Pointer = g_MGC_Return;
+			g_MGC_Return = NULL;
+			return TRUE;
+
+		case MGC_OP_SEG_END:
+			break;
+		
+		case MGC_OP_END:
+			if (MGC_IsLooping())
+			{
+				g_MGC_Pointer = (const u8*)g_MGC_Header + sizeof(MGC_Header) + g_MGC_Header->AssetNumber * sizeof(MGC_Asset);
+				g_MGC_Wait = 0;
+			}
+			return FALSE;
 	}
-	g_MGC_Data++;
+	g_MGC_Pointer++;
 	return TRUE;
 }
 
@@ -611,6 +723,7 @@ bool MGC_UpdateSystem(u8 op)
 bool MGC_UpdateDummy(u8 op)
 {
 	op;
+	g_MGC_Pointer++;
 	return TRUE;
 }
 
@@ -632,7 +745,7 @@ void MGC_Update()
 	// Parse data
 	while (1)
 	{
-		u8 op = *g_MGC_Data;
+		u8 op = *g_MGC_Pointer;
 		if (!g_MGC_UpdateCB[op >> 4](op))
 			return;
 	}

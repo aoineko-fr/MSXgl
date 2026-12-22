@@ -2,16 +2,22 @@
 // ██  ▀  █▄  ▀██▄ ▀ ▄█ ▀▀██ ▄  ██▀▄
 // █  █ █  ▀▀  ▄█  █  █ ██▄▄ ██ ██▀
 // ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀         ▀▀
-// MSXzip 1.5.0 by Guillaume 'Aoineko' Blanchard (2022) under CC-BY-SA free license
-// Source file: vgm\mm_f1spirit3d_01.vgm (18122 bytes)
-// Compressor: lVGM
+// Data generated using MSXzip 1.6.1
+// by Guillaume "Aoineko" Blanchard under CC BY-SA free license
+// ─────────────────────────────────────────────────────────────────────────────
+// Generation parameters:
+//  - Source file: vgm\mm_f1spirit3d_01.vgm (18122 bytes)
+//  - Compressor: lVGM
+// ─────────────────────────────────────────────────────────────────────────────
 // VGM version: 1.50 (chips:OPLL)
-const unsigned char g_lVGM_mm_f1spirit3d_01[] = {
-// ---- Header ----
+
+const unsigned char g_lVGM_mm_f1spirit3d_01[] =
+{
+	// ---- Header ----
 	0x6C, 0x56, 0x47, 0x4D, // Ident "lVGM"
 	0x06, // Options (freq:60Hz loop:1 dev:1)
 	0x02, // Devices (chips:OPLL)
-// ---- Data ----
+	// ---- Data ----
 	0xF1, // ---- Start OPLL section
 	0x0E, 0x20, // rr: nn
 	0x52, 0x00, // 52 nn => R#20~28

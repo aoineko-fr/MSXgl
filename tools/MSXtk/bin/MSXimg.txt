@@ -1,4 +1,4 @@
-MSXimg 1.24.7 - Image converter for MSX development
+MSXimg 1.24.9 - Image converter for MSX development
 Usage: MSXimg <filename> [options]
 
 General options:
@@ -18,12 +18,14 @@ General options:
     gm1           Generate all tables for Graphic mode 1 (Screen 1)
     gm2           Generate all tables for Graphic mode 2 or 3 (Screen 2 or 4)
     gm2i          Generate all tables for Graphic mode 2 with interlaced colors
+    mc            Generate all tables for Multicolor mode (Screen 3)
     sprt          Export 16x16 sprites with specific block ordering
     mgv           MGV video from multiple images with a common palette
    Can also be any of those presets:
     sc0|t1        Screen mode 0 (text, 40x24)
     sc1           Screen mode 1 (tile, 32x24)
     sc2           Screen mode 2 (tile, 32x24)
+    sc3           Screen mode 3 (multicolor, 64x48 blocks of 4x4 pixels)
     sc0_w80|t2    Screen mode 0 (text, 80x24)
     sc4|gm3       Screen mode 4 (tile, 32x24)
     sc5|gm4       Screen mode 5 (bmp, 256x212, 16 colors)
@@ -131,6 +133,8 @@ Transformations:
     zx0           ZX0 by Einar Saukas & Urusergi (unpack: ZX0_UnpackToRAM)
     lz48          LZ48 by Roudoudou (unpack: LZ48_UnpackToRAM)
  -skip           Skip empty sprites (default: false)
+ --split n       Bitmap mode with a generic compressor: cut each image on line boundaries
+                  into packed parts of at most n bytes, one table per part (ex: 16K for 16 KB segments)
 
 Exporter options:
  -data ?         Text format for numbers
@@ -185,11 +189,13 @@ Pletter options:
 ZX0 options:
  --quick         Limit offsets to 2176 bytes (faster compression, bigger data)
 
-GM1 & GM2 specific options:
- -offset x       Offset of layout index for GM1 et GM2 mode (default: 0)
+GM1, GM2 & MC specific options:
+ -offset x       Offset of layout index for GM1, GM2 and MC modes (default: 0)
  --tilesComp     Compress also names/layout table (default: false)
  --tilesUnique   Export all tiles as unique (default: false)
  --noTilesName   Exclude name table (default: false)
+ --layerOnly     With layers (-l), export only the layers name tables: the main area (-pos/-size)
+                  only selects the tiles to include (default: false)
  --noTilesPattern Exclude pattern table (default: false)
  --noTilesColor  Exclude color table (default: false)
  --nearest       Use the 2 nearest colors when a tile (GM1) or a line of 8 pixels (GM2)

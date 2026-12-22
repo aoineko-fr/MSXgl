@@ -262,6 +262,7 @@ bool ExportCompressed(ExportParameters* param, ExporterImg* exp, const std::vect
 	if (!packer->PackChecked(data, packed))
 	{
 		printf("Error: %s compression failed!\n", packer->GetDesc());
+		exp->SetError();
 		return false;
 	}
 
@@ -376,6 +377,7 @@ bool ParseImage(ExportParameters* param, ExporterImg* exp)
 	case MODE_GM2i:		return ExportGM2i(param, exp);
 	case MODE_Sprite:	return ExportSprite(param, exp);
 	case MODE_Text:		return ExportText(param, exp);
+	case MODE_MC:		return ExportMC(param, exp);
 	case MODE_MGV:		return ExportMGV(param, exp);
 	};
 }

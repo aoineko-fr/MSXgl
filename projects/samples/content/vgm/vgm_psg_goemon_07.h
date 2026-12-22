@@ -2,9 +2,15 @@
 // ██  ▀  █▄  ▀██▄ ▀ ▄█ ██▄  ▄  ██▀▄
 // █  █ █  ▀▀  ▄█  █  █ ██▄▀ ██ ██ █
 // ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-// MSXbin 1.4.5 by Guillaume "Aoineko" Blanchard (2022) under CC BY-SA free license
-// Soure file: vgm\psg_goemon_07.vgm
-const unsigned char g_VGM_psg_goemon_07[] = {
+// Data generated using MSXbin 1.5.1
+// by Guillaume "Aoineko" Blanchard under CC BY-SA free license
+// ─────────────────────────────────────────────────────────────────────────────
+// Generation parameters:
+//  - Source file: vgm\psg_goemon_07.vgm
+// ─────────────────────────────────────────────────────────────────────────────
+
+const unsigned char g_VGM_psg_goemon_07[] =
+{
 	0x56, 0x67, 0x6D, 0x20, 0x98, 0x2D, 0x00, 0x00, 0x51, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, //      0
 	0x00, 0x00, 0x00, 0x00, 0x9A, 0x2C, 0x00, 0x00, 0x38, 0x79, 0x14, 0x00, 0x37, 0x02, 0x00, 0x00, //     16
 	0x08, 0x68, 0x13, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, //     32

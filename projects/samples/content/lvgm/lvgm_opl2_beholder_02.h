@@ -2,16 +2,22 @@
 // ██  ▀  █▄  ▀██▄ ▀ ▄█ ▀▀██ ▄  ██▀▄
 // █  █ █  ▀▀  ▄█  █  █ ██▄▄ ██ ██▀
 // ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀         ▀▀
-// MSXzip 1.5.0 by Guillaume 'Aoineko' Blanchard (2022) under CC-BY-SA free license
-// Source file: vgm\opl2_beholder_02.vgm (19683 bytes)
-// Compressor: lVGM
+// Data generated using MSXzip 1.6.1
+// by Guillaume "Aoineko" Blanchard under CC BY-SA free license
+// ─────────────────────────────────────────────────────────────────────────────
+// Generation parameters:
+//  - Source file: vgm\opl2_beholder_02.vgm (19683 bytes)
+//  - Compressor: lVGM
+// ─────────────────────────────────────────────────────────────────────────────
 // VGM version: 1.51 (chips:OPL2 (as OPL4))
-const unsigned char g_lVGM_opl2_beholder_02[] = {
-// ---- Header ----
+
+const unsigned char g_lVGM_opl2_beholder_02[] =
+{
+	// ---- Header ----
 	0x6C, 0x56, 0x47, 0x4D, // Ident "lVGM"
 	0x04, // Options (freq:60Hz loop:0 dev:1)
 	0x40, // Devices (chips:OPL2 (as OPL4))
-// ---- Data ----
+	// ---- Data ----
 	0xF6, // ---- Start OPL4 section
 	0x40, 0x05, 0x03, // xx {rr vv}[] => Part 1 (1)
 	0x19, 0xC0, 0x30, 0xC1, 0x30, 0xC2, 0x30, 0xC3, 0x30, 0xC4, 0x30, 0xC5, 0x30, 0xC6, 0x30, 0xC7, 0x30, 0xC8, 0x30, 0x08, 0x00, 0xBD, 0x00, 0xBD, 0x80, 0xBD, 0xC0, 0x60, 0xFF, 0x63, 0xFF, 0x80, 0xFF, 0x83, 0xFF, 0xB0, 0x00, 0xB0, 0x20, 0x61, 0xFF, 0x64, 0xFF, 0x81, 0xFF, 0x84, 0xFF, 0xB1, 0x00, 0xB1, 0x20, 0x62, 0xFF, // xx {rr vv}[] => Part 0 (26)

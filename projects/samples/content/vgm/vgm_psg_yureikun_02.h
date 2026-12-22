@@ -2,9 +2,15 @@
 // ██  ▀  █▄  ▀██▄ ▀ ▄█ ██▄  ▄  ██▀▄
 // █  █ █  ▀▀  ▄█  █  █ ██▄▀ ██ ██ █
 // ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-// MSXbin 1.4.5 by Guillaume "Aoineko" Blanchard (2022) under CC BY-SA free license
-// Soure file: vgm\psg_yureikun_02.vgm
-const unsigned char g_VGM_psg_yureikun_02[] = {
+// Data generated using MSXbin 1.5.1
+// by Guillaume "Aoineko" Blanchard under CC BY-SA free license
+// ─────────────────────────────────────────────────────────────────────────────
+// Generation parameters:
+//  - Source file: vgm\psg_yureikun_02.vgm
+// ─────────────────────────────────────────────────────────────────────────────
+
+const unsigned char g_VGM_psg_yureikun_02[] =
+{
 	0x56, 0x67, 0x6D, 0x20, 0x5C, 0x53, 0x00, 0x00, 0x51, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, //      0
 	0x00, 0x00, 0x00, 0x00, 0xB4, 0x52, 0x00, 0x00, 0x32, 0xA2, 0x19, 0x00, 0x11, 0x01, 0x00, 0x00, //     16
 	0xDE, 0x7F, 0x19, 0x00, 0x3C, 0x00, 0x00, 0x00, 0x09, 0x00, 0x10, 0x00, 0x00, 0x00, 0x00, 0x00, //     32

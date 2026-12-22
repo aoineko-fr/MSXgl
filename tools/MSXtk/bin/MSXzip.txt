@@ -1,4 +1,4 @@
-MSXzip 1.6.0 - Binary file compressor for MSX
+MSXzip 1.6.1 - Binary file compressor for MSX
 Usage: MSXzip <inputfile> [options]
 
 Base options:

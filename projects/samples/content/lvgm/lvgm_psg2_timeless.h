@@ -2,17 +2,23 @@
 // ██  ▀  █▄  ▀██▄ ▀ ▄█ ▀▀██ ▄  ██▀▄
 // █  █ █  ▀▀  ▄█  █  █ ██▄▄ ██ ██▀
 // ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀         ▀▀
-// MSXzip 1.5.0 by Guillaume 'Aoineko' Blanchard (2022) under CC-BY-SA free license
-// Source file: vgm\psg2_timeless.vgm (155899 bytes)
-// Compressor: lVGM
+// Data generated using MSXzip 1.6.1
+// by Guillaume "Aoineko" Blanchard under CC BY-SA free license
+// ─────────────────────────────────────────────────────────────────────────────
+// Generation parameters:
+//  - Source file: vgm\psg2_timeless.vgm (155899 bytes)
+//  - Compressor: lVGM
+// ─────────────────────────────────────────────────────────────────────────────
 // VGM version: 1.71 (chips:PSG, PSGx2)
-const unsigned char g_lVGM_psg2_timeless[] = {
-// ---- Header ----
+
+const unsigned char g_lVGM_psg2_timeless[] =
+{
+	// ---- Header ----
 	0x6C, 0x56, 0x47, 0x4D, // Ident "lVGM"
 	0x06, // Options (freq:60Hz loop:1 dev:1)
 	0x21, // Devices (chips:PSG, PSGx2)
 	0x0D, // PSG - More common byte
-// ---- Data ----
+	// ---- Data ----
 	0xFE, // Loop marker
 	0xF0, // ---- Start PSG section
 	0x00, 0x94, // R#0: 00 nn
@@ -7594,8 +7600,8 @@ const unsigned char g_lVGM_psg2_timeless[] = {
 	0x88, // R#9: 8n
 	0xFB, 0x00, 0x5E, 0x01, // FB nn dddd => Replay 5 bytes (-350)
 	0xFD, 0x00, // ======== End of data segment
-	0x00, // Padding
-	0x00, // Padding
+	// Padding (2 bytes)
+	0x00, 0x00,
 	0xE0, // -------- Wait: Ex
 	0x07, 0xBB, // R#7: 07 nn
 	0x60, // R#8: 6n
@@ -15614,7 +15620,8 @@ const unsigned char g_lVGM_psg2_timeless[] = {
 	0x0B, 0x71, // R#11: 0B nn
 	0xFB, 0x00, 0x0F, 0x0B, // FB nn dddd => Replay 5 bytes (-2831)
 	0xFD, 0x00, // ======== End of data segment
-	0x00, // Padding
+	// Padding (1 bytes)
+	0x00,
 	0xD2, // R#n: Dn
 	0x21, // R#3: 2n
 	0x6C, // R#8: 6n
@@ -22684,7 +22691,8 @@ const unsigned char g_lVGM_psg2_timeless[] = {
 	0x6A, // R#8: 6n
 	0x8C, // R#9: 8n
 	0xFD, 0x00, // ======== End of data segment
-	0x00, // Padding
+	// Padding (1 bytes)
+	0x00,
 	0xF5, // ---- Start 2nd PSG section
 	0x04, 0x94, // R#4: 04 nn
 	0x31, // R#5: 3n

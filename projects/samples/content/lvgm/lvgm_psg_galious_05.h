@@ -2,16 +2,22 @@
 // ██  ▀  █▄  ▀██▄ ▀ ▄█ ▀▀██ ▄  ██▀▄
 // █  █ █  ▀▀  ▄█  █  █ ██▄▄ ██ ██▀
 // ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀         ▀▀
-// MSXzip 1.5.0 by Guillaume 'Aoineko' Blanchard (2022) under CC-BY-SA free license
-// Source file: vgm\psg_galious_05.vgm (5554 bytes)
-// Compressor: lVGM
+// Data generated using MSXzip 1.6.1
+// by Guillaume "Aoineko" Blanchard under CC BY-SA free license
+// ─────────────────────────────────────────────────────────────────────────────
+// Generation parameters:
+//  - Source file: vgm\psg_galious_05.vgm (5554 bytes)
+//  - Compressor: lVGM
+// ─────────────────────────────────────────────────────────────────────────────
 // VGM version: 1.51 (chips:PSG)
-const unsigned char g_lVGM_psg_galious_05[] = {
-// ---- Header ----
+
+const unsigned char g_lVGM_psg_galious_05[] =
+{
+	// ---- Header ----
 	0x6C, 0x56, 0x47, 0x4D, // Ident "lVGM"
 	0x02, // Options (freq:60Hz loop:1 dev:0)
 	0xC0, // PSG - More common byte
-// ---- Data ----
+	// ---- Data ----
 	0x00, 0xAB, // R#0: 00 nn
 	0x10, // R#1: 1n
 	0x02, 0x97, // R#2: 02 nn

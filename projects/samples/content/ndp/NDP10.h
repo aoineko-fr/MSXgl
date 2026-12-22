@@ -2,10 +2,16 @@
 // ██  ▀  █▄  ▀██▄ ▀ ▄█ ██▄  ▄  ██▀▄
 // █  █ █  ▀▀  ▄█  █  █ ██▄▀ ██ ██ █
 // ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-// MSXbin 1.4.5 by Guillaume "Aoineko" Blanchard (2022) under CC BY-SA free license
-// Soure file: ndp\NDP10.NDP
-// Skip areas: from=0 size=7
-const unsigned char g_NDP_NDP10[] = {
+// Data generated using MSXbin 1.5.1
+// by Guillaume "Aoineko" Blanchard under CC BY-SA free license
+// ─────────────────────────────────────────────────────────────────────────────
+// Generation parameters:
+//  - Source file: ndp\NDP10.NDP
+//  - Skip area: from=0 size=7
+// ─────────────────────────────────────────────────────────────────────────────
+
+const unsigned char g_NDP_NDP10[] =
+{
 	0x3D, 0x00, 0x4D, 0x00, 0xCD, 0x00, 0x46, 0x01, 0x7D, 0x01, 0x00, 0x02, 0x6C, 0x00, 0x4E, 0x44, //      0
 	0x50, 0x20, 0x44, 0x65, 0x6D, 0x6F, 0x20, 0x23, 0x31, 0x30, 0xFF, 0x6E, 0x61, 0x72, 0x75, 0x74, //     16
 	0x6F, 0x32, 0x34, 0x31, 0x33, 0xFF, 0x6E, 0x61, 0x72, 0x75, 0x74, 0x6F, 0x32, 0x34, 0x31, 0x33, //     32

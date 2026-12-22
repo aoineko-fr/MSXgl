@@ -2,17 +2,23 @@
 // ██  ▀  █▄  ▀██▄ ▀ ▄█ ▀▀██ ▄  ██▀▄
 // █  █ █  ▀▀  ▄█  █  █ ██▄▄ ██ ██▀
 // ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀         ▀▀
-// MSXzip 1.5.0 by Guillaume 'Aoineko' Blanchard (2022) under CC-BY-SA free license
-// Source file: vgm\mm_nation.vgm (329317 bytes)
-// Compressor: lVGM
+// Data generated using MSXzip 1.6.1
+// by Guillaume "Aoineko" Blanchard under CC BY-SA free license
+// ─────────────────────────────────────────────────────────────────────────────
+// Generation parameters:
+//  - Source file: vgm\mm_nation.vgm (329317 bytes)
+//  - Compressor: lVGM
+// ─────────────────────────────────────────────────────────────────────────────
 // VGM version: 1.61 (chips:PSG, OPLL)
-const unsigned char g_lVGM_mm_nation[] = {
-// ---- Header ----
+
+const unsigned char g_lVGM_mm_nation[] =
+{
+	// ---- Header ----
 	0x6C, 0x56, 0x47, 0x4D, // Ident "lVGM"
 	0x04, // Options (freq:60Hz loop:0 dev:1)
 	0x03, // Devices (chips:PSG, OPLL)
 	0x3B, // PSG - More common byte
-// ---- Data ----
+	// ---- Data ----
 	0x07, 0xBF, // R#7: 07 nn
 	0x60, // R#8: 6n
 	0x80, // R#9: 8n
@@ -6947,7 +6953,8 @@ const unsigned char g_lVGM_mm_nation[] = {
 	0x62, // R#8: 6n
 	0xE0, // -------- Wait: Ex
 	0xFD, 0x00, // ======== End of data segment
-	0x00, // Padding
+	// Padding (1 bytes)
+	0x00,
 	0x04, 0xE1, // R#4: 04 nn
 	0x60, // R#8: 6n
 	0xE0, // -------- Wait: Ex
@@ -28752,7 +28759,8 @@ const unsigned char g_lVGM_mm_nation[] = {
 	0xE0, // -------- Wait: Ex
 	0xFB, 0x01, 0x85, 0x3F, // FB nn dddd => Replay 6 bytes (-16261)
 	0xFD, 0x00, // ======== End of data segment
-	0x00, // Padding
+	// Padding (1 bytes)
+	0x00,
 	0x07, 0xB1, // R#7: 07 nn
 	0x6F, // R#8: 6n
 	0x8E, // R#9: 8n
@@ -35599,7 +35607,8 @@ const unsigned char g_lVGM_mm_nation[] = {
 	0xAF, // R#10: An
 	0xE0, // -------- Wait: Ex
 	0xFD, 0x00, // ======== End of data segment
-	0x00, // Padding
+	// Padding (1 bytes)
+	0x00,
 	0x02, 0x9E, // R#2: 02 nn
 	0x60, // R#8: 6n
 	0xBF, // R#10: Bn | 0x10
@@ -41960,8 +41969,8 @@ const unsigned char g_lVGM_mm_nation[] = {
 	0xFB, 0x05, 0xF8, 0x01, // FB nn dddd => Replay 10 bytes (-504)
 	0xFB, 0x00, 0xA9, 0x02, // FB nn dddd => Replay 5 bytes (-681)
 	0xFD, 0x00, // ======== End of data segment
-	0x00, // Padding
-	0x00, // Padding
+	// Padding (2 bytes)
+	0x00, 0x00,
 	0xE1, // -------- Wait: Ex
 	0x23, 0x08, // rr: nn
 	0x33, 0x30, // rr: nn

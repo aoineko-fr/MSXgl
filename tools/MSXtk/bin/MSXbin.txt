@@ -1,4 +1,4 @@
-MSXbin 1.5.0 - Convert a binary file for use in MSX development
+MSXbin 1.5.1 - Convert a binary file for use in MSX development
 Usage: msxbin <inputfile> [options]
 
 Options:

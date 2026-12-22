@@ -27,7 +27,7 @@
 // DEFINES
 //=============================================================================
 
-#define MSXHEX_VERSION	"1.2.0"
+#define MSXHEX_VERSION	"1.2.1"
 #define INVALID_ADDR	0xFFFF
 
 // Record structure

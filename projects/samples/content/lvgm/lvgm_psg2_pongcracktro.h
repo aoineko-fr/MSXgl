@@ -2,17 +2,23 @@
 // ██  ▀  █▄  ▀██▄ ▀ ▄█ ▀▀██ ▄  ██▀▄
 // █  █ █  ▀▀  ▄█  █  █ ██▄▄ ██ ██▀
 // ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀         ▀▀
-// MSXzip 1.5.0 by Guillaume 'Aoineko' Blanchard (2022) under CC-BY-SA free license
-// Source file: vgm\psg2_pongcracktro.vgm (121434 bytes)
-// Compressor: lVGM
+// Data generated using MSXzip 1.6.1
+// by Guillaume "Aoineko" Blanchard under CC BY-SA free license
+// ─────────────────────────────────────────────────────────────────────────────
+// Generation parameters:
+//  - Source file: vgm\psg2_pongcracktro.vgm (121434 bytes)
+//  - Compressor: lVGM
+// ─────────────────────────────────────────────────────────────────────────────
 // VGM version: 1.71 (chips:PSG, PSGx2)
-const unsigned char g_lVGM_psg2_pongcracktro[] = {
-// ---- Header ----
+
+const unsigned char g_lVGM_psg2_pongcracktro[] =
+{
+	// ---- Header ----
 	0x6C, 0x56, 0x47, 0x4D, // Ident "lVGM"
 	0x06, // Options (freq:60Hz loop:1 dev:1)
 	0x21, // Devices (chips:PSG, PSGx2)
 	0xB7, // PSG - More common byte
-// ---- Data ----
+	// ---- Data ----
 	0xFE, // Loop marker
 	0xF0, // ---- Start PSG section
 	0x00, 0xB4, // R#0: 00 nn
@@ -17082,8 +17088,8 @@ const unsigned char g_lVGM_psg2_pongcracktro[] = {
 	0xFB, 0x01, 0xF0, 0x3D, // FB nn dddd => Replay 6 bytes (-15856)
 	0xE0, // -------- Wait: Ex
 	0xFD, 0x00, // ======== End of data segment
-	0x00, // Padding
-	0x00, // Padding
+	// Padding (2 bytes)
+	0x00, 0x00,
 	0xF0, // ---- Start PSG section
 	0x00, 0xF0, // R#0: 00 nn
 	0x02, 0xD6, // R#2: 02 nn

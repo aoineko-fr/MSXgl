@@ -2,9 +2,15 @@
 // ██  ▀  █▄  ▀██▄ ▀ ▄█ ██▄  ▄  ██▀▄
 // █  █ █  ▀▀  ▄█  █  █ ██▄▀ ██ ██ █
 // ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-// MSXbin 1.4.5 by Guillaume "Aoineko" Blanchard (2022) under CC BY-SA free license
-// Soure file: arkos\jinj_med.akg
-const unsigned char g_AKG_jinj_med[] = {
+// Data generated using MSXbin 1.5.1
+// by Guillaume "Aoineko" Blanchard under CC BY-SA free license
+// ─────────────────────────────────────────────────────────────────────────────
+// Generation parameters:
+//  - Source file: arkos\jinj_med.akg
+// ─────────────────────────────────────────────────────────────────────────────
+
+const unsigned char g_AKG_jinj_med[] =
+{
 	0x41, 0x54, 0x32, 0x30, 0x0E, 0xA0, 0x0E, 0xA0, 0x0E, 0xA0, 0x2F, 0xA0, 0x2F, 0xA0, 0x12, 0xA0, //      0
 	0x15, 0xA0, 0x00, 0x00, 0x06, 0x01, 0xF1, 0xE9, 0xE1, 0xE1, 0xD9, 0xD9, 0xD1, 0xD1, 0xC9, 0xC9, //     16
 	0xC1, 0xC1, 0xB9, 0xB9, 0xB1, 0xB1, 0xB9, 0xB9, 0xB1, 0xB1, 0xA9, 0xA9, 0x07, 0x2B, 0xA0, 0x02, //     32

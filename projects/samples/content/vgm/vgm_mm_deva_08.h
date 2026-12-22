@@ -2,9 +2,15 @@
 // ██  ▀  █▄  ▀██▄ ▀ ▄█ ██▄  ▄  ██▀▄
 // █  █ █  ▀▀  ▄█  █  █ ██▄▀ ██ ██ █
 // ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-// MSXbin 1.4.5 by Guillaume "Aoineko" Blanchard (2022) under CC BY-SA free license
-// Soure file: vgm\mm_deva_08.vgm
-const unsigned char g_VGM_mm_deva_08[] = {
+// Data generated using MSXbin 1.5.1
+// by Guillaume "Aoineko" Blanchard under CC BY-SA free license
+// ─────────────────────────────────────────────────────────────────────────────
+// Generation parameters:
+//  - Source file: vgm\mm_deva_08.vgm
+// ─────────────────────────────────────────────────────────────────────────────
+
+const unsigned char g_VGM_mm_deva_08[] =
+{
 	0x56, 0x67, 0x6D, 0x20, 0x4B, 0x49, 0x01, 0x00, 0x50, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, //      0
 	0x99, 0x9E, 0x36, 0x00, 0x77, 0x48, 0x01, 0x00, 0x83, 0xAF, 0x37, 0x00, 0x81, 0x01, 0x00, 0x00, //     16
 	0xFE, 0x56, 0x37, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, //     32

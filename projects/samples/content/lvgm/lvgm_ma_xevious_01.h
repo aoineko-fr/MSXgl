@@ -2,16 +2,22 @@
 // ██  ▀  █▄  ▀██▄ ▀ ▄█ ▀▀██ ▄  ██▀▄
 // █  █ █  ▀▀  ▄█  █  █ ██▄▄ ██ ██▀
 // ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀         ▀▀
-// MSXzip 1.5.0 by Guillaume 'Aoineko' Blanchard (2022) under CC-BY-SA free license
-// Source file: vgm\ma_xevious_01.vgm (15706 bytes)
-// Compressor: lVGM
+// Data generated using MSXzip 1.6.1
+// by Guillaume "Aoineko" Blanchard under CC BY-SA free license
+// ─────────────────────────────────────────────────────────────────────────────
+// Generation parameters:
+//  - Source file: vgm\ma_xevious_01.vgm (15706 bytes)
+//  - Compressor: lVGM
+// ─────────────────────────────────────────────────────────────────────────────
 // VGM version: 1.51 (chips:OPL1)
-const unsigned char g_lVGM_ma_xevious_01[] = {
-// ---- Header ----
+
+const unsigned char g_lVGM_ma_xevious_01[] =
+{
+	// ---- Header ----
 	0x6C, 0x56, 0x47, 0x4D, // Ident "lVGM"
 	0x06, // Options (freq:60Hz loop:1 dev:1)
 	0x04, // Devices (chips:OPL1)
-// ---- Data ----
+	// ---- Data ----
 	0xF2, // ---- Start OPL1 section
 	0xD3, 0x07, 0x00, 0x00, 0x00, 0x00, 0xFF, 0xFF, // Dn rr vv[] => R#rr~
 	0x0F, 0xFF, // rr: nn

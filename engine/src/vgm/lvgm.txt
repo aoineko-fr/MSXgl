@@ -142,11 +142,12 @@
 ------------------------------------------------------------------------------
 	xx yy			R#xx = yy (xx ∈ [00:C8])
 ..............................................................................
+	CF aaaa nn zz[]	Load (nn+1)*4 bytes (4~256) of ADPCM data into the sample RAM at address aaaa (16-bit LSB first, in 4 bytes unit)
 	Dx yy zz[]		Copy x+3 bytes (3~18) start from R#yy
 ..............................................................................
 					Not used: 00, 13~14, 1B~1F, 26~27, 2E~2F, 36~3F,
 					 46~47, 4E~4F, 56~5F, 66~67, 6E~6F, 76~7F, 86~87,
-					 8E~8F, 96~9F, A9~AF, B9~BC, BE~BF, C9~CF
+					 8E~8F, 96~9F, A9~AF, B9~BF, C9~CE
 					Filtered by the converter (never in data): 04, 18~19
 
 

@@ -529,16 +529,10 @@ public:
 				if (a.HasError())
 					return Fail();
 			}
-			else if (!args[i].empty() && (args[i][0] != '-'))
-			{
-				printf("Error: Unexpected argument '%s'!\n", args[i].c_str());
-				return Fail();
-			}
+			else if (!args[i].empty() && (args[i][0] != '-')) // Ignored, like the legacy parsers did
+				printf("Warning: Unexpected argument '%s' ignored!\n", args[i].c_str());
 			else
-			{
-				printf("Error: Unknown option '%s'!\n", args[i].c_str());
-				return Fail();
-			}
+				printf("Warning: Unknown option '%s' ignored!\n", args[i].c_str());
 		}
 
 		for (u32 i = posIdx; i < positionals.size(); ++i)

@@ -2,9 +2,15 @@
 // ██  ▀  █▄  ▀██▄ ▀ ▄█ ██▄  ▄  ██▀▄
 // █  █ █  ▀▀  ▄█  █  █ ██▄▀ ██ ██ █
 // ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-// MSXbin 1.4.5 by Guillaume "Aoineko" Blanchard (2022) under CC BY-SA free license
-// Soure file: pcm\8K\hello.bin
-const unsigned char g_pcm_8K_hello_bin_8K[] = {
+// Data generated using MSXbin 1.5.1
+// by Guillaume "Aoineko" Blanchard under CC BY-SA free license
+// ─────────────────────────────────────────────────────────────────────────────
+// Generation parameters:
+//  - Source file: pcm\8K\hello.bin
+// ─────────────────────────────────────────────────────────────────────────────
+
+const unsigned char g_pcm_8K_hello_bin_8K[] =
+{
 	0x12, 0x1B, 0xF9, 0x05, 0xFC, 0x04, 0x55, 0x04, 0x15, 0x04, 0x65, 0xF9, 0xFC, 0x04, 0xB5, 0xF9, //      0
 	0x04, 0xFC, 0x15, 0x04, 0x05, 0x14, 0x05, 0x04, 0x02, 0x04, 0x05, 0x04, 0x85, 0xF9, 0xFC, 0x04, //     16
 	0x05, 0x14, 0xF5, 0xF9, 0xFC, 0x05, 0x04, 0x23, 0x24, 0xF9, 0xFC, 0x05, 0x06, 0x05, 0x14, 0x03, //     32

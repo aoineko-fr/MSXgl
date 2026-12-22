@@ -1,4 +1,4 @@
-MSXhex 1.2.0 - Convert Intel HEX file to binary
+MSXhex 1.2.1 - Convert Intel HEX file to binary
 Usage: msxhex <inputfile> [options]
 
 Options:

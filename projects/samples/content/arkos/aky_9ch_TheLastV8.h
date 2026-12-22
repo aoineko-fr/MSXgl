@@ -2,9 +2,15 @@
 // ██  ▀  █▄  ▀██▄ ▀ ▄█ ██▄  ▄  ██▀▄
 // █  █ █  ▀▀  ▄█  █  █ ██▄▀ ██ ██ █
 // ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-// MSXbin 1.4.5 by Guillaume "Aoineko" Blanchard (2022) under CC BY-SA free license
-// Soure file: arkos\9ch_TheLastV8.aky
-const unsigned char g_AKY_9ch_TheLastV8[] = {
+// Data generated using MSXbin 1.5.1
+// by Guillaume "Aoineko" Blanchard under CC BY-SA free license
+// ─────────────────────────────────────────────────────────────────────────────
+// Generation parameters:
+//  - Source file: arkos\9ch_TheLastV8.aky
+// ─────────────────────────────────────────────────────────────────────────────
+
+const unsigned char g_AKY_9ch_TheLastV8[] =
+{
 	0x80, 0x09, 0x80, 0x84, 0x1E, 0x00, 0x40, 0x42, 0x0F, 0x00, 0x80, 0x84, 0x1E, 0x00, 0x80, 0x00, //      0
 	0x83, 0xAB, 0xFA, 0xA3, 0x0C, 0xA4, 0x82, 0xAC, 0x82, 0xAC, 0x82, 0xAC, 0x82, 0xAC, 0x82, 0xAC, //     16
 	0x82, 0xAC, 0x80, 0x00, 0x83, 0xAB, 0x95, 0xAB, 0xA7, 0xAB, 0x82, 0xAC, 0x82, 0xAC, 0x82, 0xAC, //     32

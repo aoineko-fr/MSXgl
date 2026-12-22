@@ -2,9 +2,15 @@
 // ██  ▀  █▄  ▀██▄ ▀ ▄█ ██▄  ▄  ██▀▄
 // █  █ █  ▀▀  ▄█  █  █ ██▄▀ ██ ██ █
 // ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-// MSXbin 1.4.5 by Guillaume "Aoineko" Blanchard (2022) under CC BY-SA free license
-// Soure file: arkos\6ch_TimelessMini.aky
-const unsigned char g_AKY_6ch_TimelessMini[] = {
+// Data generated using MSXbin 1.5.1
+// by Guillaume "Aoineko" Blanchard under CC BY-SA free license
+// ─────────────────────────────────────────────────────────────────────────────
+// Generation parameters:
+//  - Source file: arkos\6ch_TimelessMini.aky
+// ─────────────────────────────────────────────────────────────────────────────
+
+const unsigned char g_AKY_6ch_TimelessMini[] =
+{
 	0x80, 0x06, 0x80, 0x84, 0x1E, 0x00, 0x80, 0x84, 0x1E, 0x00, 0xC0, 0x00, 0xB6, 0xA0, 0xE6, 0xA0, //      0
 	0x16, 0xA1, 0x83, 0xA3, 0xF6, 0xA2, 0x20, 0xA3, 0xC0, 0x00, 0x46, 0xA1, 0x76, 0xA1, 0xA6, 0xA1, //     16
 	0xDF, 0xA7, 0xF6, 0xA2, 0x20, 0xA3, 0xC0, 0x00, 0xD6, 0xA1, 0x06, 0xA2, 0x36, 0xA2, 0x35, 0xA9, //     32

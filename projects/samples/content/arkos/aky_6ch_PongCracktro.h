@@ -2,9 +2,15 @@
 // ██  ▀  █▄  ▀██▄ ▀ ▄█ ██▄  ▄  ██▀▄
 // █  █ █  ▀▀  ▄█  █  █ ██▄▀ ██ ██ █
 // ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-// MSXbin 1.4.5 by Guillaume "Aoineko" Blanchard (2022) under CC BY-SA free license
-// Soure file: arkos\6ch_PongCracktro.aky
-const unsigned char g_AKY_6ch_PongCracktro[] = {
+// Data generated using MSXbin 1.5.1
+// by Guillaume "Aoineko" Blanchard under CC BY-SA free license
+// ─────────────────────────────────────────────────────────────────────────────
+// Generation parameters:
+//  - Source file: arkos\6ch_PongCracktro.aky
+// ─────────────────────────────────────────────────────────────────────────────
+
+const unsigned char g_AKY_6ch_PongCracktro[] =
+{
 	0x80, 0x06, 0x80, 0x84, 0x1E, 0x00, 0x80, 0x84, 0x1E, 0x00, 0x60, 0x00, 0x1E, 0xA3, 0x42, 0xA3, //      0
 	0x66, 0xA3, 0xEB, 0xA5, 0xEB, 0xA5, 0x9F, 0xC1, 0xC0, 0x00, 0xBF, 0xA4, 0x45, 0xB2, 0x14, 0xA4, //     16
 	0x50, 0xA4, 0x71, 0xA4, 0x5B, 0xC0, 0xC0, 0x00, 0xBF, 0xA4, 0x4D, 0xAA, 0x07, 0xA5, 0x98, 0xA4, //     32

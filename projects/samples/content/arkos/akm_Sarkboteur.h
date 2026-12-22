@@ -2,9 +2,15 @@
 // ██  ▀  █▄  ▀██▄ ▀ ▄█ ██▄  ▄  ██▀▄
 // █  █ █  ▀▀  ▄█  █  █ ██▄▀ ██ ██ █
 // ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-// MSXbin 1.4.5 by Guillaume "Aoineko" Blanchard (2022) under CC BY-SA free license
-// Soure file: arkos\Sarkboteur.akm
-const unsigned char g_AKM_Sarkboteur[] = {
+// Data generated using MSXbin 1.5.1
+// by Guillaume "Aoineko" Blanchard under CC BY-SA free license
+// ─────────────────────────────────────────────────────────────────────────────
+// Generation parameters:
+//  - Source file: arkos\Sarkboteur.akm
+// ─────────────────────────────────────────────────────────────────────────────
+
+const unsigned char g_AKM_Sarkboteur[] =
+{
 	0x08, 0xA0, 0x9A, 0xA0, 0x0A, 0xA1, 0x2C, 0xA1, 0x1E, 0xA0, 0x23, 0xA0, 0x39, 0xA0, 0x41, 0xA0, //      0
 	0x4A, 0xA0, 0x5F, 0xA0, 0x74, 0xA0, 0x80, 0xA0, 0x85, 0xA0, 0x8A, 0xA0, 0x95, 0xA0, 0xFF, 0x00, //     16
 	0x04, 0x1F, 0xA0, 0x00, 0xB5, 0x01, 0x01, 0x52, 0x52, 0x35, 0x31, 0x2D, 0x29, 0x25, 0x21, 0x1D, //     32

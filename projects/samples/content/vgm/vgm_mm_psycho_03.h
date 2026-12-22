@@ -2,9 +2,15 @@
 // ██  ▀  █▄  ▀██▄ ▀ ▄█ ██▄  ▄  ██▀▄
 // █  █ █  ▀▀  ▄█  █  █ ██▄▀ ██ ██ █
 // ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-// MSXbin 1.4.5 by Guillaume "Aoineko" Blanchard (2022) under CC BY-SA free license
-// Soure file: vgm\mm_psycho_03.vgm
-const unsigned char g_VGM_mm_psycho_03[] = {
+// Data generated using MSXbin 1.5.1
+// by Guillaume "Aoineko" Blanchard under CC BY-SA free license
+// ─────────────────────────────────────────────────────────────────────────────
+// Generation parameters:
+//  - Source file: vgm\mm_psycho_03.vgm
+// ─────────────────────────────────────────────────────────────────────────────
+
+const unsigned char g_VGM_mm_psycho_03[] =
+{
 	0x56, 0x67, 0x6D, 0x20, 0xA2, 0x28, 0x00, 0x00, 0x50, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, //      0
 	0x99, 0x9E, 0x36, 0x00, 0x98, 0x27, 0x00, 0x00, 0x57, 0x90, 0x15, 0x00, 0x3C, 0x00, 0x00, 0x00, //     16
 	0x35, 0x90, 0x15, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, //     32

@@ -2,10 +2,16 @@
 // ██  ▀  █▄  ▀██▄ ▀ ▄█ ██▄  ▄  ██▀▄
 // █  █ █  ▀▀  ▄█  █  █ ██▄▀ ██ ██ █
 // ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-// MSXbin 1.4.5 by Guillaume "Aoineko" Blanchard (2022) under CC BY-SA free license
-// Soure file: ndp\RHYTHM_TRACK.NDP
-// Skip areas: from=0 size=7
-const unsigned char g_NDP_RHYTHM_TRACK[] = {
+// Data generated using MSXbin 1.5.1
+// by Guillaume "Aoineko" Blanchard under CC BY-SA free license
+// ─────────────────────────────────────────────────────────────────────────────
+// Generation parameters:
+//  - Source file: ndp\RHYTHM_TRACK.NDP
+//  - Skip area: from=0 size=7
+// ─────────────────────────────────────────────────────────────────────────────
+
+const unsigned char g_NDP_RHYTHM_TRACK[] =
+{
 	0x2B, 0x00, 0x00, 0x00, 0x70, 0x00, 0x00, 0x00, 0x95, 0x00, 0x00, 0x02, 0x6C, 0x00, 0x8A, 0x84, //      0
 	0x82, 0xE8, 0x8D, 0x9E, 0x82, 0xDD, 0x83, 0x8A, 0x83, 0x59, 0x83, 0x80, 0x82, 0xCC, 0x83, 0x54, //     16
 	0x83, 0x93, 0x83, 0x76, 0x83, 0x8B, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xA0, 0x00, 0xA1, 0x01, 0xA8, //     32

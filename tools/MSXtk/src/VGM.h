@@ -41,6 +41,7 @@ enum VGM_COMMAND
 	VGM_CMD_WAIT_16B       = 0x61, // nn nn    | Wait n samples, n can range from 0 to 65535 (approx 1.49 seconds).Longer pauses than this are represented by multiple wait commands.
 	VGM_CMD_WAIT_60HZ      = 0x62, // wait 735 samples (60th of a second), a shortcut for 0x61 0xdf 0x02
 	VGM_CMD_WAIT_50HZ      = 0x63, // wait 882 samples (50th of a second), a shortcut for 0x61 0x72 0x03
+	VGM_CMD_WAIT_OVERRIDE  = 0x64, // cc nn nn | Override the length of the 0x62/0x63 waits (cc: command, nn nn: samples)
 	VGM_CMD_WAIT_4B        = 0x70, // wait n+1 samples, n can range from 0 to 15.
 	VGM_CMD_WAIT_1         = 0x70,
 	VGM_CMD_WAIT_2         = 0x71,

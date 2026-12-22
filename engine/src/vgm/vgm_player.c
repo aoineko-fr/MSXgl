@@ -395,6 +395,12 @@ void VGM_Decode()
 				}
 				break;
 			#endif
+			#if (VGM_USE_MSXAUDIO && MSXAUDIO_USE_ADPCM)
+			case VGM_BLOCK_Y8950: // Y8950 DELTA-T memory image: rr rr rr rr (memory size) aa aa aa aa (start address) data[size-8]
+				if (size > 8) // Some VGM contain empty data block
+					MSXAudio_ADPCMLoad(g_VGM_Pointer + 15, *(u16*)(g_VGM_Pointer + 11) >> 2, (size - 8 + 3) >> 2); // Byte address to 4 bytes unit (32 KB of RAM)
+				break;
+			#endif
 			#if (VGM_USE_OPL4 && OPL4_USE_WAVE)
 			case VGM_BLOCK_YMF278B: // YMF278B RAM image: rr rr rr rr (memory size) aa aa aa aa (start address, relative to RAM start) data[size-8]
 				if (size > 8) // Some VGM contain empty data block

@@ -53,12 +53,14 @@ const ModePreset g_ModePresets[] =
 	{ "gm1",                      "Generate all tables for Graphic mode 1 (Screen 1)",             MODE_GM1,    4, COLORMODE_P4 },
 	{ "gm2",                      "Generate all tables for Graphic mode 2 or 3 (Screen 2 or 4)",   MODE_GM2,    4, COLORMODE_P4 },
 	{ "gm2i",                     "Generate all tables for Graphic mode 2 with interlaced colors", MODE_GM2i,   4, COLORMODE_P4 },
+	{ "mc",                       "Generate all tables for Multicolor mode (Screen 3)",            MODE_MC,     4, COLORMODE_P4 },
 	{ "sprt",                     "Export 16x16 sprites with specific block ordering",             MODE_Sprite, 0, COLORMODE_RGB8 },
 	{ "mgv",                      "MGV video from multiple images with a common palette",         MODE_MGV,   0, COLORMODE_RGB8 },
 	{ NULL,                       "Can also be any of those presets:",                             MODE_Bitmap, 0, COLORMODE_RGB8 },
 	{ "sc0|t1",                   "Screen mode 0 (text, 40x24)",                                   MODE_Text,   1, COLORMODE_P1 },
 	{ "sc1",                      "Screen mode 1 (tile, 32x24)",                                   MODE_GM1,    4, COLORMODE_P4 },
 	{ "sc2",                      "Screen mode 2 (tile, 32x24)",                                   MODE_GM2,    4, COLORMODE_P4 },
+	{ "sc3",                      "Screen mode 3 (multicolor, 64x48 blocks of 4x4 pixels)",        MODE_MC,     4, COLORMODE_P4 },
 	{ "sc0_w80|t2",               "Screen mode 0 (text, 80x24)",                                   MODE_Text,   2, COLORMODE_P2 },
 	{ "sc4|gm3",                  "Screen mode 4 (tile, 32x24)",                                   MODE_GM2,    4, COLORMODE_P4 },
 	{ "sc5|gm4",                  "Screen mode 5 (bmp, 256x212, 16 colors)",                       MODE_Bitmap, 4, COLORMODE_P4 },
@@ -318,6 +320,7 @@ int main(int argc, const char* argv[])
 					param.comp = (MSX::Compressor)v.Value;
 			}) },
 		{ "-skip",     "",    "Skip empty sprites (default: false)", MSX::Flag(param.bSkipEmpty) },
+		{ "--split",   "n",   "Bitmap mode with a generic compressor: cut each image on line boundaries\ninto packed parts of at most n bytes, one table per part (ex: 16K for 16 KB segments)", MSX::Bind(param.split) },
 
 		//.....................................................................
 		MSX::CLIGroup("Exporter options:"),
@@ -359,11 +362,12 @@ int main(int argc, const char* argv[])
 	cli.Add(MSX::GetPackersOptions());
 	cli.Add({
 		//.....................................................................
-		MSX::CLIGroup("GM1 & GM2 specific options:"),
-		{ "-offset",                     "x", "Offset of layout index for GM1 et GM2 mode (default: 0)", MSX::Bind(param.offset) },
+		MSX::CLIGroup("GM1, GM2 & MC specific options:"),
+		{ "-offset",                     "x", "Offset of layout index for GM1, GM2 and MC modes (default: 0)", MSX::Bind(param.offset) },
 		{ "--tilesComp|--gm2compnames",  "",  "Compress also names/layout table (default: false)",       MSX::Flag(param.bTilesCompressNames) },
 		{ "--tilesUnique|--gm2unique",   "",  "Export all tiles as unique (default: false)",             MSX::Flag(param.bTilesUnique) + MSX::Flag(param.bTilesName, false) },
 		{ "--noTilesName",               "",  "Exclude name table (default: false)",                     MSX::Flag(param.bTilesName, false) },
+		{ "--layerOnly",                 "",  "With layers (-l), export only the layers name tables: the main area (-pos/-size)\nonly selects the tiles to include (default: false)", MSX::Flag(param.bTilesLayerOnly) },
 		{ "--noTilesPattern",            "",  "Exclude pattern table (default: false)",                  MSX::Flag(param.bTilesPattern, false) },
 		{ "--noTilesColor",              "",  "Exclude color table (default: false)",                    MSX::Flag(param.bTilesColor, false) },
 		{ "--nearest",                   "",  "Use the 2 nearest colors when a tile (GM1) or a line of 8 pixels (GM2)\nhas more than 2 colors (default: the other colors use the first color)", MSX::Flag(param.bTilesNearest) },
@@ -425,6 +429,11 @@ int main(int argc, const char* argv[])
 		printf("Error: Transparency and Opacity can't be use together!\n");
 		return cli.Exit(false);
 	}
+	if ((param.mode == MODE_MGV) && param.layout.IndexTable)
+	{
+		printf("Error: -tabindex can't be used with MGV mode (the index would shift the segments boundaries)!\n");
+		return cli.Exit(false);
+	}
 
 	//.........................................................................
 	// Warnings
@@ -449,7 +458,7 @@ int main(int argc, const char* argv[])
 	{
 		printf("Warning: -skip as no effect without transparency color.\n");
 	}
-	if ((param.dither != DITHER_None) && (param.bpc != 1) && (param.mode != MODE_Text) && (param.mode != MODE_GM1) && (param.mode != MODE_GM2) && !((param.mode == MODE_Bitmap) && IsPaletteColorMode(param.colorMode)))
+	if ((param.dither != DITHER_None) && (param.bpc != 1) && (param.mode != MODE_Text) && (param.mode != MODE_GM1) && (param.mode != MODE_GM2) && (param.mode != MODE_MC) && !((param.mode == MODE_Bitmap) && IsPaletteColorMode(param.colorMode)))
 	{
 		printf("Warning: Dithering only work with 1-bit color format, palette color modes, text, GM1 and GM2 modes (current is %s). Dithering value will be ignored.\n", GetColorModeName(param.colorMode));
 	}
@@ -588,8 +597,8 @@ int main(int argc, const char* argv[])
 
 	//-------------------------------------------------------------------------
 	// Check the compressor against the export mode
-	// - Sprite, GM1, GM2, GM2i and text modes: generic compressors (RLEp, Pletter, Bitbuster, Bitbuster2, ZX0, LZ48)
-	// - Bitmap mode: crop and RLE compressors (MSXi format)
+	// - Sprite, GM1, GM2, GM2i, MC and text modes: generic compressors (RLEp, Pletter, Bitbuster, Bitbuster2, ZX0, LZ48)
+	// - Bitmap mode: crop and RLE compressors (MSXi format), or generic compressors (each image packed separately)
 	// - Other modes: no compressor
 	if (param.comp != MSX::COMPRESS_None)
 	{
@@ -597,8 +606,8 @@ int main(int argc, const char* argv[])
 		bool bValid;
 		switch (param.mode)
 		{
-		case MODE_Sprite: case MODE_GM1: case MODE_GM2: case MODE_GM2i: case MODE_Text: bValid = bGeneric; break;
-		case MODE_Bitmap: bValid = !bGeneric; break;
+		case MODE_Sprite: case MODE_GM1: case MODE_GM2: case MODE_GM2i: case MODE_Text: case MODE_MC: bValid = bGeneric; break;
+		case MODE_Bitmap: bValid = true; break;
 		default: bValid = false; break;
 		}
 		if (!bValid)
@@ -614,6 +623,19 @@ int main(int argc, const char* argv[])
 				printf("Error: %s!\n", err.c_str());
 				return cli.Exit(false);
 			}
+		}
+	}
+	if (param.split)
+	{
+		if ((param.mode != MODE_Bitmap) || !MSX::IsGenericCompressor(param.comp))
+		{
+			printf("Error: --split requires bitmap mode and a generic compressor (rlep, pletter, bitbuster, bitbuster2, zx0 or lz48)!\n");
+			return cli.Exit(false);
+		}
+		if (param.bAddIndex || param.bAddFont)
+		{
+			printf("Error: --split can't be used with -idx or -font (each part is a separate table)!\n");
+			return cli.Exit(false);
 		}
 	}
 
@@ -635,7 +657,7 @@ int main(int argc, const char* argv[])
 		if (exp)
 		{
 			bSucceed = ParseImage(&param, exp);
-			size = exp->GetTotalBytes();
+			size = exp->GetExportBytes();
 			delete exp;
 		}
 		else

@@ -29,8 +29,8 @@
 // DEFINES
 //=============================================================================
 
-// OPNA parameters
-#define LVGM_OPNA_DATA_MAX_UNIT	64	// Max data block size in lVGM (in 4 bytes unit)
+// ADPCM (DELTA-T) parameters (OPNA and MSX-AUDIO)
+#define LVGM_ADPCM_DATA_MAX_UNIT	64	// Max data block size in lVGM (in 4 bytes unit)
 
 // OPL4 parameters
 #define LVGM_OPL4_DATA_MAX		0xFFFF	// Max size of a DF block (OPL4_WaveLoad() size is 16-bit)
@@ -234,7 +234,7 @@ bool DetectDevices(lVGM_Detect& detect)
 		AddDevice(detect, "PSGx2", LVGM_CHIP_PSG2);
 
 	// MSX-Music/OPLL
-	if ((g_VGM_Header->Version >= 0x0000) && g_VGM_Header->YM2413_clock)
+	if (g_VGM_Header->YM2413_clock)
 	{
 		AddDevice(detect, "OPLL", LVGM_CHIP_MSXMUSIC);
 		if (g_VGM_Header->YM2413_clock & (1 << 30))
@@ -587,64 +587,55 @@ void ExportOPL1(MSX::Exporter* exp, std::vector<lVGM_Chunk>::iterator& chunk)
 }
 
 //-----------------------------------------------------------------------------
-// Export an SCC (K051649) register write chunk
+// SCC and SCC+ export parameters (same opcodes, see lvgm.txt)
+struct lVGM_SCCInfo
+{
+	LVGM_CHIP   Chip;     // Chip
+	u8          Section;  // lVGM chip section opcode
+	const c8*   Name;     // Chip name
+	u8          WaveNum;  // Number of waveforms (SCC: 4, the 4th one is shared by channels 4 and 5; SCC+: 5)
+};
+
+const lVGM_SCCInfo g_lVGM_SCC[] =
+{
+	{ LVGM_CHIP_SCC,  LVGM_OP_SCC,  "SCC",  4 },
+	{ LVGM_CHIP_SCCI, LVGM_OP_SCCI, "SCC+", 5 },
+};
+
+//-----------------------------------------------------------------------------
+// Export an SCC (K051649) or SCC+ (K052539) register write chunk
 // Detects full waveform (32 bytes) and generic 3-18 registers sequences and advances 'chunk' accordingly
 void ExportSCC(MSX::Exporter* exp, std::vector<lVGM_Chunk>::iterator& chunk)
 {
 	assert(chunk->Type == LVGM_CHUNK_REG);
-	assert(chunk->Chip == LVGM_CHIP_SCC);
+	const lVGM_SCCInfo& info = g_lVGM_SCC[(chunk->Chip == LVGM_CHIP_SCCI) ? 1 : 0];
+	assert(chunk->Chip == info.Chip);
 
 	// Check chip section
-	if (g_lVGM_CurChip != LVGM_CHIP_SCC)
+	if (g_lVGM_CurChip != info.Chip)
 	{
-		g_lVGM_CurChip = LVGM_CHIP_SCC;
-		AddByte(exp, LVGM_OP_SCC, "---- Start SCC section");
+		g_lVGM_CurChip = info.Chip;
+		AddByte(exp, info.Section, MSX::Format("---- Start %s section", info.Name));
 	}
 
 	u8 reg = chunk->Register;
 	u8 val = (u8)chunk->Value;
 
-	// Check for sequence
+	// Check for full waveform (Bn: copy, B8+n: set)
 	bool bUnique;
-	u16 seqLen = CountIncSequence(chunk, bUnique, 32); // Full waveform
-	if ((reg == 0x00) && (seqLen >= 32))
+	u16 seqLen = CountIncSequence(chunk, bUnique, 32);
+	if (((reg & 0x1F) == 0) && (reg < 0xA0) && (seqLen >= 32))
 	{
-		if (bUnique)
-			AddList(exp, std::vector<u8>{ 0xB8, val }, "B8 nn => 9800h~");
-		else
-			AddSequence(exp, chunk, 32, 0xB0, "B0 nn[32] => 9800h~");
-		chunk += 31;
-		return;
-	}
-	else if ((reg == 0x20) && (seqLen >= 32))
-	{
-		if (bUnique)
-			AddList(exp, std::vector<u8>{ 0xB9, val }, "B9 nn => 9820h~");
-		else
-			AddSequence(exp, chunk, 32, 0xB1, "B1 nn[32] => 9820h~");
-		chunk += 31;
-		return;
-	}
-	else if ((reg == 0x40) && (seqLen >= 32))
-	{
-		if (bUnique)
-			AddList(exp, std::vector<u8>{ 0xBA, val }, "BA nn => 9840h~");
-		else
-			AddSequence(exp, chunk, 32, 0xB2, "B2 nn[32] => 9840h~");
-		chunk += 31;
-		return;
-	}
-	else if ((reg == 0x60) && (seqLen >= 32))
-	{
-		if (bUnique)
-			AddList(exp, std::vector<u8>{ 0xBB, val }, "BB nn => 9860h~");
-		else
-			AddSequence(exp, chunk, 32, 0xB3, "B3 nn[32] => 9860h~");
-		chunk += 31;
-		return;
-	}
-	else if ((reg == 0x80) && (seqLen >= 32))
-	{
+		u8 wave = reg >> 5;
+		if (wave < info.WaveNum)
+		{
+			if (bUnique)
+				AddList(exp, std::vector<u8>{ (u8)(0xB8 + wave), val }, MSX::Format("%02X nn => waveform %i", 0xB8 + wave, wave + 1));
+			else
+				AddSequence(exp, chunk, 32, (u8)(0xB0 + wave), MSX::Format("%02X nn[32] => waveform %i", 0xB0 + wave, wave + 1));
+			chunk += 31;
+			return;
+		}
 		printf("Warning: Channel 5's waveform data found in SCC set! (SCC+ only feature)\n");
 	}
 
@@ -660,20 +651,7 @@ void ExportSCC(MSX::Exporter* exp, std::vector<lVGM_Chunk>::iterator& chunk)
 		return;
 	}
 
-	AddList(exp, std::vector<u8>{ reg, (u8)chunk->Value }, "rr: nn");
-}
-
-//-----------------------------------------------------------------------------
-// Export an SCC+ (K052539) register write chunk (raw port/register/value)
-void ExportSCCI(MSX::Exporter* exp, std::vector<lVGM_Chunk>::iterator& chunk)
-{
-	if (g_lVGM_CurChip != LVGM_CHIP_SCCI)
-	{
-		g_lVGM_CurChip = LVGM_CHIP_SCCI;
-		AddByte(exp, LVGM_OP_SCCI, "---- Start SCC+ section");
-	}
-
-	AddList(exp, std::vector<u8>{ chunk->Port, chunk->Register, (u8)chunk->Value }, "");
+	AddList(exp, std::vector<u8>{ reg, val }, "rr: nn");
 }
 
 
@@ -746,7 +724,8 @@ void ExportOPL4Data(MSX::Exporter* exp, std::vector<lVGM_Chunk>::iterator& chunk
 		if (g_lVGM_Split)
 		{
 			// Room left in the current segment (end-of-segment notification FD 00 excluded)
-			u32 room = g_lVGM_Split - (exp->GetTotalSize() % g_lVGM_Split) - 2;
+			u32 used = exp->GetTotalSize() % g_lVGM_Split;
+			u32 room = (used + 2 < g_lVGM_Split) ? g_lVGM_Split - used - 2 : 0;
 			if (room >= header + std::min<u32>(piece, LVGM_OPL4_DATA_MIN))
 				piece = std::min<u32>(piece, room - header); // Fill the current segment
 			else
@@ -809,23 +788,51 @@ void ExportOPNA(MSX::Exporter* exp, std::vector<lVGM_Chunk>::iterator& chunk)
 }
 
 //-----------------------------------------------------------------------------
-// Export an OPNA (YM2608) ADPCM data block chunk (BD aa aa nn data[(nn+1)*4])
-void ExportOPNAData(MSX::Exporter* exp, std::vector<lVGM_Chunk>::iterator& chunk)
+// ADPCM (DELTA-T) data of the chips with a sample RAM, loaded by 4 bytes units
+struct lVGM_ADPCMInfo
 {
+	LVGM_CHIP   Chip;      // Chip
+	VGM_BLOCK   Block;     // VGM data block type
+	u8          Section;   // lVGM chip section opcode
+	const c8*   Name;      // Chip name
+	u8          Load;      // lVGM data load opcode (xx aa aa nn data[(nn+1)*4])
+};
+
+const lVGM_ADPCMInfo g_lVGM_ADPCM[] =
+{
+	{ LVGM_CHIP_OPNA,     VGM_BLOCK_YM2608, LVGM_OP_OPNA, "OPNA", 0xBD },
+	{ LVGM_CHIP_MSXAUDIO, VGM_BLOCK_Y8950,  LVGM_OP_OPL1, "OPL1", 0xCF },
+};
+
+//-----------------------------------------------------------------------------
+// Get the ADPCM information of a chip or of a VGM data block type (NULL if not an ADPCM chip)
+const lVGM_ADPCMInfo* GetADPCMInfo(LVGM_CHIP chip, u8 block = 0)
+{
+	for (const lVGM_ADPCMInfo& info : g_lVGM_ADPCM)
+		if ((info.Chip == chip) || (info.Block == block))
+			return &info;
+	return NULL;
+}
+
+//-----------------------------------------------------------------------------
+// Export an ADPCM data block chunk (xx aa aa nn data[(nn+1)*4]; BD for OPNA, CF for MSX-AUDIO)
+void ExportADPCMData(MSX::Exporter* exp, std::vector<lVGM_Chunk>::iterator& chunk)
+{
+	const lVGM_ADPCMInfo* info = GetADPCMInfo(chunk->Chip);
 	assert(chunk->Type == LVGM_CHUNK_DATA);
-	assert(chunk->Chip == LVGM_CHIP_OPNA);
-	assert(!chunk->Data.empty() && (chunk->Data.size() % 4 == 0) && (chunk->Data.size() <= LVGM_OPNA_DATA_MAX_UNIT * 4));
+	assert(info != NULL);
+	assert(!chunk->Data.empty() && (chunk->Data.size() % 4 == 0) && (chunk->Data.size() <= LVGM_ADPCM_DATA_MAX_UNIT * 4));
 
 	// Check for chip switch
-	if (g_lVGM_CurChip != LVGM_CHIP_OPNA)
+	if (g_lVGM_CurChip != info->Chip)
 	{
-		g_lVGM_CurChip = LVGM_CHIP_OPNA;
-		AddByte(exp, LVGM_OP_OPNA, "---- Start OPNA section");
+		g_lVGM_CurChip = info->Chip;
+		AddByte(exp, info->Section, MSX::Format("---- Start %s section", info->Name));
 	}
 
 	u8 units = (u8)(chunk->Data.size() / 4);
 	CheckSplit(exp, (u16)(4 + chunk->Data.size()));
-	exp->AddLine(std::vector<u8>{ 0xBD, (u8)chunk->Value, (u8)(chunk->Value >> 8), (u8)(units - 1) }, MSX::Format("BD aa aa nn => ADPCM data (addr:%04Xh size:%i)", chunk->Value, units));
+	exp->AddLine(std::vector<u8>{ info->Load, (u8)chunk->Value, (u8)(chunk->Value >> 8), (u8)(units - 1) }, MSX::Format("%02X aa aa nn => ADPCM data (addr:%04Xh size:%i)", info->Load, chunk->Value, units));
 	for (u32 i = 0; i < chunk->Data.size(); i += 16)
 	{
 		std::vector<u8> line(chunk->Data.begin() + i, chunk->Data.begin() + std::min<u32>(i + 16, (u32)chunk->Data.size()));
@@ -903,7 +910,7 @@ void ExportReplay(MSX::Exporter* exp, std::vector<lVGM_Line>& lines)
 			if (line.Chunk->Chip == LVGM_CHIP_OPL4)
 				ExportOPL4Data(exp, line.Chunk);
 			else
-				ExportOPNAData(exp, line.Chunk);
+				ExportADPCMData(exp, line.Chunk);
 			i++;
 			continue;
 		}
@@ -1244,6 +1251,7 @@ const VGM_CommandSize g_VGM_CommandSize[] =
 	{ 0x51, 0x5F, 3 },  // aa dd          | YM2413, YM2203, YM2608, Y8950, YM3812, YMF262...
 	{ 0x61, 0x61, 3 },  // nn nn          | Wait n samples
 	{ 0x62, 0x63, 1 },  //                | Wait 1/60s or 1/50s
+	{ 0x64, 0x64, 4 },  // cc nn nn       | Override the length of the 0x62/0x63 waits
 	{ 0x66, 0x66, 1 },  //                | End of sound data
 	{ 0x67, 0x67, 7 },  // 66 tt ss ss ss ss data[ss] | Data block
 	{ 0x68, 0x68, 12 }, // 66 cc oo oo oo dd dd dd ss ss ss | PCM RAM write
@@ -1350,6 +1358,10 @@ bool ExportlVGM(std::string name, MSX::Exporter* exp, const std::vector<u8>& dat
 	u32 sampleCount = 0;
 	std::vector<lVGM_Chunk> chunkList;
 	std::map<u8, u16> psgValFreq;
+	u32 wait60 = VGM_WAIT_60HZ; // Length of the 0x62 wait (can be changed by 0x64)
+	u32 wait50 = VGM_WAIT_50HZ; // Length of the 0x63 wait (can be changed by 0x64)
+	std::map<u16, u32> ignored; // Number of unsupported commands (67tt for the data blocks)
+	std::vector<lVGM_Chunk> sccMirror; // SCC+ channel 5 waveform writes mirrored from the channel 4 ones
 
 	// Specific initialisation
 	if (detect.Convert & LVGM_CONVERT_OPL2) // OPL2 converted to OPL4: set OPL4 mode and enable left and right outputs of all FM channels (OPL2 songs don't write CHA/CHB bits)
@@ -1371,6 +1383,15 @@ bool ExportlVGM(std::string name, MSX::Exporter* exp, const std::vector<u8>& dat
 	const u8* dataEnd = &data[0] + data.size();
 	while (1)
 	{
+		// SCC+ channel 5 waveform writes mirrored from the channel 4 ones (SCC access): added after the channel 4 writes to keep the sequences
+		if (!sccMirror.empty() && !((g_VGM_Pointer < dataEnd) && (*g_VGM_Pointer == VGM_CMD_SCC) && (g_VGM_Pointer[1] == 0) && ((g_VGM_Pointer[2] & 0xE0) == 0x60)))
+		{
+			for (const lVGM_Chunk& c : sccMirror)
+				if (ShouldExport(LVGM_CHIP_SCCI, 0, c.Register, (u8)c.Value))
+					chunkList.push_back(c);
+			sccMirror.clear();
+		}
+
 		// Check for end of input data (missing end command)
 		if (g_VGM_Pointer >= dataEnd)
 		{
@@ -1470,19 +1491,19 @@ bool ExportlVGM(std::string name, MSX::Exporter* exp, const std::vector<u8>& dat
 			reg += g_VGM_Pointer[2];
 			g_VGM_Pointer += 3;
 
-			if (detect.Devices & LVGM_CHIP_SCCI) // SCC+
+			if (detect.Devices & LVGM_CHIP_SCCI) // SCC+: registers in the SCC+ layout (B800h~, see lvgm.txt)
 			{
-				if (ShouldExport(LVGM_CHIP_SCCI, 0, reg, val))
+				// Register of each VGM port: waveform (SCC access), frequency, volume, key on/off, waveform (SCC+ access), test
+				const u8 sccPlusReg[] = { 0x00, 0xA0, 0xAA, 0xAF, 0x00, 0xC0 };
+				u8 port = g_VGM_Pointer[-2];
+				u8 ofs  = g_VGM_Pointer[-1];
+				u16 regPlus = (port < numberof(sccPlusReg)) ? sccPlusReg[port] + ofs : 0xFF;
+				if (regPlus < 0xB0) // Skip deformation, test and invalid registers
 				{
-					// Check for mirrored register
-					if ((reg >= 0xB0) && (reg <= 0xBF))
-						reg -= 0x10;
-
-					// Skip 'no function' and 'test register' access
-					if (reg < 0xC0)
-					{
-						chunkList.push_back(lVGM_Chunk(LVGM_CHUNK_REG, LVGM_CHIP_SCCI, 0, reg, val));
-					}
+					if (ShouldExport(LVGM_CHIP_SCCI, 0, (u8)regPlus, val))
+						chunkList.push_back(lVGM_Chunk(LVGM_CHUNK_REG, LVGM_CHIP_SCCI, 0, (u8)regPlus, val));
+					if ((port == 0) && (regPlus >= 0x60) && (regPlus < 0x80)) // SCC access: the channel 4 waveform is also the channel 5 one (written after the channel 4 writes)
+						sccMirror.push_back(lVGM_Chunk(LVGM_CHUNK_REG, LVGM_CHIP_SCCI, 0, (u8)(regPlus + 0x20), val));
 				}
 			}
 			else // SCC
@@ -1570,11 +1591,11 @@ bool ExportlVGM(std::string name, MSX::Exporter* exp, const std::vector<u8>& dat
 		}
 		else if (*g_VGM_Pointer == VGM_CMD_WAIT_60HZ) // Wait 735 samples (60th of a second), a shortcut for 0x61 0xdf 0x02
 		{
-			sampleCount += VGM_WAIT_60HZ;
+			sampleCount += wait60;
 		}
 		else if (*g_VGM_Pointer == VGM_CMD_WAIT_50HZ) // Wait 882 samples (50th of a second), a shortcut for 0x61 0x72 0x03
 		{
-			sampleCount += VGM_WAIT_50HZ;
+			sampleCount += wait50;
 		}
 		else if ((*g_VGM_Pointer & 0xF0) == VGM_CMD_WAIT_4B) // wait n+1 samples, n can range from 0 to 15.
 		{
@@ -1591,26 +1612,30 @@ bool ExportlVGM(std::string name, MSX::Exporter* exp, const std::vector<u8>& dat
 		{
 			u8 type = g_VGM_Pointer[2];
 			u32 size = ReadVGM32(g_VGM_Pointer + 3) & 0x7FFFFFFF;
+			const lVGM_ADPCMInfo* adpcm = GetADPCMInfo(LVGM_CHIP_NONE, type);
 			switch (type)
 			{
 			case VGM_BLOCK_YM2608: // YM2608/OPNA DELTA-T ROM data
-				if ((detect.Devices & LVGM_CHIP_OPNA) && (size > 8)) // YM2608 DELTA-T (ADPCM-B) memory image: rr rr rr rr (memory size) aa aa aa aa (start address) data[ss-8]
+			case VGM_BLOCK_Y8950:  // Y8950/MSX-AUDIO DELTA-T ROM data
+				if ((detect.Devices & adpcm->Chip) && (size > 8)) // DELTA-T (ADPCM-B) memory image: rr rr rr rr (memory size) aa aa aa aa (start address) data[ss-8]
 				{
 					u32 start = ReadVGM32(g_VGM_Pointer + 11);
 					const u8* src = g_VGM_Pointer + 15;
 					u32 len = size - 8;
 					if (start & 3)
-						printf("Warning: ADPCM data block start address not aligned on 4 bytes! %06x\n", start);
+						printf("Warning: %s ADPCM data block start address not aligned on 4 bytes! %06x\n", adpcm->Name, start);
 					if (len & 3)
-						printf("Warning: ADPCM data block size not aligned on 4 bytes (padded with 0)! %06x\n", len);
+						printf("Warning: %s ADPCM data block size not aligned on 4 bytes (padded with 0)! %06x\n", adpcm->Name, len);
+					if (((start >> 2) + (len + 3) / 4) > 0x10000)
+						printf("Warning: %s ADPCM data block exceeds the 16-bit address range (4 bytes unit)! %06x\n", adpcm->Name, start);
 
 					// Split the data block into chunks of 64 units max (4 bytes each)
 					u32 addr = start >> 2;
 					u32 units = (len + 3) / 4;
-					for (u32 ofs = 0; ofs < units; ofs += LVGM_OPNA_DATA_MAX_UNIT)
+					for (u32 ofs = 0; ofs < units; ofs += LVGM_ADPCM_DATA_MAX_UNIT)
 					{
-						u32 cnt = std::min<u32>(LVGM_OPNA_DATA_MAX_UNIT, units - ofs);
-						lVGM_Chunk chunk(LVGM_CHUNK_DATA, LVGM_CHIP_OPNA, 1, 0, (u16)(addr + ofs));
+						u32 cnt = std::min<u32>(LVGM_ADPCM_DATA_MAX_UNIT, units - ofs);
+						lVGM_Chunk chunk(LVGM_CHUNK_DATA, adpcm->Chip, 1, 0, (u16)(addr + ofs));
 						for (u32 i = ofs * 4; i < (ofs + cnt) * 4; i++)
 							chunk.Data.push_back((i < len) ? src[i] : 0);
 						chunkList.push_back(chunk);
@@ -1627,45 +1652,28 @@ bool ExportlVGM(std::string name, MSX::Exporter* exp, const std::vector<u8>& dat
 					chunkList.push_back(chunk);
 				}
 				break;
-			case VGM_BLOCK_Y8950: // Y8950/MSX-Audio RAM data
 			default:
-				printf("Warning: Unsupported data block type! %02x\n", type);
+				ignored[0x6700 | type]++;
 			}
-
-			
-
 			g_VGM_Pointer += 6 + size;
 		}
 		else if ((*g_VGM_Pointer & 0xF0) == VGM_CMD_DAC_WAIT) // YM2612 DAC write and wait n samples (DAC write is not supported)
 		{
 			sampleCount += *g_VGM_Pointer & 0x0F;
 		}
-		else // Unsupported commands (skip operands)
+		else if (*g_VGM_Pointer == VGM_CMD_WAIT_OVERRIDE) // Override the length of the 0x62/0x63 waits: 0x64 cc nn nn
 		{
-			u8 cmd = *g_VGM_Pointer;
-			printf("Warning: Invalid command! %02x\n", cmd);
-			if ((cmd >= 0x30) && (cmd <= 0x3F))
-				g_VGM_Pointer += 1;
-			else if ((cmd == 0x4F) || (cmd == 0x50))
-				g_VGM_Pointer += 1;
-			else if ((cmd >= 0x40) && (cmd <= 0x5F))
-				g_VGM_Pointer += 2;
-			else if (cmd == VGM_CMD_PCM_WRITE) // 0x68 0x66 cc oo oo oo dd dd dd ss ss ss
-				g_VGM_Pointer += 11;
-			else if ((cmd == VGM_CMD_DAC_SETUP) || (cmd == VGM_CMD_DAC_DATA) || (cmd == VGM_CMD_DAC_START_FAST)) // DAC stream control
-				g_VGM_Pointer += 4;
-			else if (cmd == VGM_CMD_DAC_FREQ)
-				g_VGM_Pointer += 5;
-			else if (cmd == VGM_CMD_DAC_START)
-				g_VGM_Pointer += 10;
-			else if (cmd == VGM_CMD_DAC_STOP)
-				g_VGM_Pointer += 1;
-			else if ((cmd >= 0xA0) && (cmd <= 0xBF))
-				g_VGM_Pointer += 2;
-			else if ((cmd >= 0xC0) && (cmd <= 0xDF))
-				g_VGM_Pointer += 3;
-			else if (cmd >= 0xE0)
-				g_VGM_Pointer += 4;
+			u16 nn = *(u16*)(g_VGM_Pointer + 2);
+			if (g_VGM_Pointer[1] == VGM_CMD_WAIT_60HZ)
+				wait60 = nn;
+			else if (g_VGM_Pointer[1] == VGM_CMD_WAIT_50HZ)
+				wait50 = nn;
+			g_VGM_Pointer += 3;
+		}
+		else // Unsupported commands (skip operands; counted for the summary)
+		{
+			ignored[*g_VGM_Pointer]++;
+			g_VGM_Pointer += GetVGMCommandSize(g_VGM_Pointer, avail) - 1;
 		}
 		g_VGM_Pointer++;
 
@@ -1676,6 +1684,15 @@ bool ExportlVGM(std::string name, MSX::Exporter* exp, const std::vector<u8>& dat
 			chunkList.push_back(lVGM_Chunk(LVGM_CHUNK_FRAME, LVGM_CHIP_NONE, 0, 0, val));
 			sampleCount %= sampleFrame;
 		}
+	}
+
+	// Summary of the unsupported commands (instead of one message per command)
+	if (!ignored.empty())
+	{
+		std::string list;
+		for (const auto& i : ignored)
+			list += (i.first > 0xFF) ? MSX::Format(" 67-%02X(data block):%u", i.first & 0xFF, i.second) : MSX::Format(" %02X:%u", i.first, i.second);
+		printf("Warning: Unsupported VGM commands ignored (command:count):%s\n", list.c_str());
 	}
 
 	//............................................................................
@@ -1770,7 +1787,7 @@ bool ExportlVGM(std::string name, MSX::Exporter* exp, const std::vector<u8>& dat
 				ExportSCC(out, chunk);
 				break;
 			case LVGM_CHIP_SCCI:
-				ExportSCCI(out, chunk);
+				ExportSCC(out, chunk);
 				break;
 			case LVGM_CHIP_OPL4:
 				ExportOPL4(out, chunk);
@@ -1801,7 +1818,8 @@ bool ExportlVGM(std::string name, MSX::Exporter* exp, const std::vector<u8>& dat
 				ExportOPL4Data(dataOut, chunk);
 				break;
 			case LVGM_CHIP_OPNA:
-				ExportOPNAData(dataOut, chunk);
+			case LVGM_CHIP_MSXAUDIO:
+				ExportADPCMData(dataOut, chunk);
 				break;
 			default:
 				break;

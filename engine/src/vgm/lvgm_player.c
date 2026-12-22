@@ -215,6 +215,14 @@ void LVGM_DecodeOPL1()
 		loop (i, cnt)
 			MSXAudio_SetRegister(reg++, *++g_LVGM_Pointer);
 	}
+	else if (op == 0xCF) // CF aa aa nn data[] | Load (nn+1)*4 bytes of ADPCM data at address aaaa (in 4 bytes unit)
+	{
+		u16 size = g_LVGM_Pointer[3] + 1;
+		#if (MSXAUDIO_USE_ADPCM)
+		MSXAudio_ADPCMLoad(g_LVGM_Pointer + 4, *(u16*)(g_LVGM_Pointer + 1), size);
+		#endif
+		g_LVGM_Pointer += 3 + (size << 2);
+	}
 	else // rr vv | R#rr = vv
 	{
 		MSXAudio_SetRegister(op, *++g_LVGM_Pointer);

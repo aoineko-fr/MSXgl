@@ -2,9 +2,15 @@
 // ██  ▀  █▄  ▀██▄ ▀ ▄█ ██▄  ▄  ██▀▄
 // █  █ █  ▀▀  ▄█  █  █ ██▄▀ ██ ██ █
 // ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-// MSXbin 1.4.5 by Guillaume "Aoineko" Blanchard (2022) under CC BY-SA free license
-// Soure file: arkos\AHarmlessGrenade.aky
-const unsigned char g_AKY_AHarmlessGrenade[] = {
+// Data generated using MSXbin 1.5.1
+// by Guillaume "Aoineko" Blanchard under CC BY-SA free license
+// ─────────────────────────────────────────────────────────────────────────────
+// Generation parameters:
+//  - Source file: arkos\AHarmlessGrenade.aky
+// ─────────────────────────────────────────────────────────────────────────────
+
+const unsigned char g_AKY_AHarmlessGrenade[] =
+{
 	0x80, 0x03, 0x40, 0x42, 0x0F, 0x00, 0xC0, 0x00, 0x70, 0xA3, 0xE4, 0xA1, 0xE4, 0xA1, 0xC0, 0x00, //      0
 	0x70, 0xA3, 0xB3, 0xA2, 0xB3, 0xA2, 0xC0, 0x00, 0x70, 0xA3, 0xB3, 0xA2, 0xB6, 0xA2, 0xC0, 0x00, //     16
 	0x70, 0xA3, 0xB3, 0xA2, 0xB6, 0xA2, 0xC0, 0x00, 0x16, 0xA3, 0x22, 0xA3, 0x25, 0xA3, 0x90, 0x00, //     32

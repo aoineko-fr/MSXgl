@@ -2,9 +2,15 @@
 // ██  ▀  █▄  ▀██▄ ▀ ▄█ ██▄  ▄  ██▀▄
 // █  █ █  ▀▀  ▄█  █  █ ██▄▀ ██ ██ █
 // ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-// MSXbin 1.4.5 by Guillaume "Aoineko" Blanchard (2022) under CC BY-SA free license
-// Soure file: trilo\SFX_TEST.afb
-const unsigned char g_SFX_TEST[] = {
+// Data generated using MSXbin 1.5.1
+// by Guillaume "Aoineko" Blanchard under CC BY-SA free license
+// ─────────────────────────────────────────────────────────────────────────────
+// Generation parameters:
+//  - Source file: trilo\SFX_TEST.afb
+// ─────────────────────────────────────────────────────────────────────────────
+
+const unsigned char g_SFX_TEST[] =
+{
 	0x08, 0x0F, 0x00, 0x4C, 0x00, 0x7A, 0x00, 0xA7, 0x00, 0xE4, 0x00, 0x53, 0x01, 0xC0, 0x01, 0xEA, //      0
 	0x01, 0x6A, 0x20, 0x01, 0x04, 0xF0, 0x00, 0x00, 0x00, 0x7E, 0x12, 0x00, 0x03, 0x5F, 0x02, 0x5E, //     16
 	0x05, 0x5D, 0x02, 0x7C, 0x10, 0x00, 0x03, 0x1C, 0x5C, 0x01, 0x1C, 0x1B, 0x5A, 0x00, 0x19, 0x18, //     32

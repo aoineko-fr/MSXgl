@@ -2,9 +2,15 @@
 // ██  ▀  █▄  ▀██▄ ▀ ▄█ ██▄  ▄  ██▀▄
 // █  █ █  ▀▀  ▄█  █  █ ██▄▀ ██ ██ █
 // ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-// MSXbin 1.4.5 by Guillaume "Aoineko" Blanchard (2022) under CC BY-SA free license
-// Soure file: vgm\mm_feedback_03.vgm
-const unsigned char g_VGM_mm_feedback_03[] = {
+// Data generated using MSXbin 1.5.1
+// by Guillaume "Aoineko" Blanchard under CC BY-SA free license
+// ─────────────────────────────────────────────────────────────────────────────
+// Generation parameters:
+//  - Source file: vgm\mm_feedback_03.vgm
+// ─────────────────────────────────────────────────────────────────────────────
+
+const unsigned char g_VGM_mm_feedback_03[] =
+{
 	0x56, 0x67, 0x6D, 0x20, 0xAC, 0x4C, 0x00, 0x00, 0x50, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, //      0
 	0x99, 0x9E, 0x36, 0x00, 0xE0, 0x4B, 0x00, 0x00, 0xB3, 0x6D, 0x22, 0x00, 0x52, 0x12, 0x00, 0x00, //     16
 	0x87, 0xDF, 0x19, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, //     32

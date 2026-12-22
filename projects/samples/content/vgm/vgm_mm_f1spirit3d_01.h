@@ -2,9 +2,15 @@
 // ██  ▀  █▄  ▀██▄ ▀ ▄█ ██▄  ▄  ██▀▄
 // █  █ █  ▀▀  ▄█  █  █ ██▄▀ ██ ██ █
 // ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-// MSXbin 1.4.5 by Guillaume "Aoineko" Blanchard (2022) under CC BY-SA free license
-// Soure file: vgm\mm_f1spirit3d_01.vgm
-const unsigned char g_VGM_mm_f1spirit3d_01[] = {
+// Data generated using MSXbin 1.5.1
+// by Guillaume "Aoineko" Blanchard under CC BY-SA free license
+// ─────────────────────────────────────────────────────────────────────────────
+// Generation parameters:
+//  - Source file: vgm\mm_f1spirit3d_01.vgm
+// ─────────────────────────────────────────────────────────────────────────────
+
+const unsigned char g_VGM_mm_f1spirit3d_01[] =
+{
 	0x56, 0x67, 0x6D, 0x20, 0xC6, 0x46, 0x00, 0x00, 0x50, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, //      0
 	0x99, 0x9E, 0x36, 0x00, 0x9C, 0x45, 0x00, 0x00, 0x27, 0x8B, 0x15, 0x00, 0xBE, 0x03, 0x00, 0x00, //     16
 	0x03, 0x20, 0x14, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, //     32

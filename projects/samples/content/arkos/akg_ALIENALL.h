@@ -2,9 +2,15 @@
 // ██  ▀  █▄  ▀██▄ ▀ ▄█ ██▄  ▄  ██▀▄
 // █  █ █  ▀▀  ▄█  █  █ ██▄▀ ██ ██ █
 // ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-// MSXbin 1.4.5 by Guillaume "Aoineko" Blanchard (2022) under CC BY-SA free license
-// Soure file: arkos\ALIENALL.akg
-const unsigned char g_AKG_ALIENALL[] = {
+// Data generated using MSXbin 1.5.1
+// by Guillaume "Aoineko" Blanchard under CC BY-SA free license
+// ─────────────────────────────────────────────────────────────────────────────
+// Generation parameters:
+//  - Source file: arkos\ALIENALL.akg
+// ─────────────────────────────────────────────────────────────────────────────
+
+const unsigned char g_AKG_ALIENALL[] =
+{
 	0x41, 0x54, 0x32, 0x30, 0x0E, 0xA0, 0xA6, 0xA0, 0xA6, 0xA0, 0x3A, 0xA3, 0x5D, 0xA3, 0x16, 0xA0, //      0
 	0x3A, 0xA0, 0x5E, 0xA0, 0x82, 0xA0, 0x01, 0x00, 0x00, 0xFB, 0xFB, 0xF8, 0xF8, 0x00, 0x00, 0xFB, //     16
 	0xFB, 0xF8, 0xF8, 0x00, 0x00, 0xFB, 0xFB, 0xF8, 0xF8, 0x00, 0x00, 0xFB, 0xFB, 0xF8, 0xF8, 0x00, //     32

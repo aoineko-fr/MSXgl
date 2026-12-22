@@ -2,9 +2,15 @@
 // ██  ▀  █▄  ▀██▄ ▀ ▄█ ██▄  ▄  ██▀▄
 // █  █ █  ▀▀  ▄█  █  █ ██▄▀ ██ ██ █
 // ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-// MSXbin 1.4.5 by Guillaume "Aoineko" Blanchard (2022) under CC BY-SA free license
-// Soure file: pcm\22K\hello.bin
-const unsigned char g_pcm_22K_hello_bin_22K[] = {
+// Data generated using MSXbin 1.5.1
+// by Guillaume "Aoineko" Blanchard under CC BY-SA free license
+// ─────────────────────────────────────────────────────────────────────────────
+// Generation parameters:
+//  - Source file: pcm\22K\hello.bin
+// ─────────────────────────────────────────────────────────────────────────────
+
+const unsigned char g_pcm_22K_hello_bin_22K[] =
+{
 	0xC0, 0x26, 0x22, 0x21, 0xFD, 0x63, 0x92, 0x11, 0x42, 0x31, 0xFD, 0x03, 0x92, 0x02, 0x53, 0x21, //      0
 	0xF3, 0xF2, 0xFD, 0x81, 0x72, 0xFD, 0x00, 0x22, 0x21, 0x01, 0x10, 0x00, 0x01, 0x51, 0x42, 0x03, //     16
 	0x53, 0x82, 0xFD, 0x11, 0x03, 0x72, 0x61, 0xF2, 0xFD, 0xB3, 0x01, 0x73, 0x52, 0xFD, 0x02, 0x01, //     32

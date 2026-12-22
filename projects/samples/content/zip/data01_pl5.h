@@ -2,9 +2,15 @@
 // ██  ▀  █▄  ▀██▄ ▀ ▄█ ██▄  ▄  ██▀▄
 // █  █ █  ▀▀  ▄█  █  █ ██▄▀ ██ ██ █
 // ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-// MSXbin 1.4.5 by Guillaume "Aoineko" Blanchard (2022) under CC BY-SA free license
-// Soure file: ..\content\zip\data01.pl5
-const unsigned char g_Data01[] = {
+// Data generated using MSXbin 1.5.1
+// by Guillaume "Aoineko" Blanchard under CC BY-SA free license
+// ─────────────────────────────────────────────────────────────────────────────
+// Generation parameters:
+//  - Source file: ..\content\zip\data01.pl5
+// ─────────────────────────────────────────────────────────────────────────────
+
+const unsigned char g_Data01[] =
+{
 	0x7A, 0x66, 0x34, 0x00, 0x11, 0x00, 0x7A, 0x66, 0x1F, 0x00, 0x88, 0x11, 0x29, 0x00, 0x61, 0x19, //      0
 	0x01, 0x61, 0x61, 0x00, 0x09, 0x16, 0x66, 0xFE, 0x35, 0x00, 0x99, 0x8D, 0x00, 0x98, 0x88, 0x9F, //     16
 	0x00, 0x86, 0x34, 0x07, 0xBB, 0x00, 0x38, 0xAB, 0xAA, 0x00, 0x33, 0x3A, 0x19, 0xA3, 0xA3, 0xCC, //     32

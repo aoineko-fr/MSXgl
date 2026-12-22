@@ -2,9 +2,15 @@
 // ██  ▀  █▄  ▀██▄ ▀ ▄█ ██▄  ▄  ██▀▄
 // █  █ █  ▀▀  ▄█  █  █ ██▄▀ ██ ██ █
 // ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-// MSXbin 1.4.5 by Guillaume "Aoineko" Blanchard (2022) under CC BY-SA free license
-// Soure file: arkos\Justaddcream.akg
-const unsigned char g_AKG_Justaddcream[] = {
+// Data generated using MSXbin 1.5.1
+// by Guillaume "Aoineko" Blanchard under CC BY-SA free license
+// ─────────────────────────────────────────────────────────────────────────────
+// Generation parameters:
+//  - Source file: arkos\Justaddcream.akg
+// ─────────────────────────────────────────────────────────────────────────────
+
+const unsigned char g_AKG_Justaddcream[] =
+{
 	0x41, 0x54, 0x32, 0x30, 0x0E, 0xA0, 0x29, 0xA0, 0x50, 0xA0, 0x1F, 0xA1, 0x3B, 0xA2, 0x14, 0xA0, //      0
 	0x1B, 0xA0, 0x22, 0xA0, 0x02, 0x07, 0x04, 0x00, 0x80, 0x15, 0xA0, 0x02, 0x10, 0x0C, 0x07, 0x80, //     16
 	0x1C, 0xA0, 0x02, 0x0C, 0x07, 0x04, 0x80, 0x23, 0xA0, 0x2B, 0xA0, 0x01, 0xFF, 0xFF, 0x30, 0xA0, //     32

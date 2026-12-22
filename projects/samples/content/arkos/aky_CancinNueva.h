@@ -2,9 +2,15 @@
 // ██  ▀  █▄  ▀██▄ ▀ ▄█ ██▄  ▄  ██▀▄
 // █  █ █  ▀▀  ▄█  █  █ ██▄▀ ██ ██ █
 // ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-// MSXbin 1.4.5 by Guillaume "Aoineko" Blanchard (2022) under CC BY-SA free license
-// Soure file: arkos\CancinNueva.aky
-const unsigned char g_AKY_CancinNueva[] = {
+// Data generated using MSXbin 1.5.1
+// by Guillaume "Aoineko" Blanchard under CC BY-SA free license
+// ─────────────────────────────────────────────────────────────────────────────
+// Generation parameters:
+//  - Source file: arkos\CancinNueva.aky
+// ─────────────────────────────────────────────────────────────────────────────
+
+const unsigned char g_AKY_CancinNueva[] =
+{
 	0x80, 0x03, 0x58, 0x0F, 0x1B, 0x00, 0x40, 0x01, 0x5B, 0xA0, 0x70, 0xA0, 0x3A, 0xA0, 0x40, 0x01, //      0
 	0x5B, 0xA0, 0x70, 0xA0, 0x88, 0xA0, 0x40, 0x01, 0xD0, 0xA0, 0xF1, 0xA0, 0xA9, 0xA0, 0x40, 0x01, //     16
 	0xD0, 0xA0, 0xF1, 0xA0, 0x15, 0xA1, 0x40, 0x01, 0x78, 0xA1, 0x3C, 0xA1, 0x60, 0xA1, 0x40, 0x01, //     32

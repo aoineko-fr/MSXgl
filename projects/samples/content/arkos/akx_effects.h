@@ -2,9 +2,15 @@
 // ██  ▀  █▄  ▀██▄ ▀ ▄█ ██▄  ▄  ██▀▄
 // █  █ █  ▀▀  ▄█  █  █ ██▄▀ ██ ██ █
 // ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-// MSXbin 1.4.5 by Guillaume "Aoineko" Blanchard (2022) under CC BY-SA free license
-// Soure file: arkos\effects.akx
-const unsigned char g_AKX_effects[] = {
+// Data generated using MSXbin 1.5.1
+// by Guillaume "Aoineko" Blanchard under CC BY-SA free license
+// ─────────────────────────────────────────────────────────────────────────────
+// Generation parameters:
+//  - Source file: arkos\effects.akx
+// ─────────────────────────────────────────────────────────────────────────────
+
+const unsigned char g_AKX_effects[] =
+{
 	0x0A, 0xE0, 0x1C, 0xE0, 0x42, 0xE0, 0x81, 0xE0, 0x97, 0xE0, 0x00, 0xBD, 0x01, 0x5F, 0x00, 0xBD, //      0
 	0x01, 0x63, 0x00, 0xB1, 0x01, 0x66, 0x00, 0xAD, 0x01, 0x6A, 0x00, 0x04, 0x01, 0xBD, 0x01, 0x2D, //     16
 	0x01, 0xBD, 0x08, 0x3F, 0x01, 0xB9, 0x02, 0x92, 0x01, 0xB5, 0x10, 0xD5, 0x00, 0xB1, 0x02, 0xE1, //     32

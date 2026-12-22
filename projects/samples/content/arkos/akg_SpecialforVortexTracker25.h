@@ -2,9 +2,15 @@
 // ██  ▀  █▄  ▀██▄ ▀ ▄█ ██▄  ▄  ██▀▄
 // █  █ █  ▀▀  ▄█  █  █ ██▄▀ ██ ██ █
 // ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-// MSXbin 1.4.5 by Guillaume "Aoineko" Blanchard (2022) under CC BY-SA free license
-// Soure file: arkos\SpecialforVortexTracker25.akg
-const unsigned char g_AKG_SpecialforVortexTracker25[] = {
+// Data generated using MSXbin 1.5.1
+// by Guillaume "Aoineko" Blanchard under CC BY-SA free license
+// ─────────────────────────────────────────────────────────────────────────────
+// Generation parameters:
+//  - Source file: arkos\SpecialforVortexTracker25.akg
+// ─────────────────────────────────────────────────────────────────────────────
+
+const unsigned char g_AKG_SpecialforVortexTracker25[] =
+{
 	0x41, 0x54, 0x32, 0x30, 0x0E, 0xA0, 0x3C, 0xA0, 0x3C, 0xA0, 0xFA, 0xA0, 0x4B, 0xA1, 0x18, 0xA0, //      0
 	0x1F, 0xA0, 0x26, 0xA0, 0x2D, 0xA0, 0x34, 0xA0, 0x01, 0x0C, 0x00, 0x03, 0x80, 0x19, 0xA0, 0x01, //     16
 	0x0C, 0x00, 0x04, 0x80, 0x20, 0xA0, 0x01, 0x00, 0x03, 0x07, 0x80, 0x27, 0xA0, 0x01, 0x00, 0x04, //     32

@@ -25,7 +25,7 @@
 //-----------------------------------------------------------------------------
 // DEFINES
 
-const char* VERSION = "1.5.0";
+const char* VERSION = "1.5.1";
 
 // Data size enum
 enum DATA_SIZE

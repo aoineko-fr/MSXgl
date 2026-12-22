@@ -16,10 +16,38 @@
 // DEFINES
 //=============================================================================
 
+// Options
+#define MGC_MUSIC_PLAYER_NONE		0
+#define MGC_MUSIC_PLAYER_LVGM		1
+#define MGC_MUSIC_PLAYER_VGM		2
+#define MGC_MUSIC_PLAYER_AKG		3
+#define MGC_MUSIC_PLAYER_AGM		4
+#define MGC_MUSIC_PLAYER_AKY		5
+#define MGC_MUSIC_PLAYER_AKY_DARKY	6
+#define MGC_MUSIC_PLAYER_AKY_6CH	7
+#define MGC_MUSIC_PLAYER_AKY_9CH	8
+#define MGC_MUSIC_PLAYER_AKY_12CH	9
+#define MGC_MUSIC_PLAYER_NDP		10
+#define MGC_MUSIC_PLAYER_PT3		11
+#define MGC_MUSIC_PLAYER_TRILO		12
+#define MGC_MUSIC_PLAYER_WYZ		13
+#define MGC_MUSIC_PLAYER_WYZ2		14
+
+#define MGC_SFX_PLAYER_NONE			0 // No SFX support
+#define MGC_SFX_PLAYER_AYFX			1 // ayFX player
+#define MGC_SFX_PLAYER_SAME			2 // Same as music player
+
+// Configuration
 #define MGC_USE_TILE				TRUE
 #define MGC_USE_SPRITE				TRUE
 #define MGC_USE_EVENT				TRUE
+#define MGC_DATA_BANK				2
 #define MGC_TASK_MAX				10
+#define MGC_MUSIC_PLAYER			MGC_MUSIC_PLAYER_AKY_6CH
+#define MGC_SFX_PLAYER				MGC_SFX_PLAYER_SAME
+
+
+
 
 // MGC data compressors
 #define MGC_COMPRESS_NONE			0
@@ -72,7 +100,9 @@ typedef struct MGC_Header
 #define MGC_ASSET_TYPE_TEXT			0x0C // Plain text
 #define MGC_ASSET_TYPE_LOC			0x0D // Localized text
 
-#define MGC_ASSET_SIZE(x, y)		(((u16)(y) << 8) | (u16)(x))
+// MGC delta number format
+// #define MGC_DELTA(x)				((x) * 16)
+// #define MGC_ASSET_SIZE(x, y)		(((u16)(y) << 8) | (u16)(x))
 
 // MGC asset structure
 typedef struct MGC_Asset
@@ -129,74 +159,87 @@ enum MGC_EVENT
 };
 
 // 	MGC opcodes
-enum MGC_OP
-{
-	// SCREEN
-	MGC_OP_SCR_DISABLE		= 0x00, // -					Disable screen display       
-	MGC_OP_SCR_ENABLE		= 0x01, // -					Enable screen display        
-	MGC_OP_SCR_MODE			= 0x02, // mm					Set screen mode and flags
-	MGC_OP_SCR_CLEAR		= 0x03, // -					Clear screen                 
-	MGC_OP_SCR_COLOR		= 0x04, // cc					Set screen color
+// SCREEN
+#define MGC_OP_SCR_DISABLE			0x00 // -					Disable screen display
+#define MGC_OP_SCR_ENABLE			0x01 // -					Enable screen display
+#define MGC_OP_SCR_MODE				0x02 // mm					Set screen mode and flags
+#define MGC_OP_SCR_CLEAR			0x03 // -					Clear screen (VRAM set to 0)
+#define MGC_OP_SCR_COLOR			0x04 // cc					Set screen color
 
-	// TILES
-	MGC_OP_TILE_PATTERN		= 0x10, // aa ii				Load tile pattern from asset aa to Pattern Table at index ii
-	MGC_OP_TILE_PAT_BANK	= 0x11, // aa ii bb				Load tile pattern from asset aa to Pattern Table at index ii in banks bb
-	MGC_OP_TILE_COLOR		= 0x12, // aa ii				Load tile color from asset aa to Color Table at index ii
-	MGC_OP_TILE_COLOR_BANK	= 0x13, // aa ii bb				Load tile color from asset aa to Color Table at index ii in banks bb
-	MGC_OP_TILE_DRAW		= 0x14, // aa xx yy				Draw tile layout from asset aa at position (xx, yy)
-	MGC_OP_TILE_FILL		= 0x15, // xx yy ww hh tt		Fill tile tt from position (xx, yy) of size (ww, hh)
-	MGC_OP_TILE_SET			= 0x16, // xx yy tt				Put tile tt at position (xx, yy)
+// TILES
+#define MGC_OP_TILE_PATTERN			0x10 // aa ii				Load tile pattern from asset aa to Pattern Table at index ii
+#define MGC_OP_TILE_PAT_BANK		0x11 // aa ii bb			Load tile pattern from asset aa to Pattern Table at index ii in banks bb
+#define MGC_OP_TILE_COLOR			0x12 // aa ii				Load tile color from asset aa to Color Table at index ii
+#define MGC_OP_TILE_COLOR_BANK		0x13 // aa ii bb			Load tile color from asset aa to Color Table at index ii in banks bb
+#define MGC_OP_TILE_DRAW			0x14 // aa xx yy			Draw tile layout from asset aa at position (xx, yy)
+#define MGC_OP_TILE_SET				0x15 // xx yy ii			Put tile ii at position (xx, yy)
+#define MGC_OP_TILE_FILL			0x16 // xx yy ww hh ii		Fill tile ii from position (xx, yy) of size (ww, hh)
+#define MGC_OP_TILE_CLEAR			0x17 // ii					Fill the whole layout table with the given tile index
 
-	// SPRITES
-	MGC_OP_SPRITE_FLAG		= 0x20, // ff					Set sprite flags
-	MGC_OP_SPRITE_DISABLE	= 0x21, // -					Disable sprites
-	MGC_OP_SPRITE_ENABLE	= 0x22, // -					Enable sprites
-	MGC_OP_SPRITE_LOAD		= 0x23, // aa pp				Load sprite pattern from asset aa to Sprite Pattern Table at index ii
-	MGC_OP_SPRITE_SET		= 0x24, // ii xx yy pp cc		Set sprite SM1
-	MGC_OP_SPRITE_SET2		= 0x25, // ii xx yy pp cc		Set sprite SM2
-	MGC_OP_SPRITE_POS		= 0x26, // ii xx yy				Set sprite position
-	MGC_OP_SPRITE_PAT		= 0x27, // ii pp				Set sprite pattern
-	MGC_OP_SPRITE_COL		= 0x28, // ii cc				Set sprite color
-	MGC_OP_SPRITE_HIDE		= 0x29, // ii					Hide sprite
-	MGC_OP_SPRITE_HIDE_ALL	= 0x2A, // ii					Hide all sprites from the given index
+// SPRITES
+#define MGC_OP_SPRITE_FLAG			0x20 // ff					Set sprite flags
+#define MGC_OP_SPRITE_DISABLE		0x21 // -					Disable sprites
+#define MGC_OP_SPRITE_ENABLE		0x22 // -					Enable sprites
+#define MGC_OP_SPRITE_LOAD			0x23 // aa pp				Load sprite pattern from asset aa to Sprite Pattern Table at index ii
+#define MGC_OP_SPRITE_SET			0x24 // ii xx yy pp cc		Set sprite SM1
+#define MGC_OP_SPRITE_SET2			0x25 // ii xx yy pp cc		Set sprite SM2
+#define MGC_OP_SPRITE_POS			0x26 // ii xx yy			Set sprite position
+#define MGC_OP_SPRITE_PAT			0x27 // ii pp				Set sprite pattern
+#define MGC_OP_SPRITE_COL			0x28 // ii cc				Set sprite color
+#define MGC_OP_SPRITE_HIDE			0x29 // ii					Hide sprite
+#define MGC_OP_SPRITE_HIDE_ALL		0x2A // ii					Hide all sprites from the given index
+#define MGC_OP_SPRITE_MOVE			0x2E // tt ii xx yy
+#define MGC_OP_SPRITE_MOVE_GRP		0x2F // nn tt ii xx yy
 
-	MGC_OP_SPRITE_MOVE		= 0x2E, // tt ii xx yy			
-	MGC_OP_SPRITE_MOVE_GRP	= 0x2F, // nn tt ii xx yy
+// PRINT
+#define MGC_OP_PRINT_LOAD			0x30 // aa ii				Load a font (Size.L of asset gize the type of font; 0=tile, 1=bitmap, 2=vram)
+#define MGC_OP_PRINT_COLOR			0x31 // fb					Set text color [fg:4|bg:4]
+#define MGC_OP_PRINT_FRAME			0x32 // xx yy ww hh			Set text frame (disabled if xx == 0)
+#define MGC_OP_PRINT_CLEAR			0x33 // nn					Clear the text frame
+#define MGC_OP_PRINT_POS			0x34 // xx yy				Set text cursor position
+#define MGC_OP_PRINT_TEXT			0x35 // aa					Print text at the current cursor position
+#define MGC_OP_PRINT_LOC			0x36 // ii					Print localized text at the current cursor position
+#define MGC_OP_PRINT_TXT_SEQ		0x3E // aa tt				Print text character per character
+#define MGC_OP_PRINT_LOC_SEQ		0x3F // ii tt				Print localized text character per character
 
-	// PRINT
-	MGC_OP_PRINT_LOAD		= 0x30, // aa ii				Load a font (Size.L of asset gize the type of font; 0=tile, 1=bitmap, 2=vram)
-	MGC_OP_PRINT_COLOR		= 0x31, // fb					Set text color [fg:4|bg:4]
-	MGC_OP_PRINT_FRAME		= 0x32, // xx yy ww hh			Set text frame (disabled if xx == 0)
-	MGC_OP_PRINT_CLEAR		= 0x33, // nn					Clear the text frame
-	MGC_OP_PRINT_POS		= 0x34, // xx yy				Set text cursor position
-	MGC_OP_PRINT_TEXT		= 0x35, // aa					Print text at the current cursor position
-	MGC_OP_PRINT_LOC		= 0x36, // ii					Print localized text at the current cursor position
-	
-	MGC_OP_PRINT_SEQ		= 0x3F, // aa tt				Print text characte per character
+// BITMAP							4
 
-	// BITMAP
+// PALETTE							5
 
+// PAWN								6
 
-	// WAIT (4-bit)
-	MGC_OP_WAIT4			= 0xE0, // -					Wait n+1 cycles (1~16)
+// AUDIO							8
+#define MGC_OP_MUSIC_PLAY			0x80 // aa					Play the given music
+#define MGC_OP_MUSIC_STOP			0x81 // -					Stop current music
+#define MGC_OP_SFX_INIT				0x84 // aa					Initialize SFX bank
+#define MGC_OP_SFX_PLAY				0x85 // ii					Play the given SFX
+#define MGC_OP_SFX_STOP				0x86 // -					Stop current SFX
+#define MGC_OP_AUDIO_FADE_IN		0x8E // tt					Fade in sound
+#define MGC_OP_AUDIO_FADE_OUT		0x8F // tt					Fade out sound
 
-	// SYSTEM
-	MGC_OP_WAIT8			= 0xF0, // nn					Wait nn+1 frames (1~256)
-	MGC_OP_WAIT16			= 0xF1, // nnnn					Wait nnnn+1 frames (1~65536)
-	MGC_OP_WAIT_TASK		= 0xF2, // -					Wait for tasks completion
-	MGC_OP_WAIT_EVENT		= 0xF3, // ee					Wait for a given event
-	MGC_OP_EVENT			= 0xF8, // ee					Trigger an event
-	MGC_OP_LABEL			= 0xFA,					
-	MGC_OP_GATE				= 0xFB,
-	MGC_OP_SEG_END			= 0xFE, // -					End of segment
-	MGC_OP_END				= 0xFF, // -					End of cinamtic
-};
+// WAIT (4-bit)
+#define MGC_OP_WAIT4				0xE0 // -					Wait n+1 cycles (1~16)
+
+// SYSTEM
+#define MGC_OP_WAIT8				0xF0 // nn					Wait nn+1 frames (1~256)
+#define MGC_OP_WAIT16				0xF1 // nnnn				Wait nnnn+1 frames (1~65536)
+#define MGC_OP_WAIT_TASK			0xF2 // -					Wait for tasks completion
+#define MGC_OP_WAIT_EVENT			0xF3 // ee					Wait for a given event
+#define MGC_OP_F4					0xF4
+#define MGC_OP_F5					0xF5
+#define MGC_OP_F6					0xF6
+#define MGC_OP_F7					0xF7
+#define MGC_OP_EVENT				0xF8 // ee					Trigger an event
+#define MGC_OP_CALL					0xF9 // aaaa				Call a sub-routine
+#define MGC_OP_START				0xFA // aaaa				Start parallel task
+#define MGC_OP_RETURN				0xFB // -					Return from a sub-routine 
+#define MGC_OP_FC					0xFC
+#define MGC_OP_FD					0xFD
+#define MGC_OP_SEG_END				0xFE // -					End of segment
+#define MGC_OP_END					0xFF // -					End of cinamtic
 
 // MGC file structure
 #define MGC_DATA(name, nun)			const struct MGC_CineData { MGC_Header Header; const MGC_Asset Assets[nun]; const u8 Data[]; } name
-
-// MGC delta number format
-#define MGC_DELTA(x)				((x) * 16)
 
 // 
 #define MGC_WAIT_4B(x)				(MGC_OP_WAIT4 + ((x) & 0x0F))
@@ -217,9 +260,14 @@ typedef const void* (*MGC_DataCB)(u8); // Request an asset address
 extern u16 g_MGC_Wait;
 extern const MGC_Header* g_MGC_Header;
 extern const MGC_Asset* g_MGC_Assets;
-extern const u8* g_MGC_Data;
+extern const u8* g_MGC_Pointer;
+extern const u8* g_MGC_Return;
 extern MGC_EventCB g_MGC_EventCB;
 extern MGC_Task g_MGC_Task[MGC_TASK_MAX];
+
+#if (MGC_MUSIC_PLAYER != MGC_MUSIC_PLAYER_NONE)
+extern u8 g_MGC_MusicSeg;
+#endif
 
 //=============================================================================
 // FUNCTIONS
@@ -249,9 +297,21 @@ void MGC_Update();
 
 //-----------------------------------------------------------------------------
 // Handle v-blank interruption
-inline void MGC_InterruptHandler() {}
+void MGC_InterruptHandler();
 
 // Group: Asset
+
+//-----------------------------------------------------------------------------
+// Get asset flag
+inline u8 MGC_GetAssetFlag(u8 asset) { return g_MGC_Assets[asset].Flags; }
+
+//-----------------------------------------------------------------------------
+// Is asset compressed?
+inline bool MGC_IsAssetCompressed(u8 asset) { return g_MGC_Assets[asset].Flags & MGC_ASSET_COMPRESS; }
+
+//-----------------------------------------------------------------------------
+// Get asset segment
+inline u8 MGC_GetAssetSegment(u8 asset) { return g_MGC_Assets[asset].Segment; }
 
 //-----------------------------------------------------------------------------
 // Get asset address according to its localisation flag
@@ -261,6 +321,3 @@ const void* MGC_GetAssetAddress(u8 asset);
 // Get asset size
 inline u16 MGC_GetAssetSize(u8 asset) { return g_MGC_Assets[asset].Size; }
 
-//-----------------------------------------------------------------------------
-// Is asset compressed?
-inline bool MGC_IsAssetCompressed(u8 asset) { return g_MGC_Assets[asset].Flags & MGC_ASSET_COMPRESS; }

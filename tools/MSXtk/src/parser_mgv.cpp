@@ -438,6 +438,8 @@ public:
 					Emit(part, data);
 					cmd.Offset += part.Count;
 					cmd.Count -= part.Count;
+					if (cmd.Count == 0) // A shorter header made the whole copy fit
+						return;
 					cmd.Type = Model.BestCopy(cmd.Count);
 				}
 			}
@@ -614,6 +616,30 @@ bool BuildMGVPalette(ExportParameters* param, const std::vector<std::string>& fi
 }
 
 //-----------------------------------------------------------------------------
+// Image field of the header (screen mode, width and bits per pixel) from the conversion parameters (0: unsupported format)
+u8 GetMGVImageFormat(const ExportParameters& param)
+{
+	u8 format;
+	switch (param.bpc)
+	{
+	case 1: format = MGV_SCR_BPP_1; break;
+	case 2: format = MGV_SCR_BPP_2; break;
+	case 4: format = MGV_SCR_BPP_4; break;
+	case 8: format = MGV_SCR_BPP_8; break;
+	default: return 0;
+	}
+	if ((param.colorMode == COLORMODE_YJK) || (param.colorMode == COLORMODE_YUV))
+		format |= MGV_SCR_MODE_YJK;
+	else if ((param.colorMode == COLORMODE_YJKP) || (param.colorMode == COLORMODE_YUVP))
+		format |= MGV_SCR_MODE_YAE;
+	else
+		format |= MGV_SCR_MODE_BITMAP;
+	if (param.sizeX > 256)
+		format |= MGV_SCR_WIDTH_512;
+	return format;
+}
+
+//-----------------------------------------------------------------------------
 // Convert multiple images into MGV video data
 bool ExportMGV(ExportParameters* param, ExporterImg* exp)
 {
@@ -684,6 +710,26 @@ bool ExportMGV(ExportParameters* param, ExporterImg* exp)
 		if (!ExportBitmap(&imgParam, &curImg))
 			return false;
 		images.push_back(curImg.GetData());
+
+		// The first conversion gives the video size (-size or whole image)
+		if (images.size() == 1)
+		{
+			if (GetMGVImageFormat(imgParam) == 0)
+			{
+				printf("Error: MGV supports 1, 2, 4 or 8 bits per pixel (current is %i)! Use -bpc option.\n", imgParam.bpc);
+				return false;
+			}
+			if ((imgParam.sizeX != 256) && (imgParam.sizeX != 512))
+			{
+				printf("Error: MGV video width must be the screen width, 256 or 512 pixels (current is %i)! Use -size option.\n", imgParam.sizeX);
+				return false;
+			}
+			if (imgParam.sizeY > 212)
+			{
+				printf("Error: MGV video height must be 212 lines or less (current is %i)! Use -size option.\n", imgParam.sizeY);
+				return false;
+			}
+		}
 	}
 
 	//.........................................................................
@@ -715,14 +761,14 @@ bool ExportMGV(ExportParameters* param, ExporterImg* exp)
 		head.Flag |= MGV_SEGMENT_16K;
 	if (cfg.isDoubleBuffer)
 		head.Flag |= MGV_DOUBLE_BUFFER;
-	head.Image = MGV_SCR_MODE_BITMAP | MGV_SCR_WIDTH_256 | MGV_SCR_BPP_4;
+	head.Image = GetMGVImageFormat(imgParam);
 	head.Replay = cfg.frameSkip & MGV_FRAME_SKIP_MASK;
 	if (cfg.isLooping)
 		head.Replay |= MGV_LOOP;
 	if (cfg.freq == 60)
 		head.Replay |= MGV_FREQ_60HZ;
-	head.Width = (u8)((head.Image & MGV_SCR_WIDTH_512) ? cfg.width / 2 - 1 : cfg.width - 1);
-	head.Height = (u8)cfg.height;
+	head.Width = (u8)((head.Image & MGV_SCR_WIDTH_512) ? imgParam.sizeX / 2 : imgParam.sizeX); // 0 means 256
+	head.Height = (u8)imgParam.sizeY;
 
 	u32 headerSize = 0;
 	switch (cfg.headerMode)

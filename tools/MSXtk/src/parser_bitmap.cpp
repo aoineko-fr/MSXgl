@@ -466,11 +466,8 @@ void EncodeYJK(const u32* pixels, ExportParameters* param, u32 transRGB, u8* out
 				bestErr = total;
 				bestJ = j;
 				bestK = k;
-				for (i32 p = 0; p < 4; p++)
-				{
-					bestY[p] = y[p];
-					bestPal[p] = usePal[p];
-				}
+				memcpy(bestY, y, sizeof(bestY));
+				memcpy(bestPal, usePal, sizeof(bestPal));
 			}
 		}
 	}
@@ -501,6 +498,68 @@ void RoundCropX(i32& minX, i32& maxX, const ExportParameters* param)
 }
 
 //-----------------------------------------------------------------------------
+// Pack the lines of an image into parts of at most param->split bytes, each one in its own table (to be placed in different segments)
+// The lines count of each part is searched by bisection, starting from a 50% compression ratio guess
+bool ExportSplit(ExportParameters* param, ExporterImg* exp, const std::vector<u8>& data, u32 lineBytes, u32& partNum)
+{
+	if (data.empty()) // Skipped empty image
+		return true;
+	MSX::Packer* packer = MSX::GetPacker(param->comp);
+	u32 lines = (u32)data.size() / lineBytes;
+	for (u32 first = 0; first < lines; )
+	{
+		u32 remain = lines - first;
+		u32 lo = 0, hi = remain + 1; // 'lo' lines fit in a part, 'hi' lines don't
+		u32 n = std::min(remain, std::max<u32>(1, param->split * 2 / lineBytes));
+		std::vector<u8> part, packed, best;
+		while (true)
+		{
+			part.assign(data.begin() + first * lineBytes, data.begin() + (first + n) * lineBytes);
+			if (!packer->Pack(part, packed))
+			{
+				printf("Error: %s compression failed!\n", packer->GetDesc());
+				exp->SetError();
+				return false;
+			}
+			if (packed.size() <= param->split)
+			{
+				lo = n;
+				best.swap(packed);
+			}
+			else
+				hi = n;
+			if ((lo == remain) || (hi - lo <= 1))
+				break;
+			n = (lo + hi) / 2;
+		}
+		if (lo == 0)
+		{
+			printf("Error: A single line (%u bytes) doesn't fit in %u bytes once packed!\n", lineBytes, param->split);
+			exp->SetError();
+			return false;
+		}
+
+		// Check that the engine unpacker gives back the lines
+		part.assign(data.begin() + first * lineBytes, data.begin() + (first + lo) * lineBytes);
+		std::vector<u8> check;
+		if (!packer->Unpack(best, check) || (check != part))
+		{
+			printf("Error: %s compression failed!\n", packer->GetDesc());
+			exp->SetError();
+			return false;
+		}
+
+		exp->WriteTableBegin(TABLE_U8, MSX::Format("%s_%u", param->tabName.c_str(), partNum), MSX::Format("Part %u: lines %u-%u (unpacked offset 0x%04X)", partNum, first, first + lo - 1, first * lineBytes));
+		exp->WriteCommentLine(MSX::Format("%s: %u -> %u bytes (unpack with %s)", GetCompressorName(param->comp, true), (u32)part.size(), (u32)best.size(), packer->GetUnpacker()));
+		ExportTable(param, exp, best, 16);
+		exp->WriteTableEnd();
+		first += lo;
+		partNum++;
+	}
+	return true;
+}
+
+//-----------------------------------------------------------------------------
 // Export bitmap image
 bool ExportBitmap(ExportParameters * param, ExporterImg * exp)
 {
@@ -514,6 +573,9 @@ bool ExportBitmap(ExportParameters * param, ExporterImg * exp)
 	u32 transRGB = 0x00FFFFFF & (bReduceColor ? ColorRGB(param->transColor, param) : param->transColor);
 	u32 blackRGB = 0x00FFFFFF & (bReduceColor ? ColorRGB(0, param) : 0); // Black after color reduction (used by 1-bit mode without transparency)
 	const u32 NO_ENTRY = 0xFFFFFFFF; // Skipped empty image (written as MSXi_NO_ENTRY in the index)
+	bool bPack = MSX::IsGenericCompressor(param->comp); // Generic compressor: each image is packed separately
+	bool bSplit = bPack && (param->split > 0); // Each image is cut into packed parts, each one in its own table
+	u32 partNum = 0;
 	std::vector<u32> sprtAddr;
 
 	dib32 = GetPreparedImage(param->inFile.c_str(), param); // open and load the file using the default load option
@@ -653,7 +715,7 @@ bool ExportBitmap(ExportParameters * param, ExporterImg * exp)
 		exp->Write2WordsLine((u16)param->numX, (u16)param->numY, "Sprite count (X Y)");
 		exp->Write1ByteLine((u8)param->bpc, "Bits per color");
 		static_assert((MSX::COMPRESS_Crop_Mask | MSX::COMPRESS_RLE_Mask) <= 0xFF, "MSXi compressor ID must fit in 8 bits");
-		exp->Write1ByteLine((u8)param->comp, "Compressor"); // Only MSXi compressors are allowed in bitmap mode
+		exp->Write1ByteLine((u8)(bPack ? MSX::COMPRESS_None : param->comp), bPack ? MSX::Format("Compressor (none in MSXi format: each image is packed with %s)", GetCompressorName(param->comp, true)) : "Compressor"); // Generic compressors are not MSXi compressors
 		exp->Write1ByteLine(param->bSkipEmpty ? 1 : 0, "Skip empty");
 
 		exp->WriteTableEnd("");
@@ -663,7 +725,8 @@ bool ExportBitmap(ExportParameters * param, ExporterImg * exp)
 	// Sprite table
 
 	sprtAddr.resize(param->numX * param->numY);
-	exp->WriteTableBegin(TABLE_U8, param->tabName, "Data table");
+	if (!bSplit)
+		exp->WriteTableBegin(TABLE_U8, param->tabName, "Data table");
 
 	// Font header
 	if (param->bAddFont)
@@ -725,7 +788,17 @@ bool ExportBitmap(ExportParameters * param, ExporterImg * exp)
 			sprtAddr[nx + (ny * param->numX)] = exp->GetTotalBytes();
 
 			// Print sprite header
-			exp->WriteSpriteHeader(nx + (ny * param->numX));
+			if (!bSplit)
+				exp->WriteSpriteHeader(nx + (ny * param->numX));
+
+			// Generic compressor: the image data is written in a temporary table, then packed
+			ExporterImg blockExp(MSX::EXPORT_None, param);
+			ExporterImg* out = exp;
+			if (bPack)
+			{
+				blockExp.WriteTableBegin(TABLE_U8, param->tabName);
+				out = &blockExp;
+			}
 
 			//-----------------------------------------------------------------
 			//
@@ -790,16 +863,16 @@ bool ExportBitmap(ExportParameters * param, ExporterImg * exp)
 				// Write hash table
 				for (u32 k = 0; k < hashTable.size(); k++)
 				{
-					exp->WriteLineBegin();
+					out->WriteLineBegin();
 					if (param->comp == MSX::COMPRESS_RLE0) // Transparency color Run-length encoding
 					{
 						if (hashTable[k].color == transRGB)
 						{
-							exp->Write1ByteData(0x80 + (u8)hashTable[k].length);
+							out->Write1ByteData(0x80 + (u8)hashTable[k].length);
 						}
 						else
 						{
-							exp->Write1ByteData((u8)hashTable[k].length);
+							out->Write1ByteData((u8)hashTable[k].length);
 							if (param->bpc == 4) // 4-bit index color palette
 							{
 								u8 byte = 0;
@@ -813,7 +886,7 @@ bool ExportBitmap(ExportParameters * param, ExporterImg * exp)
 										byte |= (c4 << 4); // First pixel use higher bits
 									if ((l & 0x1) || (l == hashTable[k].data.size() - 1))
 									{
-										exp->Write1ByteData(byte);
+										out->Write1ByteData(byte);
 										byte = 0;
 									}
 								}
@@ -821,15 +894,15 @@ bool ExportBitmap(ExportParameters * param, ExporterImg * exp)
 							else if (param->bpc == 8) // 8-bit GBR color or 6-bit index color palette
 							{
 								for (u32 l = 0; l < hashTable[k].data.size(); l++)
-									exp->Write1ByteData(GetPixel8(hashTable[k].data[l], param, transRGB));
+									out->Write1ByteData(GetPixel8(hashTable[k].data[l], param, transRGB));
 							}
 							else if (param->bpc == 16) // 16-bit GBR color
 							{
 								for (u32 l = 0; l < hashTable[k].data.size(); l++)
 								{
 									c16 = GetGBR16(hashTable[k].data[l], param->bUseTrans, transRGB);
-									exp->Write1ByteData(c16 & 0x00FF);
-									exp->Write1ByteData(c16 >> 8);
+									out->Write1ByteData(c16 & 0x00FF);
+									out->Write1ByteData(c16 >> 8);
 								}
 							}
 							
@@ -842,25 +915,25 @@ bool ExportBitmap(ExportParameters * param, ExporterImg * exp)
 							u32 rgb = hashTable[k].color;
 							c4 = GetPaletteIndex(rgb, param, transRGB);
 							u8 byte = ((0x0F & hashTable[k].length) << 4) + c4;
-							exp->Write1ByteData(byte);
+							out->Write1ByteData(byte);
 						}
 					}
 					else if (param->comp == MSX::COMPRESS_RLE8) // Full color 8-bit Run-length encoding
 					{
 						if (param->bpc == 4) // 4-bit index color palette
 						{
-							exp->Write1ByteData((u8)hashTable[k].length);
+							out->Write1ByteData((u8)hashTable[k].length);
 							u32 rgb = hashTable[k].color;
 							c4 = GetPaletteIndex(rgb, param, transRGB);
-							exp->Write1ByteData(c4);
+							out->Write1ByteData(c4);
 						}
 						else if (param->bpc == 8) // 8-bit GBR color or 6-bit index color palette
 						{
-							exp->Write1ByteData((u8)hashTable[k].length);
-							exp->Write1ByteData(GetPixel8(hashTable[k].color, param, transRGB));
+							out->Write1ByteData((u8)hashTable[k].length);
+							out->Write1ByteData(GetPixel8(hashTable[k].color, param, transRGB));
 						}
 					}
-					exp->WriteLineEnd();
+					out->WriteLineEnd();
 				}
 			}
 			//-----------------------------------------------------------------
@@ -932,13 +1005,13 @@ bool ExportBitmap(ExportParameters * param, ExporterImg * exp)
 							maxX &= 0x0F;	// Clamp to 4-bit (0-15)
 							minY &= 0x0F;	// Clamp to 4-bit (0-15)
 							maxY &= 0x0F;	// Clamp to 4-bit (0-15)
-							exp->Write2BytesLine(u8((minX << 4) + maxX), u8(((minY) << 4) + maxY), "[minX:4|maxX:4] [minY:4|maxY:4]");
+							out->Write2BytesLine(u8((minX << 4) + maxX), u8(((minY) << 4) + maxY), "[minX:4|maxX:4] [minY:4|maxY:4]");
 						}
 						else if (param->comp == MSX::COMPRESS_CropLine16)
 						{
 							minY &= 0x0F;	// Clamp to 4-bit (0-15)
 							maxY &= 0x0F;	// Clamp to 4-bit (0-15)
-							exp->Write1ByteLine(u8((minY << 4) + maxY), "[minY:4|maxY:4]");
+							out->Write1ByteLine(u8((minY << 4) + maxY), "[minY:4|maxY:4]");
 						}
 						else if (param->comp == MSX::COMPRESS_Crop32)
 						{
@@ -946,21 +1019,21 @@ bool ExportBitmap(ExportParameters * param, ExporterImg * exp)
 							maxX &= 0x1F;	// Clamp to 5-bit (0-31)
 							minY &= 0x07;	// Clamp to 3-bit (0-7)
 							maxY &= 0x1F;	// Clamp to 5-bit (0-31)
-							exp->Write2BytesLine(u8((minX << 5) + maxX), u8(((minY) << 5) + maxY), "[minX:3|maxX:5] [minY:3|maxY:5]");
+							out->Write2BytesLine(u8((minX << 5) + maxX), u8(((minY) << 5) + maxY), "[minX:3|maxX:5] [minY:3|maxY:5]");
 						}
 						else if (param->comp == MSX::COMPRESS_CropLine32)
 						{
 							minY &= 0x07;	// Clamp to 3-bit (0-7)
 							maxY &= 0x1F;	// Clamp to 5-bit (0-31)
-							exp->Write1ByteLine(u8(((minY) << 5) + maxY), "[minY:3|maxY:5]");
+							out->Write1ByteLine(u8(((minY) << 5) + maxY), "[minY:3|maxY:5]");
 						}
 						else if (param->comp == MSX::COMPRESS_Crop256)
 						{
-							exp->Write4BytesLine(u8(minX), u8(maxX), u8(minY), u8(maxY), "[minX] [maxX] [minY] [maxY]");
+							out->Write4BytesLine(u8(minX), u8(maxX), u8(minY), u8(maxY), "[minX] [maxX] [minY] [maxY]");
 						}
 						else if (param->comp == MSX::COMPRESS_CropLine256)
 						{
-							exp->Write2BytesLine(u8(minY), u8(maxY), "[minY] [maxY]");
+							out->Write2BytesLine(u8(minY), u8(maxY), "[minY] [maxY]");
 						}
 					}
 				}
@@ -986,6 +1059,8 @@ bool ExportBitmap(ExportParameters * param, ExporterImg * exp)
 										maxX = i;
 								}
 							}
+							if (minX > maxX) // Fully transparent line: the format can't encode an empty range, use the smallest one (first pixels)
+								minX = maxX = 0;
 							RoundCropX(minX, maxX, param);
 
 							// Add row range info
@@ -993,22 +1068,22 @@ bool ExportBitmap(ExportParameters * param, ExporterImg * exp)
 							{
 								minX &= 0x0F;	// Clamp to 4-bit (0-15)
 								maxX &= 0x0F;	// Clamp to 4-bit (0-15)
-								exp->Write1ByteLine(u8((minX << 4) + maxX), "[minX:4|maxX:4]");
+								out->Write1ByteLine(u8((minX << 4) + maxX), "[minX:4|maxX:4]");
 							}
 							else if (param->comp == MSX::COMPRESS_CropLine32)
 							{
 								minX &= 0x07;	// Clamp to 3-bit (0-7)
 								maxX &= 0x1F;	// Clamp to 5-bit (0-31)
-								exp->Write1ByteLine(u8(((minX) << 5) + maxX), "[minX:3|maxX:5]");
+								out->Write1ByteLine(u8(((minX) << 5) + maxX), "[minX:3|maxX:5]");
 							}
 							else if (param->comp == MSX::COMPRESS_CropLine256)
 							{
-								exp->Write2BytesLine(u8(minX), u8(maxX), "[minX] [maxX]");
+								out->Write2BytesLine(u8(minX), u8(maxX), "[minX] [maxX]");
 							}
 						}
 
 						// Add sprinte data
-						exp->WriteLineBegin();
+						out->WriteLineBegin();
 						byte = 0;
 						//-----------------------------------------------------------------
 						if (IsYJKColorMode(param->colorMode)) // YJK/YUV data (4 pixels per group)
@@ -1021,9 +1096,9 @@ bool ExportBitmap(ExportParameters * param, ExporterImg * exp)
 								u8 data[4];
 								EncodeYJK(rgb, param, transRGB, data);
 								for (i32 p = 0; p < 4; p++)
-									exp->Write1ByteData(data[p]);
+									out->Write1ByteData(data[p]);
 							}
-							exp->WriteLineEnd();
+							out->WriteLineEnd();
 							continue;
 						}
 						for (i = 0; i < param->sizeX; i++)
@@ -1036,13 +1111,13 @@ bool ExportBitmap(ExportParameters * param, ExporterImg * exp)
 								{
 									// convert to 16-bit GRB
 									c16 = GetGBR16(rgb, param->bUseTrans, transRGB);
-									exp->Write1ByteData(c16 & 0x00FF);
-									exp->Write1ByteData(c16 >> 8);
+									out->Write1ByteData(c16 & 0x00FF);
+									out->Write1ByteData(c16 >> 8);
 								}
 								//-----------------------------------------------------------------
 								else if (param->bpc == 8) // 8-bit GBR color or 6-bit index color palette
 								{
-									exp->Write1ByteData(GetPixel8(rgb, param, transRGB));
+									out->Write1ByteData(GetPixel8(rgb, param, transRGB));
 								}
 								//-----------------------------------------------------------------
 								else if (param->bpc == 4) // 4-bit index color palette
@@ -1056,7 +1131,7 @@ bool ExportBitmap(ExportParameters * param, ExporterImg * exp)
 										byte |= c4; // Second pixel use lower bits
 									if (((i & 0x1) == 1) || (i == maxX))
 									{
-										exp->Write1ByteData(byte);
+										out->Write1ByteData(byte);
 										byte = 0;
 									}
 								}
@@ -1077,7 +1152,7 @@ bool ExportBitmap(ExportParameters * param, ExporterImg * exp)
 
 									if (((i & 0x3) == 3) || (i == maxX))
 									{
-										exp->Write1ByteData(byte);
+										out->Write1ByteData(byte);
 										byte = 0;
 									}
 								}
@@ -1097,20 +1172,32 @@ bool ExportBitmap(ExportParameters * param, ExporterImg * exp)
 									}
 									if ((bit == 0x7) || (i == maxX))
 									{
-										exp->Write8BitsData(byte);
+										out->Write8BitsData(byte);
 										byte = 0;
 									}
 								}
 							}
 						}
-						exp->WriteLineEnd();
+						out->WriteLineEnd();
 					}
 				}
 			}
+
+			if (bPack)
+			{
+				blockExp.WriteTableEnd();
+				if (bSplit)
+					ExportSplit(param, exp, blockExp.GetData(), (u32)blockExp.GetData().size() / param->sizeY, partNum);
+				else
+					ExportCompressed(param, exp, blockExp.GetData());
+			}
 		}
 	}
-	strData = MSX::Format("Total size : %i bytes", exp->GetTotalBytes());
-	exp->WriteTableEnd(strData);
+	if (!bSplit)
+	{
+		strData = MSX::Format("Total size : %i bytes", exp->GetTotalBytes());
+		exp->WriteTableEnd(strData);
+	}
 
 	//-------------------------------------------------------------------------
 	// INDEX TABLE

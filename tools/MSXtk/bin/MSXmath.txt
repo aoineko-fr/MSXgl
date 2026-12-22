@@ -1,4 +1,4 @@
-MSXmath 1.9.0 - Mathematics table generator
+MSXmath 1.9.1 - Mathematics table generator
 Usage: MSXmath [options] [tables]
 
 Options:

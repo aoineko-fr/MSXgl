@@ -2,16 +2,22 @@
 // ██  ▀  █▄  ▀██▄ ▀ ▄█ ▀▀██ ▄  ██▀▄
 // █  █ █  ▀▀  ▄█  █  █ ██▄▄ ██ ██▀
 // ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀         ▀▀
-// MSXzip 1.5.0 by Guillaume 'Aoineko' Blanchard (2022) under CC-BY-SA free license
-// Source file: vgm\ma_proyakyu_10.vgm (14175 bytes)
-// Compressor: lVGM
+// Data generated using MSXzip 1.6.1
+// by Guillaume "Aoineko" Blanchard under CC BY-SA free license
+// ─────────────────────────────────────────────────────────────────────────────
+// Generation parameters:
+//  - Source file: vgm\ma_proyakyu_10.vgm (14175 bytes)
+//  - Compressor: lVGM
+// ─────────────────────────────────────────────────────────────────────────────
 // VGM version: 1.51 (chips:OPL1)
-const unsigned char g_lVGM_ma_proyakyu_10[] = {
-// ---- Header ----
+
+const unsigned char g_lVGM_ma_proyakyu_10[] =
+{
+	// ---- Header ----
 	0x6C, 0x56, 0x47, 0x4D, // Ident "lVGM"
 	0x04, // Options (freq:60Hz loop:0 dev:1)
 	0x04, // Devices (chips:OPL1)
-// ---- Data ----
+	// ---- Data ----
 	0xF2, // ---- Start OPL1 section
 	0xD0, 0xA6, 0x80, 0x60, 0x13, // Dn rr vv[] => R#rr~
 	0xD0, 0xB6, 0x00, 0x00, 0x10, // Dn rr vv[] => R#rr~

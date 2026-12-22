@@ -2,9 +2,15 @@
 // ██  ▀  █▄  ▀██▄ ▀ ▄█ ██▄  ▄  ██▀▄
 // █  █ █  ▀▀  ▄█  █  █ ██▄▀ ██ ██ █
 // ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-// MSXbin 1.4.5 by Guillaume "Aoineko" Blanchard (2022) under CC BY-SA free license
-// Soure file: arkos\HocusPocus.akm
-const unsigned char g_AKM_HocusPocus[] = {
+// Data generated using MSXbin 1.5.1
+// by Guillaume "Aoineko" Blanchard under CC BY-SA free license
+// ─────────────────────────────────────────────────────────────────────────────
+// Generation parameters:
+//  - Source file: arkos\HocusPocus.akm
+// ─────────────────────────────────────────────────────────────────────────────
+
+const unsigned char g_AKM_HocusPocus[] =
+{
 	0x08, 0xA0, 0x3F, 0xA4, 0x78, 0xA4, 0x8D, 0xA4, 0x50, 0xA0, 0x55, 0xA0, 0x5A, 0xA0, 0x8A, 0xA0, //      0
 	0x9A, 0xA0, 0xA0, 0xA0, 0xA8, 0xA0, 0xD9, 0xA0, 0x51, 0xA1, 0x84, 0xA1, 0x9E, 0xA1, 0xEB, 0xA1, //     16
 	0x1C, 0xA2, 0x22, 0xA2, 0x2A, 0xA2, 0xC9, 0xA2, 0xD2, 0xA2, 0xDE, 0xA2, 0xEA, 0xA2, 0xFA, 0xA2, //     32

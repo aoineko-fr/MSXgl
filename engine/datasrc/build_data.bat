@@ -80,18 +80,18 @@ if %BuildFont%==1 (
 	%MSXimg% font\font_mgl_std2.png     -out ..\content\font\font_mgl_std2.h        -nodate -pos 0 16 -size 8 8  -gap 0 0 -num 16 6  -trans 0x000000 -bpc 1 -name g_Font_MGL_Std2     -copy msxgl.txt -skip  -font 6 8 ! ~
 	%MSXimg% font\font_mgl_std3.png     -out ..\content\font\font_mgl_std3.h        -nodate -pos 0 16 -size 8 7  -gap 0 1 -num 16 6  -trans 0x000000 -bpc 1 -name g_Font_MGL_Std3     -copy msxgl.txt -skip  -font 6 8 ! }
 	%MSXimg% font\font_mgl_symbol1.png  -out ..\content\font\font_mgl_symbol1.h     -nodate -pos 0 0  -size 8 8  -gap 0 0 -num 16 14 -trans 0x000000 -bpc 1 -name g_Font_MGL_Symbol1  -copy msxgl.txt        -font 8 8 0x00 0xE0
-	%MSXimg% font\font_mgl_sys1.png     -out ..\content\font\font_mgl_sys1.h        -nodate -pos 0 16 -size 8 8  -gap 0 0 -num 16 4  -trans 0x000000 -bpc 1 -name g_Font_MGL_Sys1     -copy msxgl.txt -skip  -font 8 8 ! _0
+	%MSXimg% font\font_mgl_sys1.png     -out ..\content\font\font_mgl_sys1.h        -nodate -pos 0 16 -size 8 8  -gap 0 0 -num 16 4  -trans 0x000000 -bpc 1 -name g_Font_MGL_Sys1     -copy msxgl.txt -skip  -font 8 8 ! _
 	%MSXimg% font\font_mgl_sample6.png  -out ..\content\font\font_mgl_sample6.h     -nodate -pos 0 0  -size 8 8  -gap 0 0 -num 16 12 -trans 0x000000 -bpc 1 -name g_Font_MGL_Sample6  -copy msxgl.txt        -font 6 8 0x00 0xBF
 	%MSXimg% font\font_mgl_sample8.png  -out ..\content\font\font_mgl_sample8.h     -nodate -pos 0 0  -size 8 8  -gap 0 0 -num 16 12 -trans 0x000000 -bpc 1 -name g_Font_MGL_Sample8  -copy msxgl.txt        -font 8 8 0x00 0xBF
 	%MSXimg% font\font_mgl_kana8.png    -out ..\content\font\font_mgl_kana8.h       -nodate -pos 0 0  -size 8 8  -gap 0 0 -num 16 16 -trans 0x000000 -bpc 1 -name g_Font_MGL_Kana8    -copy msxgl.txt        -font 8 8 0x00 0xFD
 	%MSXimg% font\font_mgl_makoto.png   -out ..\content\font\font_mgl_makoto.h      -nodate -pos 0 0  -size 8 8  -gap 0 0 -num 16 16 -trans 0x000000 -bpc 1 -name g_Font_MGL_Makoto   -copy msxgl.txt        -font 8 8 0x00 0xFD
 
 	REM -------- NOT JAM FONTS --------
-	%MSXimg% font\Font_NotJam_MonoClean8.png       -out ..\content\font\font_notjam_clean8.h       -nodate -pos 0 0  -size 8 8 -gap 0 0 -num 16 6 -trans 0x000000 -bpc 1 -name g_Font_NotJam_Clean8       -copy notjam.txt -skip -font 8 8 ! ~
-	%MSXimg% font\Font_NotJam_MonoCrooked8.png     -out ..\content\font\font_notjam_crooked8.h     -nodate -pos 0 16 -size 8 8 -gap 0 0 -num 16 6 -trans 0x000000 -bpc 1 -name g_Font_NotJam_Crooked8     -copy notjam.txt -skip -font 8 8 ! ~
-	%MSXimg% font\Font_NotJam_MonoManuscript8.png  -out ..\content\font\font_notjam_manuscript8.h  -nodate -pos 0 0  -size 8 8 -gap 0 0 -num 16 6 -trans 0x000000 -bpc 1 -name g_Font_NotJam_Manuscript8  -copy notjam.txt -skip -font 8 8 ! ~
-	%MSXimg% font\Font_NotJam_MonoOldPeculiar8.png -out ..\content\font\font_notjam_oldpeculiar8.h -nodate -pos 0 0  -size 8 8 -gap 0 0 -num 16 6 -trans 0x000000 -bpc 1 -name g_Font_NotJam_OldPeculiar8 -copy notjam.txt -skip -font 8 8 ! ~
-	%MSXimg% font\Font_NotJam_MonoProphet8.png     -out ..\content\font\font_notjam_prophet8.h     -nodate -pos 0 0  -size 8 8 -gap 0 0 -num 16 6 -trans 0x000000 -bpc 1 -name g_Font_NotJam_Prophet8     -copy notjam.txt -skip -font 8 8 ! ~
+	%MSXimg% font\Font_NotJam_MonoClean8.png       -out ..\content\font\font_notjam_clean8.h       -nodate -pos 0 0  -size 8 8 -gap 0 0 -num 16 6 -trans 0x000000 -bpc 1 -name g_Font_NotJam_Clean8       -copy font\notjam.txt -skip -font 8 8 ! ~
+	%MSXimg% font\Font_NotJam_MonoCrooked8.png     -out ..\content\font\font_notjam_crooked8.h     -nodate -pos 0 16 -size 8 8 -gap 0 0 -num 16 6 -trans 0x000000 -bpc 1 -name g_Font_NotJam_Crooked8     -copy font\notjam.txt -skip -font 8 8 ! ~
+	%MSXimg% font\Font_NotJam_MonoManuscript8.png  -out ..\content\font\font_notjam_manuscript8.h  -nodate -pos 0 0  -size 8 8 -gap 0 0 -num 16 6 -trans 0x000000 -bpc 1 -name g_Font_NotJam_Manuscript8  -copy font\notjam.txt -skip -font 8 8 ! ~
+	%MSXimg% font\Font_NotJam_MonoOldPeculiar8.png -out ..\content\font\font_notjam_oldpeculiar8.h -nodate -pos 0 0  -size 8 8 -gap 0 0 -num 16 6 -trans 0x000000 -bpc 1 -name g_Font_NotJam_OldPeculiar8 -copy font\notjam.txt -skip -font 8 8 ! ~
+	%MSXimg% font\Font_NotJam_MonoProphet8.png     -out ..\content\font\font_notjam_prophet8.h     -nodate -pos 0 0  -size 8 8 -gap 0 0 -num 16 6 -trans 0x000000 -bpc 1 -name g_Font_NotJam_Prophet8     -copy font\notjam.txt -skip -font 8 8 ! ~
 
 	REM -------- GAME FONTS --------
 	%MSXimg% font\font_carwar.png        -out ..\content\font\font_carwar.h         -nodate -pos 0 0  -size 8 8  -gap 0 0 -num 16 4  -trans 0xDA48B6 -bpc 1 -name g_Font_Carwar       -copy                  -font 8 8 0x20 _

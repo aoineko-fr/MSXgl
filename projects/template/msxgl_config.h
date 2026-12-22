@@ -435,6 +435,7 @@
 // MSX-Music options
 #define MSXAUDIO_USE_PAUSE			TRUE	// Add function to allow playback pause and resume
 #define MSXAUDIO_USE_CHANNEL		TRUE	// Add functions to get channels count and volume
+#define MSXAUDIO_USE_ADPCM			TRUE	// Add feature to handle ADPCM data (Delta-T format)
 
 // MSX-Audio options
 #define MSXMUSIC_USE_PAUSE			TRUE	// Add function to allow playback pause and resume

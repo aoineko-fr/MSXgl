@@ -28,7 +28,7 @@
 // DEFINES
 //=============================================================================
 
-const char* VERSION = "1.6.0";
+const char* VERSION = "1.6.1";
 
 //=============================================================================
 // VARIABLES
@@ -158,7 +158,14 @@ int main(int argc, const char* argv[])
 		g_OutputFile += std::string(".") + MSX::GetExportExtension((g_Format == MSX::EXPORT_None) ? MSX::EXPORT_C : g_Format);
 	}
 	if (g_Format == MSX::EXPORT_None)
-		g_Format = MSX::GetExportTarget(g_OutputFile, MSX::EXPORT_C);
+	{
+		g_Format = MSX::GetExportTarget(g_OutputFile, MSX::EXPORT_None);
+		if (g_Format == MSX::EXPORT_None) // Unknown extension: C format (compatibility with the previous versions)
+		{
+			printf("Warning: Unknown output file extension (%s)! C format is used (use -c, -asm, -bin or -basic to choose the format).\n", g_OutputFile.c_str());
+			g_Format = MSX::EXPORT_C;
+		}
+	}
 
 	// Load input data
 	if (!MSX::File::Load(g_InputFile))
@@ -166,7 +173,8 @@ int main(int argc, const char* argv[])
 
 	MSX::ExporterConfig cfg = g_ExportCfg;
 	cfg.Target = g_Format;
-	MSX::Exporter* exp = new MSX::Exporter(cfg);
+	MSX::Exporter exporter(cfg);
+	MSX::Exporter* exp = &exporter;
 
 	// Header
 	if (g_Decoration)
@@ -214,7 +222,6 @@ int main(int argc, const char* argv[])
 
 	u32 size = exp->GetTotalSize();
 	bool bSucceed = exp->Export(g_OutputFile);
-	delete exp;
 
 	return cli.Exit(bSucceed, size);
 }

@@ -2,9 +2,15 @@
 // ██  ▀  █▄  ▀██▄ ▀ ▄█ ██▄  ▄  ██▀▄
 // █  █ █  ▀▀  ▄█  █  █ ██▄▀ ██ ██ █
 // ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-// MSXbin 1.4.5 by Guillaume "Aoineko" Blanchard (2022) under CC BY-SA free license
-// Soure file: arkos\Justaddcream.aky
-const unsigned char g_AKY_Justaddcream[] = {
+// Data generated using MSXbin 1.5.1
+// by Guillaume "Aoineko" Blanchard under CC BY-SA free license
+// ─────────────────────────────────────────────────────────────────────────────
+// Generation parameters:
+//  - Source file: arkos\Justaddcream.aky
+// ─────────────────────────────────────────────────────────────────────────────
+
+const unsigned char g_AKY_Justaddcream[] =
+{
 	0x80, 0x03, 0x80, 0x84, 0x1E, 0x00, 0x80, 0x01, 0x95, 0xA4, 0xAD, 0xA4, 0xD0, 0xA5, 0x80, 0x01, //      0
 	0x19, 0xA5, 0x61, 0xA5, 0xD0, 0xA5, 0x80, 0x01, 0x2A, 0xA6, 0xD6, 0xA5, 0xDC, 0xA5, 0x80, 0x01, //     16
 	0x2A, 0xA6, 0xD0, 0xA5, 0xEB, 0xA5, 0x80, 0x01, 0x2A, 0xA6, 0xAE, 0xA9, 0xAB, 0xA6, 0x80, 0x01, //     32

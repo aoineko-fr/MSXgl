@@ -2,9 +2,15 @@
 // ██  ▀  █▄  ▀██▄ ▀ ▄█ ██▄  ▄  ██▀▄
 // █  █ █  ▀▀  ▄█  █  █ ██▄▀ ██ ██ █
 // ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-// MSXbin 1.4.5 by Guillaume "Aoineko" Blanchard (2022) under CC BY-SA free license
-// Soure file: vgm\ma_xevious_01.vgm
-const unsigned char g_VGM_ma_xevious_01[] = {
+// Data generated using MSXbin 1.5.1
+// by Guillaume "Aoineko" Blanchard under CC BY-SA free license
+// ─────────────────────────────────────────────────────────────────────────────
+// Generation parameters:
+//  - Source file: vgm\ma_xevious_01.vgm
+// ─────────────────────────────────────────────────────────────────────────────
+
+const unsigned char g_VGM_ma_xevious_01[] =
+{
 	0x56, 0x67, 0x6D, 0x20, 0x56, 0x3D, 0x00, 0x00, 0x51, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, //      0
 	0x00, 0x00, 0x00, 0x00, 0x5C, 0x3C, 0x00, 0x00, 0x2B, 0x05, 0x18, 0x00, 0x60, 0x02, 0x00, 0x00, //     16
 	0x4A, 0xBD, 0x17, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, //     32

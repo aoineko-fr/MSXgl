@@ -2,8 +2,8 @@
 // ██  ▀  █▄  ▀██▄ ▀ ▄█ ▄  ▄█▄█ ▄▀██
 // █  █ █  ▀▀  ▄█  █  █ ██ ██ █  ▀██
 // ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀          ▀▀
-// Data generated using MSXimg 1.23.1
-// by Guillaume "Aoineko" Blanchard (2022) under CC BY-SA free license
+// Data generated using MSXimg 1.24.9
+// by Guillaume "Aoineko" Blanchard under CC BY-SA free license
 // ─────────────────────────────────────────────────────────────────────────────
 // Source image author: GrafxKid (https://opengameart.org/content/super-random-sprites)
 // License: CC-BY
@@ -18,27 +18,28 @@
 //  - Color count:    2 (Transparent: #FF00FF)
 //  - Palette mode:   MSX1 [1:-1]
 //  - Compressor:     Crop256 (8-bits, max 256x256)
-//  - Skip empty:     FALSE
+//  - Skip empty:     False
+// ─────────────────────────────────────────────────────────────────────────────
 
 // Data table
 const unsigned char g_DataBmp1b_c256[] =
 {
-// Sprite[0] (offset:0)
+	// Sprite[0] (offset:0)
 	0x00, 0x0F, 0x01, 0x0F, // [minX] [maxX] [minY] [maxY]
-	0x17, /* ...#.### */ 0xE0, /* ###..... */ 
-	0x3F, /* ..###### */ 0xF8, /* #####... */ 
-	0x1F, /* ...##### */ 0xF8, /* #####... */ 
-	0x3F, /* ..###### */ 0xFC, /* ######.. */ 
-	0x3F, /* ..###### */ 0xFC, /* ######.. */ 
-	0x3F, /* ..###### */ 0xFC, /* ######.. */ 
-	0x3F, /* ..###### */ 0xFC, /* ######.. */ 
-	0x3F, /* ..###### */ 0xFC, /* ######.. */ 
-	0x1F, /* ...##### */ 0xF8, /* #####... */ 
-	0x3F, /* ..###### */ 0xFC, /* ######.. */ 
-	0x7F, /* .####### */ 0xFE, /* #######. */ 
-	0x7F, /* .####### */ 0xFE, /* #######. */ 
-	0x7F, /* .####### */ 0xFE, /* #######. */ 
-	0x3F, /* ..###### */ 0xFC, /* ######.. */ 
-	0x1F, /* ...##### */ 0xFC, /* ######.. */ 
+	0x17, 0xE0, // ...#.### ###.....
+	0x3F, 0xF8, // ..###### #####...
+	0x1F, 0xF8, // ...##### #####...
+	0x3F, 0xFC, // ..###### ######..
+	0x3F, 0xFC, // ..###### ######..
+	0x3F, 0xFC, // ..###### ######..
+	0x3F, 0xFC, // ..###### ######..
+	0x3F, 0xFC, // ..###### ######..
+	0x1F, 0xF8, // ...##### #####...
+	0x3F, 0xFC, // ..###### ######..
+	0x7F, 0xFE, // .####### #######.
+	0x7F, 0xFE, // .####### #######.
+	0x7F, 0xFE, // .####### #######.
+	0x3F, 0xFC, // ..###### ######..
+	0x1F, 0xFC, // ...##### ######..
 };
 // Total size : 34 bytes

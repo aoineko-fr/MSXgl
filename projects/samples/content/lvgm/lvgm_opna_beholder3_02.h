@@ -2,16 +2,22 @@
 // ██  ▀  █▄  ▀██▄ ▀ ▄█ ▀▀██ ▄  ██▀▄
 // █  █ █  ▀▀  ▄█  █  █ ██▄▄ ██ ██▀
 // ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀         ▀▀
-// MSXzip 1.5.0 by Guillaume 'Aoineko' Blanchard (2022) under CC-BY-SA free license
-// Source file: vgm\opna_beholder3_02.vgm (15400 bytes)
-// Compressor: lVGM
+// Data generated using MSXzip 1.6.1
+// by Guillaume "Aoineko" Blanchard under CC BY-SA free license
+// ─────────────────────────────────────────────────────────────────────────────
+// Generation parameters:
+//  - Source file: vgm\opna_beholder3_02.vgm (15400 bytes)
+//  - Compressor: lVGM
+// ─────────────────────────────────────────────────────────────────────────────
 // VGM version: 1.70 (chips:OPNA)
-const unsigned char g_lVGM_opna_beholder3_02[] = {
-// ---- Header ----
+
+const unsigned char g_lVGM_opna_beholder3_02[] =
+{
+	// ---- Header ----
 	0x6C, 0x56, 0x47, 0x4D, // Ident "lVGM"
 	0x06, // Options (freq:60Hz loop:1 dev:1)
 	0x80, // Devices (chips:OPNA)
-// ---- Data ----
+	// ---- Data ----
 	0xF7, // ---- Start OPNA section
 	0xDB, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x1F, 0xB8, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // Dn rr vv[] => R#rr~
 	0xC3, 0x18, 0xD0, // Cn rr vv => R#rr~

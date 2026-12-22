@@ -393,6 +393,13 @@ bool ExportGM1(ExportParameters* param, ExporterImg* exp)
 	std::vector<GroupGM1> chunkList;
 	FIBITMAP *dib32;
 
+	// A color table entry is shared by 8 consecutive patterns: the groups of 8 patterns must match the VDP ones
+	if ((param->offset % 8) != 0)
+	{
+		printf("Warning: GM1 layout offset must be a multiple of 8 (a color entry is shared by 8 patterns): %i rounded up to %i.\n", param->offset, (param->offset + 7) & ~7);
+		param->offset = (param->offset + 7) & ~7;
+	}
+
 	//-------------------------------------------------------------------------
 	// Prepare image
 
@@ -489,8 +496,8 @@ bool ExportGM1(ExportParameters* param, ExporterImg* exp)
 		//-------------------------------------------------------------------------
 		// LAYOUT TABLE
 
-		// With user layers, the base area (layer 0) only selects the tiles to include: it has no name table
-		if (param->bTilesName && ((l > 0) || (param->layers.size() == 1)))
+		// With user layers and --layerOnly, the main area (layer 0) only selects the tiles to include: it has no name table
+		if (param->bTilesName && !(param->bTilesLayerOnly && (l == 0) && (param->layers.size() > 1)))
 		{
 			if (param->layers.size() == 1) // Default
 				exp->WriteTableBegin(TABLE_U8, param->tabName + "_Names", "Names Table");
@@ -572,10 +579,12 @@ bool ExportGM1(ExportParameters* param, ExporterImg* exp)
 	if (param->bTilesColor)
 	{
 		exp->WriteTableBegin(TABLE_U8, param->tabName + "_Colors", "Colors Table");
+		if (param->offset)
+			exp->WriteCommentLine(MSX::Format("To be loaded at color table entry %i (patterns %i-%i)", param->offset / 8, param->offset, param->offset + (i32)chunkList.size() * 8 - 1));
 		for (i32 i = 0; i < (i32)chunkList.size(); i++)
 		{
 			// Print sprite header
-			exp->WriteSpriteHeader(i);
+			exp->WriteSpriteHeader(i + param->offset / 8);
 			exp->WriteLineBegin();
 			exp->Write1ByteData(chunkList[i].Color0 + (chunkList[i].Color1 << 4));
 			exp->WriteLineEnd();
@@ -758,8 +767,8 @@ bool ExportGM2(ExportParameters* param, ExporterImg* exp)
 		//-------------------------------------------------------------------------
 		// LAYOUT TABLE
 
-		// With user layers, the base area (layer 0) only selects the tiles to include: it has no name table
-		if (param->bTilesName && ((l > 0) || (param->layers.size() == 1)))
+		// With user layers and --layerOnly, the main area (layer 0) only selects the tiles to include: it has no name table
+		if (param->bTilesName && !(param->bTilesLayerOnly && (l == 0) && (param->layers.size() > 1)))
 		{
 			if (param->layers.size() == 1) // Default
 				exp->WriteTableBegin(TABLE_U8, param->tabName + "_Names", "Names Table");
@@ -1052,9 +1061,15 @@ void ExportGM2iTable(ExportParameters* param, ExporterImg* exp, const std::vecto
 // Export GM2i (interlace mode with 2 images)
 bool ExportGM2i(ExportParameters* param, ExporterImg* exp)
 {
-	if ((param->sizeX <= 0) || (param->sizeY <= 0) || ((param->sizeX % 8) != 0))
+	if (((param->sizeX % 8) != 0) || ((param->sizeY % 8) != 0))
 	{
-		printf("Error: GM2i requires a positive image size and a width divisible by 8 pixels.\n");
+		printf("Warning: GM2i size (%ix%i) is not a multiple of 8 pixels: rounded down to %ix%i.\n", param->sizeX, param->sizeY, param->sizeX & ~7, param->sizeY & ~7);
+		param->sizeX &= ~7;
+		param->sizeY &= ~7;
+	}
+	if ((param->sizeX <= 0) || (param->sizeY <= 0))
+	{
+		printf("Error: GM2i requires an image size of at least 8x8 pixels.\n");
 		return false;
 	}
 
@@ -1079,9 +1094,9 @@ bool ExportGM2i(ExportParameters* param, ExporterImg* exp)
 		return false;
 	u32* rgb = (u32*)rawData.data();
 
-	if ((imageX <= 0) || (imageY <= 0) || ((imageX % 8) != 0))
+	if ((imageX <= 0) || (imageY <= 0) || ((imageX % 8) != 0) || ((imageY % 8) != 0))
 	{
-		printf("Error: GM2i image width must be a positive multiple of 8 pixels.\n");
+		printf("Error: GM2i image width and height must be positive multiples of 8 pixels.\n");
 		return false;
 	}
 
@@ -1097,9 +1112,9 @@ bool ExportGM2i(ExportParameters* param, ExporterImg* exp)
 	u32* pal = GetPalette(param);
 	u8 first = (u8)GetFirstColorIndex(param);
 	u8 last = (u8)(param->palOffset + param->palOutCount - 1);
-	for (i32 y = 0; y < param->sizeY; y++)
+	for (i32 y = 0; y < imageY; y++)
 	{
-		for (i32 x = 0; x < param->sizeX; x += 8)
+		for (i32 x = 0; x < imageX; x += 8)
 		{
 			std::array<RGB24, 8> pixels;
 			loop(i, 8)
@@ -1115,14 +1130,21 @@ bool ExportGM2i(ExportParameters* param, ExporterImg* exp)
 		}
 	}
 
-	// Names table: each tile has its own pattern (with one bank per third of the screen if there are more than 256 tiles)
+	// Names table: each tile has its own pattern, in the bank of its third of the screen (tile rows 0-7: bank 0, 8-15: bank 1, 16-23: bank 2)
+	// The patterns and colors of bank N start at the first tile of row N*8: these tiles must be loaded at the start of the bank
 	if (param->bTilesName)
 	{
+		i32 rowTiles = imageX / 8;
 		std::vector<u8> names(chunkNum / 8);
 		loop(i, names.size())
-			if (!GetNameIndex(i % 256, param, names[i]))
+		{
+			i32 bankFirst = ((i32)i / rowTiles / 8) * 8 * rowTiles; // First tile of the bank
+			if (!GetNameIndex((u32)(i - bankFirst), param, names[i]))
 				return false;
+		}
 		exp->WriteTableBegin(TABLE_U8, param->tabName + "_Names", "Names Table");
+		for (i32 b = 1; b * 8 * rowTiles < (i32)names.size(); b++)
+			exp->WriteCommentLine(MSX::Format("Bank %i patterns and colors start at offset %i (tile %i)", b, b * 8 * rowTiles * 8, b * 8 * rowTiles));
 		if (param->bTilesCompressNames && MSX::IsGenericCompressor(param->comp))
 			ExportCompressed(param, exp, names);
 		else
@@ -1139,4 +1161,132 @@ bool ExportGM2i(ExportParameters* param, ExporterImg* exp)
 
 	bool bSaved = exp->Export();
 	return bSaved;
+}
+
+//#############################################################################
+//
+// EXPORT MULTICOLOR
+//
+//#############################################################################
+
+//-----------------------------------------------------------------------------
+// Export Multicolor mode image (Screen 3)
+// Each block of 4x4 pixels has one color (the most used one in the block).
+// A pattern gives the colors of 2x2 blocks for each of the 4 tile rows of a group:
+// the tile row N uses the bytes 2*(N%4) (top blocks) and 2*(N%4)+1 (bottom blocks); high nibble: left block, low nibble: right block.
+// The names follow the standard layout: the 4 tile rows of a group share the same names.
+bool ExportMC(ExportParameters* param, ExporterImg* exp)
+{
+	//-------------------------------------------------------------------------
+	// Prepare image
+	FIBITMAP* dib32 = GetPreparedImage(param->inFile.c_str(), param);
+	if (dib32 == NULL)
+	{
+		printf("Error: Fail to prepare 32-bit image\n");
+		return false;
+	}
+	i32 imageX = FreeImage_GetWidth(dib32);
+	i32 imageY = FreeImage_GetHeight(dib32);
+	i32 scanWidth = FreeImage_GetPitch(dib32);
+	std::vector<BYTE> rawData((size_t)scanWidth * imageY);
+	FreeImage_ConvertToRawBits(rawData.data(), dib32, scanWidth, 32, FI_RGBA_RED_MASK, FI_RGBA_GREEN_MASK, FI_RGBA_BLUE_MASK, TRUE);
+	bool bColors = PrepareTilesColors(dib32, rawData, imageX, imageY, param, true);
+	FreeImage_Unload(dib32);
+	if (!bColors)
+		return false;
+	const u32* rgb = (const u32*)rawData.data();
+
+	// Check image size
+	if (!CheckImageRect("Start position", param->posX, param->posY, 0, 0, imageX, imageY))
+		return false;
+	if ((param->sizeX == 0) || (param->sizeY == 0))
+	{
+		param->sizeX = imageX - param->posX;
+		param->sizeY = imageY - param->posY;
+	}
+	if (((param->sizeX % 8) != 0) || ((param->sizeY % 8) != 0) || (param->sizeX > 256) || (param->sizeY > 192))
+	{
+		printf("Error: Multicolor mode requires a size multiple of 8 pixels and up to 256x192 (current is %ix%i)!\n", param->sizeX, param->sizeY);
+		return false;
+	}
+	if (!CheckImageRect("Exported area", param->posX, param->posY, param->sizeX, param->sizeY, imageX, imageY))
+		return false;
+
+	// File header
+	exp->WriteHeader();
+
+	//-------------------------------------------------------------------------
+	// Build the tables
+	i32 tilesX = param->sizeX / 8;
+	i32 tilesY = param->sizeY / 8;
+	std::vector<u8> patterns((size_t)((tilesY + 3) / 4) * tilesX * 8, 0);
+	std::vector<u8> names((size_t)tilesX * tilesY);
+	u32 transRGB = 0xFFFFFF & param->transColor;
+	for (i32 ty = 0; ty < tilesY; ty++)
+	{
+		for (i32 tx = 0; tx < tilesX; tx++)
+		{
+			i32 pat = (ty / 4) * tilesX + tx;
+			if (!GetNameIndex((u32)pat, param, names[ty * tilesX + tx]))
+				return false;
+			for (i32 by = 0; by < 2; by++) // Top and bottom blocks
+			{
+				for (i32 bx = 0; bx < 2; bx++) // Left and right blocks
+				{
+					// Most used color of the 4x4 pixels block (the lowest index on a tie)
+					u32 count[256] = { 0 };
+					for (i32 j = 0; j < 4; j++)
+						for (i32 i = 0; i < 4; i++)
+							count[GetPaletteIndex(0xFFFFFF & rgb[param->posX + tx * 8 + bx * 4 + i + (param->posY + ty * 8 + by * 4 + j) * imageX], param, transRGB)]++;
+					u8 color = (u8)(std::max_element(count, count + 256) - count);
+					patterns[pat * 8 + (ty % 4) * 2 + by] |= (bx == 0) ? (u8)((color & 0x0F) << 4) : (u8)(color & 0x0F);
+				}
+			}
+		}
+	}
+
+	//-------------------------------------------------------------------------
+	// Names table
+	i32 namesSize = 0;
+	if (param->bTilesName)
+	{
+		exp->WriteTableBegin(TABLE_U8, param->tabName + "_Names", "Names Table");
+		if (param->bTilesCompressNames && MSX::IsGenericCompressor(param->comp))
+			ExportCompressed(param, exp, names);
+		else
+			ExportTable(param, exp, names, tilesX);
+		exp->WriteTableEnd();
+		namesSize = exp->GetTotalBytes();
+		exp->WriteCommentLine(MSX::Format("Names size: %i Bytes", namesSize));
+	}
+
+	//-------------------------------------------------------------------------
+	// Patterns table
+	if (param->bTilesPattern)
+	{
+		exp->WriteTableBegin(TABLE_U8, param->tabName + "_Patterns", "Patterns Table (2 bytes per tile row: [left:4|right:4] colors of the top and bottom blocks)");
+		if (MSX::IsGenericCompressor(param->comp))
+			ExportCompressed(param, exp, patterns);
+		else
+		{
+			for (u32 p = 0; p < (u32)patterns.size() / 8; p++)
+			{
+				exp->WriteSpriteHeader((i32)p + param->offset);
+				exp->WriteLineBegin();
+				for (u32 k = 0; k < 8; k++)
+					exp->Write1ByteData(patterns[p * 8 + k]);
+				exp->WriteLineEnd();
+			}
+		}
+		exp->WriteTableEnd(MSX::Format("Patterns size: %i Bytes", exp->GetTotalBytes() - namesSize));
+	}
+
+	//-------------------------------------------------------------------------
+	// Palette table
+	ExportPalettes(param, exp);
+
+	exp->WriteLineEnd();
+	exp->WriteCommentLine(MSX::Format("Total size: %i Bytes", exp->GetTotalBytes()));
+
+	return exp->Export();
 }

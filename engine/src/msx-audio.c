@@ -162,3 +162,33 @@ u8 MSXAudio_GetChannelVolume(u8 chan)
 	return (io_MSXAudio_Reg & MSXAUDIO_STATUS_PCM) ? 15 : 0; // ADPCM
 }
 #endif
+
+#if (MSXAUDIO_USE_ADPCM)
+//-----------------------------------------------------------------------------
+// Write ADPCM data into the cartridge sample RAM
+void MSXAudio_ADPCMLoad(const u8* data, u16 addr, u16 size)
+{
+	MSXAudio_SetRegister(MSXAUDIO_REG_FLAG_CTRL, MSXAUDIO_F_MASK_T1 | MSXAUDIO_F_MASK_T2 | MSXAUDIO_F_MASK_EOS); // Only the buffer ready flag is enabled (70h)
+	MSXAudio_SetRegister(MSXAUDIO_REG_FLAG_CTRL, MSXAUDIO_F_IRQ_RESET); // Reset all flags
+	MSXAudio_SetRegister(MSXAUDIO_REG_ADPCM_CTRL, MSXAUDIO_F_ADPCM_RESET);
+	MSXAudio_SetRegister(MSXAUDIO_REG_ADPCM_CTRL, MSXAUDIO_F_ADPCM_REC | MSXAUDIO_F_ADPCM_MEM); // Memory write mode (60h)
+	MSXAudio_SetRegister(MSXAUDIO_REG_MODE_CTRL, 0); // Memory type: 256 Kbit DRAM (4 bytes unit)
+	MSXAudio_SetRegister(MSXAUDIO_REG_START_L, (u8)addr);
+	MSXAudio_SetRegister(MSXAUDIO_REG_START_H, (u8)(addr >> 8));
+	u16 stop = addr + size - 1;
+	MSXAudio_SetRegister(MSXAUDIO_REG_STOP_L, (u8)stop);
+	MSXAudio_SetRegister(MSXAUDIO_REG_STOP_H, (u8)(stop >> 8));
+	u16 count = size << 2; // 16384 units (64 KB) gives 0, handled as 65536 by the do-while
+	do
+	{
+		io_MSXAudio_Reg = MSXAUDIO_REG_FLAG_CTRL;
+		io_MSXAudio_Data = MSXAUDIO_F_IRQ_RESET; // Reset the buffer ready flag
+		io_MSXAudio_Reg = MSXAUDIO_REG_ADPCM_DATA;
+		io_MSXAudio_Data = *data++;
+		while (!(io_MSXAudio_Reg & MSXAUDIO_STATUS_BUFFER)) {} // Wait for the data to be written (status is FFh when no chip, so no infinite loop)
+	} while (--count);
+	MSXAudio_SetRegister(MSXAUDIO_REG_ADPCM_CTRL, MSXAUDIO_F_ADPCM_RESET); // End of memory access
+	MSXAudio_SetRegister(MSXAUDIO_REG_ADPCM_CTRL, 0);
+	MSXAudio_SetRegister(MSXAUDIO_REG_FLAG_CTRL, MSXAUDIO_F_IRQ_RESET); // Reset all flags
+}
+#endif // (MSXAUDIO_USE_ADPCM)

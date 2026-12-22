@@ -2,9 +2,15 @@
 // ██  ▀  █▄  ▀██▄ ▀ ▄█ ██▄  ▄  ██▀▄
 // █  █ █  ▀▀  ▄█  █  █ ██▄▀ ██ ██ █
 // ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-// MSXbin 1.4.5 by Guillaume "Aoineko" Blanchard (2022) under CC BY-SA free license
-// Soure file: arkos\Sarkboteur.aky
-const unsigned char g_AKY_Sarkboteur[] = {
+// Data generated using MSXbin 1.5.1
+// by Guillaume "Aoineko" Blanchard under CC BY-SA free license
+// ─────────────────────────────────────────────────────────────────────────────
+// Generation parameters:
+//  - Source file: arkos\Sarkboteur.aky
+// ─────────────────────────────────────────────────────────────────────────────
+
+const unsigned char g_AKY_Sarkboteur[] =
+{
 	0x80, 0x03, 0x40, 0x42, 0x0F, 0x00, 0xA0, 0x00, 0x70, 0xA7, 0xF8, 0xA6, 0xE6, 0xA6, 0xA0, 0x00, //      0
 	0x70, 0xA7, 0xF8, 0xA6, 0xE9, 0xA6, 0xA0, 0x00, 0x70, 0xA7, 0xF8, 0xA6, 0xEC, 0xA6, 0xA0, 0x00, //     16
 	0x70, 0xA7, 0xF8, 0xA6, 0xF5, 0xA6, 0xA0, 0x00, 0x70, 0xA7, 0xF8, 0xA6, 0xFB, 0xA6, 0xA0, 0x00, //     32
