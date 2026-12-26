@@ -227,7 +227,7 @@ private:
 /// One allowed value of an option (or a help text line in the values list if Names is empty)
 struct CLIValue
 {
-	std::string Names;  ///< Value names; aliases separated by '|' (ex: "c|h")
+	std::string Names;  ///< Value names; aliases separated by '|' (ex: "c|h"); '~' prefix for a hidden alias (ex: "hexa|~hex")
 	i64         Value;  ///< Value given to the action
 	std::string Desc;   ///< Description (help)
 	std::string Args;   ///< Following arguments, read by the action (help and error messages)
@@ -239,6 +239,8 @@ struct CLIValue
 		while (!Names.empty())
 		{
 			size_t sep = Names.find('|', start);
+			if (Names[start] == '~')
+				start++;
 			if (StrEqual(Names.substr(start, sep - start).c_str(), name.c_str()))
 				return true;
 			if (sep == std::string::npos)
@@ -246,6 +248,23 @@ struct CLIValue
 			start = sep + 1;
 		}
 		return false;
+	}
+
+	/// Value names displayed in the help (without hidden aliases)
+	std::string Shown() const
+	{
+		std::string shown;
+		size_t start = 0;
+		while (true)
+		{
+			size_t sep = Names.find('|', start);
+			if (Names[start] != '~')
+				shown += (shown.empty() ? "" : "|") + Names.substr(start, sep - start);
+			if (sep == std::string::npos)
+				break;
+			start = sep + 1;
+		}
+		return shown;
 	}
 };
 
@@ -583,7 +602,7 @@ public:
 					if (v.Names.empty())
 						printf("%*s%s\n", 3, "", v.Desc.c_str());
 					else
-						PrintLine(4, m_Width - 2, v.Args.empty() ? v.Names : v.Names + " " + v.Args, v.Desc);
+						PrintLine(4, m_Width - 2, v.Args.empty() ? v.Shown() : v.Shown() + " " + v.Args, v.Desc);
 				}
 				break;
 			}
@@ -678,7 +697,7 @@ private:
 	{
 		std::string list;
 		for (const CLIValue& v : values)
-			for (const std::string& n : SplitNames(v.Names))
+			for (const std::string& n : SplitNames(v.Shown()))
 				if (!n.empty())
 					list += (list.empty() ? "" : ", ") + n;
 		return list;

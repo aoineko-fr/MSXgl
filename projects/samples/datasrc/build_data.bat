@@ -375,12 +375,19 @@ if %BuildZip%==1 (
 
 	echo ---- No compression ----
 	%MSXtk%\MSXimg.exe img\image10.png -nodate -pos 0 0 -size 128 128 -bpc 4 -format bin -out %Dest%\zip\data10.bin -pal msx1
-	@REM %MSXtk%\MSXimg.exe img\image01.png -nodate -pos 0 0 -size 256 192 -bpc 4 -format bin -out %Dest%\zip\data01.bin
 	%MSXtk%\MSXimg.exe img\image01.png -nodate -pos 0 0 -size 256 100 -bpc 4 -format bin -out %Dest%\zip\data01.bin
 
 	echo ---- RLEp compression ----
 	%MSXtk%\MSXzip.exe %Dest%\zip\data10.bin -nodate -bin -rlep -def auto -incdef -o %Dest%\zip\data10.rlep
 	%MSXtk%\MSXzip.exe %Dest%\zip\data01.bin -nodate -bin -rlep -def auto -incdef -o %Dest%\zip\data01.rlep
+
+	echo ---- RLE0/4/8 compression ----
+	%MSXtk%\MSXzip.exe %Dest%\zip\data10.bin -nodate -bin -rle0 -def auto -incdef -o %Dest%\zip\data10.rl0
+	%MSXtk%\MSXzip.exe %Dest%\zip\data01.bin -nodate -bin -rle0 -def auto -incdef -o %Dest%\zip\data01.rl0
+	%MSXtk%\MSXzip.exe %Dest%\zip\data10.bin -nodate -bin -rle4 -def auto -incdef -o %Dest%\zip\data10.rl4
+	%MSXtk%\MSXzip.exe %Dest%\zip\data01.bin -nodate -bin -rle4 -def auto -incdef -o %Dest%\zip\data01.rl4
+	%MSXtk%\MSXzip.exe %Dest%\zip\data10.bin -nodate -bin -rle8 -def auto -incdef -o %Dest%\zip\data10.rl8
+	%MSXtk%\MSXzip.exe %Dest%\zip\data01.bin -nodate -bin -rle8 -def auto -incdef -o %Dest%\zip\data01.rl8
 
 	echo ---- ZX0 compression ----
 	%Tools%\compress\ZX0\zx0.exe -f %Dest%\zip\data10.bin %Dest%\zip\data10.zx0

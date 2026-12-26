@@ -22,15 +22,6 @@
 // MSXi
 #include "parser.h"
 
-struct RLEHash
-{
-	i32 length;
-	u32 color;
-	std::vector<u32> data;
-
-	RLEHash() : length(0), color(0){}
-};
-
 //#############################################################################
 //
 // EXPORT BITMAP
@@ -504,7 +495,7 @@ bool ExportSplit(ExportParameters* param, ExporterImg* exp, const std::vector<u8
 {
 	if (data.empty()) // Skipped empty image
 		return true;
-	MSX::Packer* packer = MSX::GetPacker(param->comp);
+	MSX::MSXtk_Packer* packer = MSX::GetPacker(param->comp);
 	u32 lines = (u32)data.size() / lineBytes;
 	for (u32 first = 0; first < lines; )
 	{
@@ -714,7 +705,7 @@ bool ExportBitmap(ExportParameters * param, ExporterImg * exp)
 		exp->Write2WordsLine((u16)param->sizeX, (u16)param->sizeY, "Sprite size (X Y)");
 		exp->Write2WordsLine((u16)param->numX, (u16)param->numY, "Sprite count (X Y)");
 		exp->Write1ByteLine((u8)param->bpc, "Bits per color");
-		static_assert((MSX::COMPRESS_Crop_Mask | MSX::COMPRESS_RLE_Mask) <= 0xFF, "MSXi compressor ID must fit in 8 bits");
+		static_assert(MSX::COMPRESS_Crop_Mask <= 0xFF, "MSXi compressor ID must fit in 8 bits");
 		exp->Write1ByteLine((u8)(bPack ? MSX::COMPRESS_None : param->comp), bPack ? MSX::Format("Compressor (none in MSXi format: each image is packed with %s)", GetCompressorName(param->comp, true)) : "Compressor"); // Generic compressors are not MSXi compressors
 		exp->Write1ByteLine(param->bSkipEmpty ? 1 : 0, "Skip empty");
 
@@ -802,146 +793,9 @@ bool ExportBitmap(ExportParameters * param, ExporterImg * exp)
 
 			//-----------------------------------------------------------------
 			//
-			// RLE compression
-			//
-			//-----------------------------------------------------------------
-			if (param->comp & MSX::COMPRESS_RLE_Mask)
-			{
-				i32 maxLength;
-				switch (param->comp)
-				{
-				case MSX::COMPRESS_RLE0: maxLength = 0x7F; break;
-				case MSX::COMPRESS_RLE4: maxLength = 0x0F; break;
-				default:            maxLength = 0xFF; // COMPRESS_RLE8
-				}
-
-				// Hash sprite data
-				std::vector<RLEHash> hashTable;
-				for (j = 0; j < param->sizeY; j++)
-				{
-					for (i = 0; i < param->sizeX; i++)
-					{
-						u32 rgb = GetBlockPixel(i, j);
-
-						if (param->comp == MSX::COMPRESS_RLE0) // Transparency color Run-length encoding
-						{
-							if ((hashTable.size() != 0) && (rgb == transRGB) && (hashTable.back().color == transRGB) && (hashTable.back().length < maxLength))
-							{
-								hashTable.back().length++;
-							}
-							else if ((hashTable.size() != 0) && (rgb != transRGB) && (hashTable.back().color != transRGB) && (hashTable.back().length < maxLength))
-							{
-								hashTable.back().length++;
-								hashTable.back().data.push_back(rgb);
-							}
-							else
-							{
-								RLEHash hash;
-								hash.color = rgb;
-								hash.length = 1;
-								hash.data.push_back(rgb);
-								hashTable.push_back(hash);
-							}
-						}
-						else if ((param->comp == MSX::COMPRESS_RLE4) || (param->comp == MSX::COMPRESS_RLE8)) // Full color Run-length encoding
-						{
-							if ((hashTable.size() != 0) && (rgb == hashTable.back().color) && (hashTable.back().length < maxLength))
-							{
-								hashTable.back().length++;
-							}
-							else
-							{
-								RLEHash hash;
-								hash.color = rgb;
-								hash.length = 1;
-								hashTable.push_back(hash);
-							}
-						}
-					}
-				}
-
-				// Write hash table
-				for (u32 k = 0; k < hashTable.size(); k++)
-				{
-					out->WriteLineBegin();
-					if (param->comp == MSX::COMPRESS_RLE0) // Transparency color Run-length encoding
-					{
-						if (hashTable[k].color == transRGB)
-						{
-							out->Write1ByteData(0x80 + (u8)hashTable[k].length);
-						}
-						else
-						{
-							out->Write1ByteData((u8)hashTable[k].length);
-							if (param->bpc == 4) // 4-bit index color palette
-							{
-								u8 byte = 0;
-								for (u32 l = 0; l < hashTable[k].data.size(); l++)
-								{
-									u32 rgb = hashTable[k].data[l];
-									c4 = GetPaletteIndex(rgb, param, transRGB);
-									if (l & 0x1)
-										byte |= c4; // Second pixel use lower bits
-									else
-										byte |= (c4 << 4); // First pixel use higher bits
-									if ((l & 0x1) || (l == hashTable[k].data.size() - 1))
-									{
-										out->Write1ByteData(byte);
-										byte = 0;
-									}
-								}
-							}
-							else if (param->bpc == 8) // 8-bit GBR color or 6-bit index color palette
-							{
-								for (u32 l = 0; l < hashTable[k].data.size(); l++)
-									out->Write1ByteData(GetPixel8(hashTable[k].data[l], param, transRGB));
-							}
-							else if (param->bpc == 16) // 16-bit GBR color
-							{
-								for (u32 l = 0; l < hashTable[k].data.size(); l++)
-								{
-									c16 = GetGBR16(hashTable[k].data[l], param->bUseTrans, transRGB);
-									out->Write1ByteData(c16 & 0x00FF);
-									out->Write1ByteData(c16 >> 8);
-								}
-							}
-							
-						}
-					}
-					else if (param->comp == MSX::COMPRESS_RLE4) // Full color 4-bit Run-length encoding
-					{
-						if (param->bpc == 4) // 4-bit index color palette
-						{
-							u32 rgb = hashTable[k].color;
-							c4 = GetPaletteIndex(rgb, param, transRGB);
-							u8 byte = ((0x0F & hashTable[k].length) << 4) + c4;
-							out->Write1ByteData(byte);
-						}
-					}
-					else if (param->comp == MSX::COMPRESS_RLE8) // Full color 8-bit Run-length encoding
-					{
-						if (param->bpc == 4) // 4-bit index color palette
-						{
-							out->Write1ByteData((u8)hashTable[k].length);
-							u32 rgb = hashTable[k].color;
-							c4 = GetPaletteIndex(rgb, param, transRGB);
-							out->Write1ByteData(c4);
-						}
-						else if (param->bpc == 8) // 8-bit GBR color or 6-bit index color palette
-						{
-							out->Write1ByteData((u8)hashTable[k].length);
-							out->Write1ByteData(GetPixel8(hashTable[k].color, param, transRGB));
-						}
-					}
-					out->WriteLineEnd();
-				}
-			}
-			//-----------------------------------------------------------------
-			//
 			// Crop & No compression
 			//
 			//-----------------------------------------------------------------
-			else
 			{
 				minX = 0;
 				maxX = param->sizeX - 1;

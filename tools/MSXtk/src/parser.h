@@ -53,7 +53,7 @@ u16 GetGBR16(u32 color, bool bUseTrans, u32 transRGB);
 // Export a table
 void ExportTable(ExportParameters* param, ExporterImg* exp, const std::vector<u8>& data, u32 modX);
 
-// Export data packed with a generic compressor (see MSXtk_compress.h)
+// Export data packed with a generic compressor (see MSXtk_Packer.h)
 bool ExportCompressed(ExportParameters* param, ExporterImg* exp, const std::vector<u8>& data);
 
 // Prepare image for export

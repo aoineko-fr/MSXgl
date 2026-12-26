@@ -1,4 +1,4 @@
-MSXimg 1.24.9 - Image converter for MSX development
+MSXimg 1.24.11 - Image converter for MSX development
 Usage: MSXimg <filename> [options]
 
 General options:
@@ -120,18 +120,19 @@ Transformations:
     cropline32    Crop image to non transparent area (5-bits per line, max size 32x32)
     crop256       Crop image to non transparent area (8-bits, max size 256x256)
     cropline256   Crop image to non transparent area (8-bits per line, max size 256x256)
-    rle0          Run-length encoding of transparent blocs (7-bits for block length)
-    rle4          Run-length encoding for all colors (4-bits for block length)
-    rle8          Run-length encoding for all colors (8-bits for block length)
     auto          Determine a good compression method according to parameters
     best          Search for best compressor according to input parameters (smallest data)
    Sprite, GM1, GM2, GM2i and text modes:
-    rlep          RLEp (pattern based run-length encoding) (unpack: RLEp_UnpackToRAM)
+    rlep          RLEp (pattern based run-length encoding) (unpack: RLEp_UnpackToRAM/VRAM)
+    rle0          RLE0 (zero runs and raw data) (unpack: RLE0_UnpackToRAM/VRAM)
+    rle4          RLE4 (4-bit run-length encoding) (unpack: RLE4_UnpackToRAM/VRAM)
+    rle8          RLE8 (8-bit run-length encoding) (unpack: RLE8_UnpackToRAM/VRAM)
+    rleb          RLEb (1-bit run-length encoding) (unpack: RLEb_UnpackToRAM/VRAM)
     pletter       Pletter v0.5c1 by XL2S Entertainment (unpack: Pletter_UnpackToRAM/VRAM)
     bitbuster     Bitbuster v1.2 by Team Bomba (unpack: Bitbuster_UnpackToRAM/VRAM)
-    bitbuster2    Bitbuster 2 by Arjan Bakker (unpack: Bitbuster2_UnpackToRAM)
-    zx0           ZX0 by Einar Saukas & Urusergi (unpack: ZX0_UnpackToRAM)
-    lz48          LZ48 by Roudoudou (unpack: LZ48_UnpackToRAM)
+    bitbuster2    Bitbuster 2 by Arjan Bakker (unpack: Bitbuster2_UnpackToRAM/VRAM)
+    zx0           ZX0 by Einar Saukas & Urusergi (unpack: ZX0_UnpackToRAM/VRAM)
+    lz48          LZ48 by Roudoudou (unpack: LZ48_UnpackToRAM/VRAM)
  -skip           Skip empty sprites (default: false)
  --split n       Bitmap mode with a generic compressor: cut each image on line boundaries
                   into packed parts of at most n bytes, one table per part (ex: 16K for 16 KB segments)
@@ -179,7 +180,8 @@ Tables layout:
 
 RLEp options:
  --def auto|X    Default value for type 0 chunk (default: 0)
- --incdef        Include default value (as first data)
+ --incdef        Include default value (as first data; default)
+ --nodef         Don't include default value (0 is used)
  --inczero       Include 0 terminator (as last data; default)
  --nozero        Don't include 0 terminator
 

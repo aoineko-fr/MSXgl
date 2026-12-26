@@ -198,7 +198,7 @@ int main(int argc, const char* argv[])
 		{ "best",        COMPRESS_BEST,             "Search for best compressor according to input parameters (smallest data)" },
 		MSX::CLIValueText("Sprite, GM1, GM2, GM2i and text modes:"),
 	});
-	for (const std::unique_ptr<MSX::Packer>& p : MSX::GetPackers())
+	for (const std::unique_ptr<MSX::MSXtk_Packer>& p : MSX::GetPackers())
 		compValues.push_back({ p->GetName(), p->GetId(), MSX::Format("%s (unpack: %s)", p->GetDesc(), p->GetUnpacker()), "" });
 
 	MSX::CLI cli("MSXimg", MSXi_VERSION, "Image converter for MSX development");
@@ -326,7 +326,7 @@ int main(int argc, const char* argv[])
 		MSX::CLIGroup("Exporter options:"),
 		{ "-data",    "?",       "Text format for numbers", MSX::Choice(param.format, {
 			{ "dec",     MSX::DATAFORMAT_Decimal,    "Decimal data (210)" },
-			{ "hexa",    MSX::DATAFORMAT_Hexa,       "Default hexadecimal data of the output language (0xD2, $D2 or &HD2; default)" },
+			{ "hexa|~hex", MSX::DATAFORMAT_Hexa,      "Default hexadecimal data of the output language (0xD2, $D2 or &HD2; default)" },
 			{ "hexa0x",  MSX::DATAFORMAT_HexaC,      "Hexadecimal data (0xD2; C and assembler)" },
 			{ "hexaH",   MSX::DATAFORMAT_HexaASM,    "Hexadecimal data (0D2h; assembler only, except sdasz80)" },
 			{ "hexa$",   MSX::DATAFORMAT_HexaPascal, "Hexadecimal data ($D2; assembler only, except sdasz80)" },
@@ -558,7 +558,7 @@ int main(int argc, const char* argv[])
 		u32 bestSize = 0;
 		MSX::Compressor bestComp = MSX::COMPRESS_None;
 
-		std::vector<MSX::Compressor> compTable = { MSX::COMPRESS_None }; // No compression, then all MSXi compressors
+		std::vector<MSX::Compressor> compTable = { MSX::COMPRESS_None, MSX::COMPRESS_RLE0, MSX::COMPRESS_RLE4, MSX::COMPRESS_RLE8 }; // No compression, RLE, then all MSXi compressors
 		for (const MSXiCompressorInfo& c : g_MSXiCompressors)
 			compTable.push_back(c.Id);
 		for (MSX::Compressor comp : compTable)
@@ -597,8 +597,8 @@ int main(int argc, const char* argv[])
 
 	//-------------------------------------------------------------------------
 	// Check the compressor against the export mode
-	// - Sprite, GM1, GM2, GM2i, MC and text modes: generic compressors (RLEp, Pletter, Bitbuster, Bitbuster2, ZX0, LZ48)
-	// - Bitmap mode: crop and RLE compressors (MSXi format), or generic compressors (each image packed separately)
+	// - Sprite, GM1, GM2, GM2i, MC and text modes: generic compressors (RLEp, RLE0, RLE4, RLE8, RLEb, Pletter, Bitbuster, Bitbuster2, ZX0, LZ48)
+	// - Bitmap mode: crop compressors (MSXi format), or generic compressors (each image packed separately)
 	// - Other modes: no compressor
 	if (param.comp != MSX::COMPRESS_None)
 	{
@@ -629,7 +629,7 @@ int main(int argc, const char* argv[])
 	{
 		if ((param.mode != MODE_Bitmap) || !MSX::IsGenericCompressor(param.comp))
 		{
-			printf("Error: --split requires bitmap mode and a generic compressor (rlep, pletter, bitbuster, bitbuster2, zx0 or lz48)!\n");
+			printf("Error: --split requires bitmap mode and a generic compressor (rlep, rle0, rle4, rle8, rleb, pletter, bitbuster, bitbuster2, zx0 or lz48)!\n");
 			return cli.Exit(false);
 		}
 		if (param.bAddIndex || param.bAddFont)

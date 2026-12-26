@@ -28,7 +28,7 @@
 // DEFINES
 //=============================================================================
 
-const char* VERSION = "1.6.1";
+const char* VERSION = "1.6.2";
 
 //=============================================================================
 // VARIABLES
@@ -38,7 +38,7 @@ MSX::FileData			g_InputFile;
 std::string				g_OutputFile;
 std::string				g_TableName;
 MSX::ExportTarget		g_Format = MSX::EXPORT_None; // None: deduced from the output file extension (C by default)
-MSX::Packer*			g_Packer = NULL; // Generic compressor (NULL: none)
+MSX::MSXtk_Packer*			g_Packer = NULL; // Generic compressor (NULL: none)
 bool					g_lVGM = false; // VGM to lVGM convertor
 bool					g_Decoration = true;
 bool					g_Date = true;
@@ -86,9 +86,6 @@ int main(int argc, const char* argv[])
 	g_lVGM_Split = 0;
 	g_lVGM_Replay = true;
 
-	// RLEp: no 0 terminator by default (use --inczero)
-	static_cast<MSX::PackerRLEp*>(MSX::GetPacker(MSX::COMPRESS_RLEp))->ZeroTerminator = false;
-
 	//-------------------------------------------------------------------------
 	// Command line
 	MSX::CLI cli("MSXzip", VERSION, "Binary file compressor for MSX");
@@ -110,9 +107,9 @@ int main(int argc, const char* argv[])
 		MSX::CLIHelp(),
 
 		MSX::CLIGroup("Compressors:"),
-		{ "-nocomp|-no", "", "No compression (default)", MSX::Set(g_Packer, (MSX::Packer*)NULL) + MSX::Flag(g_lVGM, false) },
+		{ "-nocomp|-no", "", "No compression (default)", MSX::Set(g_Packer, (MSX::MSXtk_Packer*)NULL) + MSX::Flag(g_lVGM, false) },
 	});
-	for (const std::unique_ptr<MSX::Packer>& p : MSX::GetPackers())
+	for (const std::unique_ptr<MSX::MSXtk_Packer>& p : MSX::GetPackers())
 		cli.Add({ { std::string("-") + p->GetName(), "", MSX::Format("%s (unpack: %s)", p->GetDesc(), p->GetUnpacker()), MSX::Set(g_Packer, p.get()) + MSX::Flag(g_lVGM, false) } });
 	cli.Add(MSX::GetPackersOptions());
 	cli.Add({
@@ -121,7 +118,7 @@ int main(int argc, const char* argv[])
 		MSX::CLIAlias("-inczero", "--inczero"),
 
 		MSX::CLIGroup("lVGM options:"),
-		{ "-lVGM|-ayVGM", "",  "VGM to lVGM convertor", MSX::Set(g_Packer, (MSX::Packer*)NULL) + MSX::Flag(g_lVGM, true) },
+		{ "-lVGM|-ayVGM", "",  "VGM to lVGM convertor", MSX::Set(g_Packer, (MSX::MSXtk_Packer*)NULL) + MSX::Flag(g_lVGM, true) },
 		{ "--freq|-freq", "?", "Synchronization frequency", MSX::Choice(g_lVGM_Frequency, {
 			{ "50", LVGM_FREQ_50HZ, "50 Hz" },
 			{ "60", LVGM_FREQ_60HZ, "60 Hz (default)" } }) },

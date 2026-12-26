@@ -566,6 +566,9 @@ inline void DOS_Return() { DOS_StringOutput("\n\r$"); }
 // This function simply records the address passed in DE as the disk transfer address.
 // This address will be used for all subsequent FCB read and write calls, for "search for first" and "search for next" calls to store the directory entry, and for absolute read and write calls.
 // It is not used by the new MSX-DOS read and write functions. The address is set back to 80h by a DISK RESET call.
+// Warning: With MSX-DOS 1, the zero padding of a file's last partial record is written while the disk ROM is in page 1.
+// If this padding falls in 4000h-7FFFh, it is not written to RAM, and on some disk interfaces (e.g. Philips) it can overwrite the FDC registers (7FF8h-7FFFh).
+// Prefer a transfer address in page 2 or 3 (8000h-FFFFh).
 //
 // Parameters:
 //   data - Required Disk Transfer Address

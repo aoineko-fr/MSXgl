@@ -32,9 +32,6 @@ const MSXiCompressorInfo g_MSXiCompressors[] =
 	{ MSX::COMPRESS_CropLine32,  "cropline32",  "CropLine32",  "CropLine32 (5-bits per line, max 32x32)",      "Crop image to non transparent area (5-bits per line, max size 32x32)",  32,  true,        BPC_ALL,               true  },
 	{ MSX::COMPRESS_Crop256,     "crop256",     "Crop256",     "Crop256 (8-bits, max 256x256)",                "Crop image to non transparent area (8-bits, max size 256x256)",         256, true,        BPC_ALL,               true  },
 	{ MSX::COMPRESS_CropLine256, "cropline256", "CropLine256", "CropLine256 (8-bits per line, max 256x256)",   "Crop image to non transparent area (8-bits per line, max size 256x256)", 256, true,        BPC_ALL,               true  },
-	{ MSX::COMPRESS_RLE0,        "rle0",        "RLE0",        "RLE0 (7-bits Run-length encoding for transparency)", "Run-length encoding of transparent blocs (7-bits for block length)", 0, true,  BPC_4 | BPC_8 | BPC_16, false },
-	{ MSX::COMPRESS_RLE4,        "rle4",        "RLE4",        "RLE4 (4-bits Run-length encoding)",            "Run-length encoding for all colors (4-bits for block length)",          0,   false,       BPC_4,                 false },
-	{ MSX::COMPRESS_RLE8,        "rle8",        "RLE8",        "RLE8 (8-bits Run-length encoding)",            "Run-length encoding for all colors (8-bits for block length)",          0,   false,       BPC_4 | BPC_8,         false },
 };
 
 // Get the information of a MSXi compressor (NULL for the other compressors)
@@ -73,7 +70,7 @@ const char* GetCompressorName(MSX::Compressor comp, bool bShort)
 	const MSXiCompressorInfo* c = GetMSXiCompressor(comp);
 	if (c != NULL)
 		return bShort ? c->Short : c->Long;
-	const MSX::Packer* p = MSX::GetPacker(comp);
+	const MSX::MSXtk_Packer* p = MSX::GetPacker(comp);
 	if (p != NULL)
 		return bShort ? p->GetName() : p->GetDesc();
 	return "Invalid";

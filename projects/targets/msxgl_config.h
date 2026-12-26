@@ -557,28 +557,27 @@
 // RLEp compression
 #define COMPRESS_USE_RLEP			TRUE	// Use RLEp unpacker
 #define COMPRESS_USE_RLEP_DEFAULT	TRUE	// Data include the default value (0 otherwise)
-#define COMPRESS_USE_RLEP_FIXSIZE	FALSE	// Gize the data size as function input (loop up to terminator otherwise)
+
+// VRAM unpackers
+// VRAM destination address
+// - VDP_VRAM_ADDR_14 ............. 14-bit address (16 KB, destination parameter as u16)
+// - VDP_VRAM_ADDR_17 ............. 17-bit address (128 KB, destination parameters as u16 + u8)
+#define COMPRESS_VRAM_ADDR			VDP_VRAM_ADDR_14
+// Disable interruption mode
+// - COMPRESS_DI_NONE ............. Don't disable interruption
+// - COMPRESS_DI_FULL ............. Disable interruption during the whole function
+// - COMPRESS_DI_LOOP ............. Disable interruption during VRAM address setup
+#define COMPRESS_DI_MODE			COMPRESS_DI_LOOP
+// VRAM write timing mode (Bitbuster also supports NODISPLAY, other unpackers only SAFE or QUICK)
+// - COMPRESS_WRITE_SAFE .......... Safe VRAM write speed (30 t-states)
+// - COMPRESS_WRITE_NODISPLAY ..... Safe VRAM write speed when screen display disable (22 t-states)
+// - COMPRESS_WRITE_MINIMAL ....... Minimal wait beetween write (17 t-states)
+// - COMPRESS_WRITE_QUICK ......... No wait beetween write (12 t-states)
+// - COMPRESS_WRITE_AUTO .......... Determine the worst case according to selected screen mode (12~30 t-states)
+#define COMPRESS_WRITE_MODE			COMPRESS_WRITE_SAFE
 
 // Pletter compression
 #define PLETTER_LENGTHINDATA		FALSE	// Is length included in data (first 2 bytes)
-// Disable interruption mode
-// - PLETTER_DI_NONE .............. Don't disable interruption
-// - PLETTER_DI_FULL .............. Disable interruption during the whole function
-// - PLETTER_DI_LOOP .............. Disable interruption during VRAM write loop
-#define PLETTER_DI_MODE				PLETTER_DI_LOOP
-// VRAM write timing mode
-// - PLETTER_WRITE_SAFE ........... Safe VRAM write speed (30 t-states)
-// - PLETTER_WRITE_NODISPLAY ...... Safe VRAM write speed when screen display disable (22 t-states)
-// - PLETTER_WRITE_MINIMAL ........ Minimal wait beetween write (17 t-states)
-// - PLETTER_WRITE_QUICK .......... No wait beetween write (12 t-states)
-// - PLETTER_WRITE_AUTO ........... Determine the worst case according to selected screen mode (12~30 t-states)
-#define PLETTER_WRITE_MODE			PLETTER_WRITE_SAFE
-
-// BitBuster compression
-// VRAM write timing mode
-// - BITBUSTER_WRITE_SAFE ......... Safe VRAM write speed (include nop between write)
-// - BITBUSTER_WRITE_QUICK ........ No wait beetween write
-#define BITBUSTER_WRITE_MODE		BITBUSTER_WRITE_SAFE
 
 // ZX0 compression
 // Unpack mode

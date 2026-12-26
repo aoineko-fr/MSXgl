@@ -388,18 +388,15 @@
 // COMPRESS MODULE
 //-----------------------------------------------------------------------------
 
-#define PLETTER_DI_NONE				0 // Don't disable interruption
-#define PLETTER_DI_FULL				1 // Disable interruption during the whole function
-#define PLETTER_DI_LOOP				2 // Disable interruption during VRAM write loop
+#define COMPRESS_DI_NONE			0 // Don't disable interruption
+#define COMPRESS_DI_FULL			1 // Disable interruption during the whole function
+#define COMPRESS_DI_LOOP			2 // Disable interruption during VRAM address setup
 
-#define PLETTER_WRITE_SAFE			0 // Safe VRAM write speed (30 t-states)
-#define PLETTER_WRITE_NODISPLAY		1 // Safe VRAM write speed when screen display disable (22 t-states)
-#define PLETTER_WRITE_MINIMAL		2 // Minimal wait beetween write (17 t-states)
-#define PLETTER_WRITE_QUICK			3 // No wait beetween write (12 t-states)
-#define PLETTER_WRITE_AUTO			4 // Determine the worst case according to selected screen mode (12~30 t-states)
-
-#define BITBUSTER_WRITE_SAFE		0 // Safe VRAM write speed (include nop between write)
-#define BITBUSTER_WRITE_QUICK		1 // No wait beetween write
+#define COMPRESS_WRITE_SAFE			0 // Safe VRAM write speed (30 t-states)
+#define COMPRESS_WRITE_NODISPLAY	1 // Safe VRAM write speed when screen display disable (22 t-states)
+#define COMPRESS_WRITE_MINIMAL		2 // Minimal wait beetween write (17 t-states)
+#define COMPRESS_WRITE_QUICK		3 // No wait beetween write (12 t-states)
+#define COMPRESS_WRITE_AUTO			4 // Determine the worst case according to selected screen mode (12~30 t-states)
 
 #define ZX0_MODE_STANDARD			0 // Standard routine: 68 bytes only
 #define ZX0_MODE_TURBO				1 // Turbo routine: 126 bytes, about 21% faster

@@ -1,4 +1,4 @@
-MSXzip 1.6.1 - Binary file compressor for MSX
+MSXzip 1.6.2 - Binary file compressor for MSX
 Usage: MSXzip <inputfile> [options]
 
 Base options:
@@ -17,18 +17,23 @@ Base options:
 
 Compressors:
  -nocomp        No compression (default)
- -rlep          RLEp (pattern based run-length encoding) (unpack: RLEp_UnpackToRAM)
+ -rlep          RLEp (pattern based run-length encoding) (unpack: RLEp_UnpackToRAM/VRAM)
+ -rle0          RLE0 (zero runs and raw data) (unpack: RLE0_UnpackToRAM/VRAM)
+ -rle4          RLE4 (4-bit run-length encoding) (unpack: RLE4_UnpackToRAM/VRAM)
+ -rle8          RLE8 (8-bit run-length encoding) (unpack: RLE8_UnpackToRAM/VRAM)
+ -rleb          RLEb (1-bit run-length encoding) (unpack: RLEb_UnpackToRAM/VRAM)
  -pletter       Pletter v0.5c1 by XL2S Entertainment (unpack: Pletter_UnpackToRAM/VRAM)
  -bitbuster     Bitbuster v1.2 by Team Bomba (unpack: Bitbuster_UnpackToRAM/VRAM)
- -bitbuster2    Bitbuster 2 by Arjan Bakker (unpack: Bitbuster2_UnpackToRAM)
- -zx0           ZX0 by Einar Saukas & Urusergi (unpack: ZX0_UnpackToRAM)
- -lz48          LZ48 by Roudoudou (unpack: LZ48_UnpackToRAM)
+ -bitbuster2    Bitbuster 2 by Arjan Bakker (unpack: Bitbuster2_UnpackToRAM/VRAM)
+ -zx0           ZX0 by Einar Saukas & Urusergi (unpack: ZX0_UnpackToRAM/VRAM)
+ -lz48          LZ48 by Roudoudou (unpack: LZ48_UnpackToRAM/VRAM)
 
 RLEp options:
  --def auto|X   Default value for type 0 chunk (default: 0)
- --incdef       Include default value (as first data)
- --inczero      Include 0 terminator (as last data)
- --nozero       Don't include 0 terminator (default)
+ --incdef       Include default value (as first data; default)
+ --nodef        Don't include default value (0 is used)
+ --inczero      Include 0 terminator (as last data; default)
+ --nozero       Don't include 0 terminator
 
 Pletter options:
  --incsize      Include unpacked size (as first 2 bytes)

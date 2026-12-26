@@ -11,6 +11,7 @@
 #pragma once
 
 #include "core.h"
+#include "compress/unpack.h"
 
 // Function: Pletter_UnpackToRAM
 // Unpack Pletter compressed data to a RAM buffer
@@ -25,6 +26,5 @@ void Pletter_UnpackToRAM(const void* source, void* dest);
 //
 // Paramaters:
 //   source	- Address of the source data.
-//   dest	- Address of unpack destination in VRAM.
-//            Only first 16 KB of VRAM can be use as destination (0000-3FFF)
-void Pletter_UnpackToVRAM(const void* source, u16 dest);
+//   dest	- Address of unpack destination in VRAM (destLow and destHigh if COMPRESS_VRAM_ADDR is VDP_VRAM_ADDR_17).
+void Pletter_UnpackToVRAM(const void* source, COMPRESS_VRAM_PARAM);

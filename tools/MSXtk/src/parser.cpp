@@ -250,14 +250,14 @@ void ExportTable(ExportParameters* param, ExporterImg* exp, const std::vector<u8
 }
 
 //-----------------------------------------------------------------------------
-// Export data packed with a generic compressor (see MSXtk_compress.h)
+// Export data packed with a generic compressor (see MSXtk_Packer.h)
 // The compressor options are the ones set from the command line (see MSX::ParsePackerOption).
 bool ExportCompressed(ExportParameters* param, ExporterImg* exp, const std::vector<u8>& data)
 {
 	if (data.empty())
 		return true;
 
-	MSX::Packer* packer = MSX::GetPacker(param->comp);
+	MSX::MSXtk_Packer* packer = MSX::GetPacker(param->comp);
 	std::vector<u8> packed;
 	if (!packer->PackChecked(data, packed))
 	{

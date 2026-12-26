@@ -251,7 +251,7 @@ struct MSXiCompressorInfo
 	u32       BpcMask; ///< Supported bits-per-color (BPC_x flags)
 	bool      bYJK;    ///< Supports YJK/YUV color modes
 };
-extern const MSXiCompressorInfo g_MSXiCompressors[9];
+extern const MSXiCompressorInfo g_MSXiCompressors[6];
 
 // Get the information of a MSXi compressor (NULL for the other compressors)
 const MSXiCompressorInfo* GetMSXiCompressor(MSX::Compressor comp);

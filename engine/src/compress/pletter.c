@@ -9,9 +9,11 @@
 // Copyright (c) 2002-2003 Team Bomba under MIT License
 //─────────────────────────────────────────────────────────────────────────────
 #include "pletter.h"
-#include "asm.h"
-#include "system_port.h"
-#include "vdp.h"
+
+#if (COMPRESS_VRAM_ADDR == VDP_VRAM_ADDR_17)
+// 17-bit copy context: start address (high, low), then source (end destination), length, source high and destination high
+u8 g_PletterVRAMCopy[9];
+#endif
 
 //=============================================================================
 // OPTIONS VALIDATION
@@ -21,63 +23,6 @@
 #ifndef PLETTER_LENGTHINDATA
 	#warning PLETTER_LENGTHINDATA is not defined in "msxgl_config.h"! Default value will be used: TRUE
 	#define PLETTER_LENGTHINDATA	FALSE
-#endif
-
-// PLETTER_DI_MODE
-#ifndef PLETTER_DI_MODE
-	#warning PLETTER_DI_MODE is not defined in "msxgl_config.h"! Default value will be used: TRUE
-	#define PLETTER_DI_MODE			PLETTER_DI_LOOP
-#endif
-
-// PLETTER_WRITE_MODE
-#ifndef PLETTER_WRITE_MODE
-	#warning PLETTER_WRITE_MODE is not defined in "msxgl_config.h"! Default value will be used: TRUE
-	#define PLETTER_WRITE_MODE		PLETTER_WRITE_SAFE
-#endif
-
-// Disable interruption mode
-#if (PLETTER_DI_MODE == PLETTER_DI_NONE)
-	#define DI_FULL
-	#define EI_FULL
-	#define DI_LOOP
-	#define EI_LOOP
-#elif (PLETTER_DI_MODE == PLETTER_DI_FULL)
-	#define DI_FULL		di
-	#define EI_FULL		ei
-	#define DI_LOOP
-	#define EI_LOOP
-#elif (PLETTER_DI_MODE == PLETTER_DI_LOOP)
-	#define DI_FULL
-	#define EI_FULL
-	#define DI_LOOP		di
-	#define EI_LOOP		ei
-#endif
-
-// VRAM write timing mode
-#if (PLETTER_WRITE_MODE == PLETTER_WRITE_SAFE) // Safe VRAM write speed (29 t-states)
-	#define PLETTER_WRITE	PLETTER_WRITE_30CC
-
-#elif (PLETTER_WRITE_MODE == PLETTER_WRITE_NODISPLAY) // Safe VRAM write speed when screen display disable (20 t-states)
-	#define PLETTER_WRITE	PLETTER_WRITE_22CC
-
-#elif (PLETTER_WRITE_MODE == PLETTER_WRITE_MINIMAL) // No wait beetween write (17 t-states)
-	#define PLETTER_WRITE	PLETTER_WRITE_17CC
-
-#elif (PLETTER_WRITE_MODE == PLETTER_WRITE_QUICK) // No wait beetween write (12 t-states)
-	#define PLETTER_WRITE	PLETTER_WRITE_12CC
-
-#elif (PLETTER_WRITE_MODE == PLETTER_WRITE_AUTO) // Determine the worst case according to selected screen mode (12~29 t-states)
-
-	#if (VDP_SAFE_ACCESS == VDP_ACCESS_29CC) // 29 CC => 30 CC
-		#define PLETTER_WRITE	PLETTER_WRITE_30CC
-	#elif (VDP_SAFE_ACCESS == VDP_ACCESS_20CC) // 20 CC => 22 CC
-		#define PLETTER_WRITE	PLETTER_WRITE_22CC
-	#elif (VDP_SAFE_ACCESS == VDP_ACCESS_15CC) // 15 CC => 17 CC
-		#define PLETTER_WRITE	PLETTER_WRITE_17CC
-	#elif (VDP_SAFE_ACCESS == VDP_ACCESS_12CC) // 12 CC => 12 CC
-		#define PLETTER_WRITE	PLETTER_WRITE_12CC
-	#endif
-
 #endif
 
 //=============================================================================
@@ -239,39 +184,64 @@ __endasm;
 
 //-----------------------------------------------------------------------------
 // Unpack Pletter compressed data directly to VRAM
-// Only first 16 KB of VRAM can be use as destination (0000-3FFF)
-void Pletter_UnpackToVRAM(const void* source, u16 dest)
+// Based on Pletter v0.5b VRAM Depacker v1.1 by Metalion
+void Pletter_UnpackToVRAM(const void* source, COMPRESS_VRAM_PARAM) __NAKED
 {
 	source;	// HL
-	dest;	// DE
+	COMPRESS_VRAM_PARAM_REF // DE (+ stack)
 
 __asm
-//-----------------------------------------------------------
-// Pletter v0.5b VRAM Depacker v1.1 - 16Kb version
-//  by  Metalion (22-02-2008, 16:54)
-//  https://msx.org/forum/development/msx-development/bitbuster-depack-vram?page=7
-// HL = RAM/ROM source
-// DE = VRAM destination
-//-----------------------------------------------------------
-	DI_FULL
-	push	ix
-
-#if ((VDP_USE_VALIDATOR) && !(MSX_VERSION & MSX_1))
-	// Reset VRAM address bit 14 to 16 (in R#14)
-	xor		a
+#if (COMPRESS_VRAM_ADDR == VDP_VRAM_ADDR_17)
+	pop		bc
+	dec		sp
+	pop		af
+	push	bc
+#endif
+	COMPRESS_DI_F
+#if (COMPRESS_VRAM_ADDR == VDP_VRAM_ADDR_17)
+	ld		(_g_PletterVRAMCopy+0), a
+	ld		(_g_PletterVRAMCopy+1), de
+	add		a, a
+	add		a, a
+	ld		c, a
+	ld		a, d
+	rlca
+	rlca
+	and		#0x03
+	or		c
+	COMPRESS_DI_L
 	out		(P_VDP_REG), a
 	ld		a, #VDP_REG(14)
 	out		(P_VDP_REG), a
+#elif ((VDP_USE_VALIDATOR) && !(MSX_VERSION & MSX_1))
+	xor		a
+	COMPRESS_DI_L
+	out		(P_VDP_REG), a
+	ld		a, #VDP_REG(14)
+	out		(P_VDP_REG), a
+#else
+	COMPRESS_DI_L
 #endif
-
-// VRAM address setup
 	ld		a, e
 	out		(P_VDP_ADDR), a
 	ld		a, d
-	or		#0x40
+#if (COMPRESS_VRAM_ADDR == VDP_VRAM_ADDR_17)
+	and		#0x3F
+#endif
+	or		#F_VDP_WRIT
+	COMPRESS_EI_L
 	out		(P_VDP_ADDR), a
+	push	ix
+	call	v_unpack
+	pop		ix
+	COMPRESS_EI_F
+	ret
 
-// Initialization
+v_unpack:
+#if (PLETTER_LENGTHINDATA)
+	inc		hl
+	inc		hl
+#endif
 	ld		a, (hl)
 	inc		hl
 	exx
@@ -324,7 +294,7 @@ v_lus:
 	add		a, a
 	call	z, getbitexx
 	adc		hl, hl
-	jp		c, v_Depack_out
+	ret		c
 	add		a, a
 	call	z, getbitexx
 	jp		c, v_lus
@@ -379,119 +349,94 @@ v_offsok:
 	sbc		hl, bc
 	pop		bc
 	push	af
-v_offsok_loop:
+#if (COMPRESS_VRAM_ADDR == VDP_VRAM_ADDR_17)
+	call	pletter_vram_copy17				// Z: copy done across banks
+	jr		z, pletter_vram_copy_end
+#endif
+pletter_vram_copy_loop:
 	ld		a, l
-
-.macro PLETTER_WRITE_12CC
-	DI_LOOP
-	out		(P_VDP_1), a	// 12 cc ~~~~~~~~~~
-	ld		a, h			//  5 cc
-	out		(P_VDP_1), a	// 12 cc ~~~~~~~~~~ 17
-	in		a, (P_VDP_DATA)	// 12 cc ~~~~~~~~~~ 12
-	ex		af, af' ;'		//  5 cc
-	ld		a, e			//  5 cc
-	out		(P_VDP_1), a	// 12 cc ~~~~~~~~~~ 22
-	ld		a, d			//  5 cc
-	or		#0x40			//  8 cc
-	out		(P_VDP_1), a	// 12 cc ~~~~~~~~~~ 25
-	ex		af, af' ;'		//  5 cc
-	EI_LOOP
-	out		(P_VDP_DATA), a	// 12 cc ~~~~~~~~~~ 17/22
-.endm
-
-.macro PLETTER_WRITE_17CC
-	DI_LOOP
-	out		(P_VDP_1), a	// 12 cc ~~~~~~~~~~
-	ld		a, h			//  5 cc
-	out		(P_VDP_1), a	// 12 cc ~~~~~~~~~~ 17
-	nop						//  5 cc
-	in		a, (P_VDP_DATA)	// 12 cc ~~~~~~~~~~ 17
-	ex		af, af' ;'		//  5 cc
-	ld		a, e			//  5 cc
-	out		(P_VDP_1), a	// 12 cc ~~~~~~~~~~ 22
-	ld		a, d			//  5 cc
-	or		#0x40			//  8 cc
-	out		(P_VDP_1), a	// 12 cc ~~~~~~~~~~ 25
-	ex		af, af' ;'		//  5 cc
-	EI_LOOP
-	out		(P_VDP_DATA), a	// 12 cc ~~~~~~~~~~ 17/22
-.endm
-
-.macro PLETTER_WRITE_22CC
-	DI_LOOP
-	out		(P_VDP_1), a	// 12 cc ~~~~~~~~~~
-	ld		a, h			//  5 cc
-	nop						//  5 cc
-	out		(P_VDP_1), a	// 12 cc ~~~~~~~~~~ 22
-	nop						//  5 cc
-	nop						//  5 cc
-	in		a, (P_VDP_DATA)	// 12 cc ~~~~~~~~~~ 22
-	ex		af, af' ;'		//  5 cc
-	ld		a, e			//  5 cc
-	out		(P_VDP_1), a	// 12 cc ~~~~~~~~~~ 22
-	ld		a, d			//  5 cc
-	or		#0x40			//  8 cc
-	out		(P_VDP_1), a	// 12 cc ~~~~~~~~~~ 25
-	ex		af, af' ;'		//  5 cc
-	nop						//  5 cc
-	EI_LOOP
-	out		(P_VDP_DATA), a	// 12 cc ~~~~~~~~~~ 22/27
-.endm
-
-.macro PLETTER_WRITE_30CC
-	DI_LOOP
-	out		(P_VDP_1), a	// 12 cc ~~~~~~~~~~
-	ld		a, h			//  5 cc
-	nop						//  5 cc
-	or		#0				//  8 cc
-	out		(P_VDP_1), a	// 12 cc ~~~~~~~~~~ 30
-	nop						//  5 cc
-	nop						//  5 cc
-	or		#0				//  8 cc
-	in		a, (P_VDP_DATA)	// 12 cc ~~~~~~~~~~ 30
-	ex		af, af' ;'		//  5 cc
-	ld		a, e			//  5 cc
-	or		#0				//  8 cc
-	out		(P_VDP_1), a	// 12 cc ~~~~~~~~~~ 30
-	ld		a, d			//  5 cc
-	nop						//  5 cc
-	or		#0x40			//  8 cc
-	out		(P_VDP_1), a	// 12 cc ~~~~~~~~~~ 30
-	ex		af, af' ;'		//  5 cc
-	nop						//  5 cc
-	or		#0				//  8 cc
-	EI_LOOP
-	out		(P_VDP_DATA), a	// 12 cc ~~~~~~~~~~ 30/35
-.endm
-
-	PLETTER_WRITE
-
+	COMPRESS_DI_L
+#if (COMPRESS_VRAM_CC == 12)
+	out		(P_VDP_ADDR), a			// 12 cc ~~~~~~~~~~
+	ld		a, h					//  5 cc
+	out		(P_VDP_ADDR), a			// 12 cc ~~~~~~~~~~ 17
+	in		a, (P_VDP_DATA)			// 12 cc ~~~~~~~~~~ 12
+	ex		af, af' ;'				//  5 cc
+	ld		a, e					//  5 cc
+	out		(P_VDP_ADDR), a			// 12 cc ~~~~~~~~~~ 22
+	ld		a, d					//  5 cc
+	or		#F_VDP_WRIT				//  8 cc
+	out		(P_VDP_ADDR), a			// 12 cc ~~~~~~~~~~ 25
+	ex		af, af' ;'				//  5 cc
+	COMPRESS_EI_L
+	out		(P_VDP_DATA), a			// 12 cc ~~~~~~~~~~ 17/22
+#elif (COMPRESS_VRAM_CC == 17)
+	out		(P_VDP_ADDR), a			// 12 cc ~~~~~~~~~~
+	ld		a, h					//  5 cc
+	out		(P_VDP_ADDR), a			// 12 cc ~~~~~~~~~~ 17
+	nop								//  5 cc
+	in		a, (P_VDP_DATA)			// 12 cc ~~~~~~~~~~ 17
+	ex		af, af' ;'				//  5 cc
+	ld		a, e					//  5 cc
+	out		(P_VDP_ADDR), a			// 12 cc ~~~~~~~~~~ 22
+	ld		a, d					//  5 cc
+	or		#F_VDP_WRIT				//  8 cc
+	out		(P_VDP_ADDR), a			// 12 cc ~~~~~~~~~~ 25
+	ex		af, af' ;'				//  5 cc
+	COMPRESS_EI_L
+	out		(P_VDP_DATA), a			// 12 cc ~~~~~~~~~~ 17/22
+#elif (COMPRESS_VRAM_CC == 22)
+	out		(P_VDP_ADDR), a			// 12 cc ~~~~~~~~~~
+	ld		a, h					//  5 cc
+	nop								//  5 cc
+	out		(P_VDP_ADDR), a			// 12 cc ~~~~~~~~~~ 22
+	nop								//  5 cc
+	nop								//  5 cc
+	in		a, (P_VDP_DATA)			// 12 cc ~~~~~~~~~~ 22
+	ex		af, af' ;'				//  5 cc
+	ld		a, e					//  5 cc
+	out		(P_VDP_ADDR), a			// 12 cc ~~~~~~~~~~ 22
+	ld		a, d					//  5 cc
+	or		#F_VDP_WRIT				//  8 cc
+	out		(P_VDP_ADDR), a			// 12 cc ~~~~~~~~~~ 25
+	ex		af, af' ;'				//  5 cc
+	nop								//  5 cc
+	COMPRESS_EI_L
+	out		(P_VDP_DATA), a			// 12 cc ~~~~~~~~~~ 22/27
+#else // 30 cc
+	out		(P_VDP_ADDR), a			// 12 cc ~~~~~~~~~~
+	ld		a, h					//  5 cc
+	nop								//  5 cc
+	or		#0						//  8 cc
+	out		(P_VDP_ADDR), a			// 12 cc ~~~~~~~~~~ 30
+	nop								//  5 cc
+	nop								//  5 cc
+	or		#0						//  8 cc
+	in		a, (P_VDP_DATA)			// 12 cc ~~~~~~~~~~ 30
+	ex		af, af' ;'				//  5 cc
+	ld		a, e					//  5 cc
+	or		#0						//  8 cc
+	out		(P_VDP_ADDR), a			// 12 cc ~~~~~~~~~~ 30
+	ld		a, d					//  5 cc
+	nop								//  5 cc
+	or		#F_VDP_WRIT				//  8 cc
+	out		(P_VDP_ADDR), a			// 12 cc ~~~~~~~~~~ 30
+	ex		af, af' ;'				//  5 cc
+	nop								//  5 cc
+	or		#0						//  8 cc
+	COMPRESS_EI_L
+	out		(P_VDP_DATA), a			// 12 cc ~~~~~~~~~~ 30/35
+#endif
 	inc		de
 	cpi
-	jp		pe, v_offsok_loop
+	jp		pe, pletter_vram_copy_loop
+#if (COMPRESS_VRAM_ADDR == VDP_VRAM_ADDR_17)
+	ld		de, (_g_PletterVRAMCopy+3)
+pletter_vram_copy_end:
+#endif
 	pop		af
 	pop		hl
 	jp		(iy)
-
-// getbit:
-	// ld		a, (hl)
-	// inc		hl
-	// rla
-	// ret
-
-// getbitexx:
-	// exx
-	// ld		a, (hl)
-	// inc		hl
-	// exx
-	// rla
-	// ret
-
-// Depacker exit
-v_Depack_out:
-	pop		ix
-	EI_FULL
-	ret
 
 v_modes:
 	.dw		v_offsok
@@ -502,5 +447,151 @@ v_modes:
 	.dw		v_mode6
 	.dw		v_mode7
 
+
+#if (COMPRESS_VRAM_ADDR == VDP_VRAM_ADDR_17)
+// 17-bit copy setup (HL: source, DE: destination, BC: length)
+pletter_vram_copy17:
+	ld		(_g_PletterVRAMCopy+3), hl
+	ld		(_g_PletterVRAMCopy+5), bc
+	// Destination high bit: start high bit, +1 if the low address wrapped
+	ld		hl, (_g_PletterVRAMCopy+1)
+	ld		a, e
+	sub		l
+	ld		a, d
+	sbc		a, h
+	ld		a, (_g_PletterVRAMCopy+0)
+	adc		a, #0
+	ld		(_g_PletterVRAMCopy+8), a
+	ld		c, a
+	// Source high bit: destination high bit, -1 if the source is above the destination (wrapped)
+	ld		hl, (_g_PletterVRAMCopy+3)
+	ld		a, e
+	sub		l
+	ld		a, d
+	sbc		a, h
+	ld		a, c
+	sbc		a, #0
+	ld		(_g_PletterVRAMCopy+7), a
+	add		a, a
+	add		a, a
+	ld		b, a
+	ld		a, h
+	rlca
+	rlca
+	and		#0x03
+	or		b
+	ld		b, a					// B = source 16 KB bank
+	ld		hl, (_g_PletterVRAMCopy+5)
+	dec		hl
+	add		hl, de
+	ld		a, c
+	adc		a, #0
+	add		a, a
+	add		a, a
+	ld		c, a
+	ld		a, h
+	rlca
+	rlca
+	and		#0x03
+	or		c						// A = last destination byte 16 KB bank
+	cp		b
+	jr		nz, pletter_vram_copy17_slow
+	// Same bank for the whole copy: setup the 14-bit copy (end destination in context)
+	COMPRESS_DI_L
+	out		(P_VDP_REG), a
+	ld		a, #VDP_REG(14)
+	COMPRESS_EI_L
+	out		(P_VDP_REG), a
+	ld		hl, (_g_PletterVRAMCopy+5)
+	add		hl, de
+	ex		de, hl
+	ld		bc, (_g_PletterVRAMCopy+3)
+	ld		(_g_PletterVRAMCopy+3), de
+	ld		a, h
+	and		#0x3F
+	ld		d, a
+	ld		e, l
+	ld		a, b
+	and		#0x3F
+	ld		h, a
+	ld		l, c
+	ld		bc, (_g_PletterVRAMCopy+5)
+	inc		a						// NZ
+	ret
+
+	// Copy across banks: set both 17-bit addresses for each byte
+pletter_vram_copy17_slow:
+	ld		hl, (_g_PletterVRAMCopy+3)
+pletter_vram_copy17_loop:
+	ld		a, (_g_PletterVRAMCopy+7)
+	add		a, a
+	add		a, a
+	ld		b, a
+	ld		a, h
+	rlca
+	rlca
+	and		#0x03
+	or		b
+	COMPRESS_DI_L
+	out		(P_VDP_REG), a
+	ld		a, #VDP_REG(14)
+	out		(P_VDP_REG), a
+	ld		a, l
+	out		(P_VDP_ADDR), a
+	ld		a, h
+	and		#0x3F
+	out		(P_VDP_ADDR), a
+	nop
+	nop
+	or		#0
+	in		a, (P_VDP_DATA)
+	ld		c, a
+	ld		a, (_g_PletterVRAMCopy+8)
+	add		a, a
+	add		a, a
+	ld		b, a
+	ld		a, d
+	rlca
+	rlca
+	and		#0x03
+	or		b
+	out		(P_VDP_REG), a
+	ld		a, #VDP_REG(14)
+	out		(P_VDP_REG), a
+	ld		a, e
+	out		(P_VDP_ADDR), a
+	ld		a, d
+	and		#0x3F
+	or		#F_VDP_WRIT
+	out		(P_VDP_ADDR), a
+	ld		a, c
+	nop
+	or		#0
+	COMPRESS_EI_L
+	out		(P_VDP_DATA), a
+	inc		hl
+	ld		a, h
+	or		l
+	jr		nz, pletter_vram_copy17_src
+	ld		a, (_g_PletterVRAMCopy+7)
+	inc		a
+	ld		(_g_PletterVRAMCopy+7), a
+pletter_vram_copy17_src:
+	inc		de
+	ld		a, d
+	or		e
+	jr		nz, pletter_vram_copy17_dst
+	ld		a, (_g_PletterVRAMCopy+8)
+	inc		a
+	ld		(_g_PletterVRAMCopy+8), a
+pletter_vram_copy17_dst:
+	ld		bc, (_g_PletterVRAMCopy+5)
+	dec		bc
+	ld		(_g_PletterVRAMCopy+5), bc
+	ld		a, b
+	or		c
+	jr		nz, pletter_vram_copy17_loop
+	ret								// Z
+#endif
 __endasm;
 }

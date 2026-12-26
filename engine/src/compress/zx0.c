@@ -11,6 +11,11 @@
 //─────────────────────────────────────────────────────────────────────────────
 #include "zx0.h"
 
+#if (COMPRESS_VRAM_ADDR == VDP_VRAM_ADDR_17)
+// 17-bit copy context: start address (high, low), then source (end destination), length, source high and destination high
+u8 g_ZX0VRAMCopy[9];
+#endif
+
 #if (ZX0_MODE == ZX0_MODE_STANDARD)
 
 //-----------------------------------------------------------------------------
@@ -912,3 +917,328 @@ __endasm;
 }
 
 #endif
+//-----------------------------------------------------------------------------
+// Unpack ZX0 compressed data directly to VRAM ("Standard" version)
+void ZX0_UnpackToVRAM(const void* source, COMPRESS_VRAM_PARAM) __NAKED
+{
+	source;	// HL
+	COMPRESS_VRAM_PARAM_REF // DE (+ stack)
+
+__asm
+#if (COMPRESS_VRAM_ADDR == VDP_VRAM_ADDR_17)
+	pop		bc
+	dec		sp
+	pop		af
+	push	bc
+#endif
+	COMPRESS_DI_F
+#if (COMPRESS_VRAM_ADDR == VDP_VRAM_ADDR_17)
+	ld		(_g_ZX0VRAMCopy+0), a
+	ld		(_g_ZX0VRAMCopy+1), de
+	add		a, a
+	add		a, a
+	ld		c, a
+	ld		a, d
+	rlca
+	rlca
+	and		#0x03
+	or		c
+	COMPRESS_DI_L
+	out		(P_VDP_REG), a
+	ld		a, #VDP_REG(14)
+	out		(P_VDP_REG), a
+#elif ((VDP_USE_VALIDATOR) && !(MSX_VERSION & MSX_1))
+	xor		a
+	COMPRESS_DI_L
+	out		(P_VDP_REG), a
+	ld		a, #VDP_REG(14)
+	out		(P_VDP_REG), a
+#else
+	COMPRESS_DI_L
+#endif
+	ld		a, e
+	out		(P_VDP_ADDR), a
+	ld		a, d
+#if (COMPRESS_VRAM_ADDR == VDP_VRAM_ADDR_17)
+	and		#0x3F
+#endif
+	or		#F_VDP_WRIT
+	COMPRESS_EI_L
+	out		(P_VDP_ADDR), a
+	call	dzx0v_standard
+	COMPRESS_EI_F
+	ret
+
+dzx0v_standard:
+	ld      bc, #0xFFFF             // preserve default offset 1
+	push    bc
+	inc     bc
+	ld      a, #0x80
+dzx0v_literals:
+	call    dzx0v_elias             // obtain length
+	push    af
+	ex		de, hl
+	add		hl, bc
+	ex		de, hl
+	ld		a, c
+	dec		bc
+	inc		b
+	ld		c, b
+	ld		b, a
+	ld		a, c
+	ld		c, #P_VDP_DATA
+zx0_vram_literal_loop:
+#if (COMPRESS_VRAM_CC == 12)
+	otir
+#else
+	outi							// 18 cc
+	jp		nz, zx0_vram_literal_loop	// 11 cc
+#endif
+	dec		a
+	jr		nz, zx0_vram_literal_loop
+	ld		c, b
+	pop     af
+	add     a, a                    // copy from last offset or new offset?
+	jr      c, dzx0v_new_offset
+	call    dzx0v_elias             // obtain length
+dzx0v_copy:
+	ex      (sp), hl                // preserve source, restore offset
+	push    hl                      // preserve offset
+	add     hl, de                  // calculate destination - offset
+	push    af
+#if (COMPRESS_VRAM_ADDR == VDP_VRAM_ADDR_17)
+	call	zx0_vram_copy17				// Z: copy done across banks
+	jr		z, zx0_vram_copy_end
+#endif
+zx0_vram_copy_loop:
+	ld		a, l
+	COMPRESS_DI_L
+#if (COMPRESS_VRAM_CC == 12)
+	out		(P_VDP_ADDR), a			// 12 cc ~~~~~~~~~~
+	ld		a, h					//  5 cc
+	out		(P_VDP_ADDR), a			// 12 cc ~~~~~~~~~~ 17
+	in		a, (P_VDP_DATA)			// 12 cc ~~~~~~~~~~ 12
+	ex		af, af' ;'				//  5 cc
+	ld		a, e					//  5 cc
+	out		(P_VDP_ADDR), a			// 12 cc ~~~~~~~~~~ 22
+	ld		a, d					//  5 cc
+	or		#F_VDP_WRIT				//  8 cc
+	out		(P_VDP_ADDR), a			// 12 cc ~~~~~~~~~~ 25
+	ex		af, af' ;'				//  5 cc
+	COMPRESS_EI_L
+	out		(P_VDP_DATA), a			// 12 cc ~~~~~~~~~~ 17/22
+#else // 30 cc
+	out		(P_VDP_ADDR), a			// 12 cc ~~~~~~~~~~
+	ld		a, h					//  5 cc
+	nop								//  5 cc
+	or		#0						//  8 cc
+	out		(P_VDP_ADDR), a			// 12 cc ~~~~~~~~~~ 30
+	nop								//  5 cc
+	nop								//  5 cc
+	or		#0						//  8 cc
+	in		a, (P_VDP_DATA)			// 12 cc ~~~~~~~~~~ 30
+	ex		af, af' ;'				//  5 cc
+	ld		a, e					//  5 cc
+	or		#0						//  8 cc
+	out		(P_VDP_ADDR), a			// 12 cc ~~~~~~~~~~ 30
+	ld		a, d					//  5 cc
+	nop								//  5 cc
+	or		#F_VDP_WRIT				//  8 cc
+	out		(P_VDP_ADDR), a			// 12 cc ~~~~~~~~~~ 30
+	ex		af, af' ;'				//  5 cc
+	nop								//  5 cc
+	or		#0						//  8 cc
+	COMPRESS_EI_L
+	out		(P_VDP_DATA), a			// 12 cc ~~~~~~~~~~ 30/35
+#endif
+	inc		de
+	cpi
+	jp		pe, zx0_vram_copy_loop
+#if (COMPRESS_VRAM_ADDR == VDP_VRAM_ADDR_17)
+	ld		de, (_g_ZX0VRAMCopy+3)
+zx0_vram_copy_end:
+#endif
+	pop     af
+	pop     hl                      // restore offset
+	ex      (sp), hl                // preserve offset, restore source
+	add     a, a                    // copy from literals or new offset?
+	jr      nc, dzx0v_literals
+dzx0v_new_offset:
+	pop     bc                      // discard last offset
+	ld      c, #0xFE                // prepare negative offset
+	call    dzx0v_elias_loop        // obtain offset MSB
+	inc     c
+	ret     z                       // check end marker
+	ld      b, c
+	ld      c, (hl)                 // obtain offset LSB
+	inc     hl
+	rr      b                       // last offset bit becomes first length bit
+	rr      c
+	push    bc                      // preserve new offset
+	ld      bc, #1                  // obtain length
+	call    nc, dzx0v_elias_backtrack
+	inc     bc
+	jr      dzx0v_copy
+dzx0v_elias:
+	inc     c                       // interlaced Elias gamma coding
+dzx0v_elias_loop:
+	add     a, a
+	jr      nz, dzx0v_elias_skip
+	ld      a, (hl)                 // load another group of 8 bits
+	inc     hl
+	rla
+dzx0v_elias_skip:
+	ret     c
+dzx0v_elias_backtrack:
+	add     a, a
+	rl      c
+	rl      b
+	jr      dzx0v_elias_loop
+
+#if (COMPRESS_VRAM_ADDR == VDP_VRAM_ADDR_17)
+// 17-bit copy setup (HL: source, DE: destination, BC: length)
+zx0_vram_copy17:
+	ld		(_g_ZX0VRAMCopy+3), hl
+	ld		(_g_ZX0VRAMCopy+5), bc
+	// Destination high bit: start high bit, +1 if the low address wrapped
+	ld		hl, (_g_ZX0VRAMCopy+1)
+	ld		a, e
+	sub		l
+	ld		a, d
+	sbc		a, h
+	ld		a, (_g_ZX0VRAMCopy+0)
+	adc		a, #0
+	ld		(_g_ZX0VRAMCopy+8), a
+	ld		c, a
+	// Source high bit: destination high bit, -1 if the source is above the destination (wrapped)
+	ld		hl, (_g_ZX0VRAMCopy+3)
+	ld		a, e
+	sub		l
+	ld		a, d
+	sbc		a, h
+	ld		a, c
+	sbc		a, #0
+	ld		(_g_ZX0VRAMCopy+7), a
+	add		a, a
+	add		a, a
+	ld		b, a
+	ld		a, h
+	rlca
+	rlca
+	and		#0x03
+	or		b
+	ld		b, a					// B = source 16 KB bank
+	ld		hl, (_g_ZX0VRAMCopy+5)
+	dec		hl
+	add		hl, de
+	ld		a, c
+	adc		a, #0
+	add		a, a
+	add		a, a
+	ld		c, a
+	ld		a, h
+	rlca
+	rlca
+	and		#0x03
+	or		c						// A = last destination byte 16 KB bank
+	cp		b
+	jr		nz, zx0_vram_copy17_slow
+	// Same bank for the whole copy: setup the 14-bit copy (end destination in context)
+	COMPRESS_DI_L
+	out		(P_VDP_REG), a
+	ld		a, #VDP_REG(14)
+	COMPRESS_EI_L
+	out		(P_VDP_REG), a
+	ld		hl, (_g_ZX0VRAMCopy+5)
+	add		hl, de
+	ex		de, hl
+	ld		bc, (_g_ZX0VRAMCopy+3)
+	ld		(_g_ZX0VRAMCopy+3), de
+	ld		a, h
+	and		#0x3F
+	ld		d, a
+	ld		e, l
+	ld		a, b
+	and		#0x3F
+	ld		h, a
+	ld		l, c
+	ld		bc, (_g_ZX0VRAMCopy+5)
+	inc		a						// NZ
+	ret
+
+	// Copy across banks: set both 17-bit addresses for each byte
+zx0_vram_copy17_slow:
+	ld		hl, (_g_ZX0VRAMCopy+3)
+zx0_vram_copy17_loop:
+	ld		a, (_g_ZX0VRAMCopy+7)
+	add		a, a
+	add		a, a
+	ld		b, a
+	ld		a, h
+	rlca
+	rlca
+	and		#0x03
+	or		b
+	COMPRESS_DI_L
+	out		(P_VDP_REG), a
+	ld		a, #VDP_REG(14)
+	out		(P_VDP_REG), a
+	ld		a, l
+	out		(P_VDP_ADDR), a
+	ld		a, h
+	and		#0x3F
+	out		(P_VDP_ADDR), a
+	nop
+	nop
+	or		#0
+	in		a, (P_VDP_DATA)
+	ld		c, a
+	ld		a, (_g_ZX0VRAMCopy+8)
+	add		a, a
+	add		a, a
+	ld		b, a
+	ld		a, d
+	rlca
+	rlca
+	and		#0x03
+	or		b
+	out		(P_VDP_REG), a
+	ld		a, #VDP_REG(14)
+	out		(P_VDP_REG), a
+	ld		a, e
+	out		(P_VDP_ADDR), a
+	ld		a, d
+	and		#0x3F
+	or		#F_VDP_WRIT
+	out		(P_VDP_ADDR), a
+	ld		a, c
+	nop
+	or		#0
+	COMPRESS_EI_L
+	out		(P_VDP_DATA), a
+	inc		hl
+	ld		a, h
+	or		l
+	jr		nz, zx0_vram_copy17_src
+	ld		a, (_g_ZX0VRAMCopy+7)
+	inc		a
+	ld		(_g_ZX0VRAMCopy+7), a
+zx0_vram_copy17_src:
+	inc		de
+	ld		a, d
+	or		e
+	jr		nz, zx0_vram_copy17_dst
+	ld		a, (_g_ZX0VRAMCopy+8)
+	inc		a
+	ld		(_g_ZX0VRAMCopy+8), a
+zx0_vram_copy17_dst:
+	ld		bc, (_g_ZX0VRAMCopy+5)
+	dec		bc
+	ld		(_g_ZX0VRAMCopy+5), bc
+	ld		a, b
+	or		c
+	jr		nz, zx0_vram_copy17_loop
+	ret								// Z
+#endif
+__endasm;
+}

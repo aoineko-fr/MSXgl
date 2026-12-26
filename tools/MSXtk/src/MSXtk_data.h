@@ -87,11 +87,11 @@ enum Compressor : u16
 	COMPRESS_Crop_Mask     = 0x000F, // Bits mask
 
 	// RLE compression
-	COMPRESS_RLE0          = 0x0010, ///< Run-length encoding of transparent blocs (7-bits for block length)
-	COMPRESS_RLE4          = 0x0020, ///< Run-length encoding for all colors (4-bits for block length)
-	COMPRESS_RLE8          = 0x0030, ///< Run-length encoding for all colors (8-bits for block length)
+	COMPRESS_RLE0          = 0x0010, ///< Run-length encoding of zero bytes (7-bits for block length)
+	COMPRESS_RLE4          = 0x0020, ///< Run-length encoding of 4-bit values (4-bits for block length)
+	COMPRESS_RLE8          = 0x0030, ///< Run-length encoding of bytes (8-bits for block length)
 	COMPRESS_RLEp          = 0x0040, ///< Pattern based run-length encoding (6-bits for block length)
-	COMPRESS_RLE_Mask      = 0x0030, // Bits mask (MSXi RLE0/4/8 only, same as the engine msxi.h)
+	COMPRESS_RLEb          = 0x0050, ///< Run-length encoding of bits (8-bits for block length)
 
 	// 3rd party compressor
 	COMPRESS_Pletter       = 0x0100, ///< Pletter v0.5c1 by XL2S Entertainment

@@ -165,11 +165,11 @@ void MGC_LoadtileBank(u8 asset, u16 destLow, u8 destHigh, u8 bank)
 	if (MGC_IsAssetCompressed(asset))
 	{
 		if (bank & 0b001)
-			Pletter_UnpackToVRAM(src, destLow);
+			Pletter_UnpackToVRAM(src, COMPRESS_VRAM_ARG(destLow, destHigh));
 		if (bank & 0b010)
-			Pletter_UnpackToVRAM(src, destLow + 0x0800);
+			Pletter_UnpackToVRAM(src, COMPRESS_VRAM_ARG(destLow + 0x0800, destHigh));
 		if (bank & 0b100)
-			Pletter_UnpackToVRAM(src, destLow + 0x1000);
+			Pletter_UnpackToVRAM(src, COMPRESS_VRAM_ARG(destLow + 0x1000, destHigh));
 	}
 	else
 	{
@@ -391,7 +391,7 @@ bool MGC_UpdateSprite(u8 op)
 		u8 pat   = *++g_MGC_Pointer;
 		SET_BANK_SEGMENT(MGC_DATA_BANK, MGC_GetAssetSegment(asset));
 		if (MGC_IsAssetCompressed(asset))
-			Pletter_UnpackToVRAM(MGC_GetAssetAddress(asset), g_SpritePatternLow + (pat * 8));
+			Pletter_UnpackToVRAM(MGC_GetAssetAddress(asset), COMPRESS_VRAM_ARG(g_SpritePatternLow + (pat * 8), g_SpritePatternHigh));
 		else
 			VDP_WriteVRAM(MGC_GetAssetAddress(asset), g_SpritePatternLow + (pat * 8), g_SpritePatternHigh, MGC_GetAssetSize(asset));
 			// VDP_WriteVRAM_16K(MGC_GetAssetAddress(asset), g_SpritePatternLow + (pat * 8), MGC_GetAssetSize(asset));

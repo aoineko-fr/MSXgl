@@ -11,6 +11,7 @@
 #pragma once
 
 #include "core.h"
+#include "compress/unpack.h"
 
 //-----------------------------------------------------------------------------
 // OPTIONS VALIDATION
@@ -33,3 +34,11 @@
 //   source	- Address of the source data.
 //   dest	- Address of unpack destination in RAM.
 void LZ48_UnpackToRAM(const void* source, void* dest);
+
+// Function: LZ48_UnpackToVRAM
+// Unpack LZ48 compressed data directly to VRAM
+//
+// Paramaters:
+//   source	- Address of the source data.
+//   dest	- Address of unpack destination in VRAM (destLow and destHigh if COMPRESS_VRAM_ADDR is VDP_VRAM_ADDR_17).
+void LZ48_UnpackToVRAM(const void* source, COMPRESS_VRAM_PARAM);
