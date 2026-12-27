@@ -42,12 +42,10 @@
 #define MGC_USE_SPRITE				TRUE
 #define MGC_USE_EVENT				TRUE
 #define MGC_DATA_BANK				2
+#define MGC_DATA_ADDR				(MGC_DATA_BANK << 14)
 #define MGC_TASK_MAX				10
 #define MGC_MUSIC_PLAYER			MGC_MUSIC_PLAYER_AKY_6CH
 #define MGC_SFX_PLAYER				MGC_SFX_PLAYER_SAME
-
-
-
 
 // MGC data compressors
 #define MGC_COMPRESS_NONE			0
@@ -94,9 +92,11 @@ typedef struct MGC_Header
 #define MGC_ASSET_TYPE_TILE_COL		0x01 // Tiles color
 #define MGC_ASSET_TYPE_TILE_LAY		0x02 // Tiles layout
 #define MGC_ASSET_TYPE_SPRT_PAT		0x03 // Sprite pattern
-#define MGC_ASSET_TYPE_BMP			0x07 // Bitmap
+#define MGC_ASSET_TYPE_BMP			0x04 // Bitmap
+#define MGC_ASSET_TYPE_PALETTE		0x05 // Movie
 #define MGC_ASSET_TYPE_MUSIC		0x08 // Music
 #define MGC_ASSET_TYPE_SFX			0x09 // SFX
+#define MGC_ASSET_TYPE_MOVIE		0x0A // Movie
 #define MGC_ASSET_TYPE_TEXT			0x0C // Plain text
 #define MGC_ASSET_TYPE_LOC			0x0D // Localized text
 
@@ -119,6 +119,7 @@ enum MGC_TASK
 {
 	MGC_TASK_SPRITE_MOVE, // Move sprite
 	MGC_TASK_PRINT_SEQ, // Print a string character per character
+	MGC_TASK_MOVIE_PLAY, // Play a movie
 };
 
 // MGC_TASK_SPRITE_MOVE data structure
@@ -138,6 +139,12 @@ typedef struct MGC_TaskData_PrintSeq
 	u8        Wait;
 } MGC_TaskData_PrintSeq;
 
+// MGC_TASK_MOVIE_PLAY data structure
+typedef struct MGC_TaskData_MoviePlay
+{
+	u16         Segment;
+} MGC_TaskData_MoviePlay;
+
 // MGC task structure
 typedef struct MGC_Task
 {
@@ -147,6 +154,7 @@ typedef struct MGC_Task
 	{
 		MGC_TaskData_SpriteMove SpriteMoveData; // 6 bytes
 		MGC_TaskData_PrintSeq   PrintSeqData; // 3 bytes
+		MGC_TaskData_MoviePlay  MoviePlay; // 2 bytes
 	};
 	
 } MGC_Task;
@@ -205,6 +213,10 @@ enum MGC_EVENT
 // BITMAP							4
 
 // PALETTE							5
+#define MGC_OP_PAL_SET_FULL			0x50 // aa					Set a full palette (15 or 16 colors according to VDP_USE_PALETTE16)
+#define MGC_OP_PAL_SET_PART			0x51 // aa					Set a partial palette (color number and start index are in asset 'size' parameter)
+#define MGC_OP_PAL_FADE_BLACK		0x5E // tt
+#define MGC_OP_PAL_FADE_WHITE		0x5F // tt
 
 // PAWN								6
 
@@ -217,15 +229,19 @@ enum MGC_EVENT
 #define MGC_OP_AUDIO_FADE_IN		0x8E // tt					Fade in sound
 #define MGC_OP_AUDIO_FADE_OUT		0x8F // tt					Fade out sound
 
+// MOVIE							10
+#define MGC_OP_MOVIE_PLAY			0xA0 // aa					Play the given movie
+#define MGC_OP_MOVIE_STOP			0xA1 // -					Stop current movie
+
 // WAIT (4-bit)
 #define MGC_OP_WAIT4				0xE0 // -					Wait n+1 cycles (1~16)
 
 // SYSTEM
 #define MGC_OP_WAIT8				0xF0 // nn					Wait nn+1 frames (1~256)
 #define MGC_OP_WAIT16				0xF1 // nnnn				Wait nnnn+1 frames (1~65536)
-#define MGC_OP_WAIT_TASK			0xF2 // -					Wait for tasks completion
-#define MGC_OP_WAIT_EVENT			0xF3 // ee					Wait for a given event
-#define MGC_OP_F4					0xF4
+#define MGC_OP_WAIT_TASK			0xF2 // nn					Wait for completion of a given tasks id
+#define MGC_OP_WAIT_ALL_TASK		0xF3 // -					Wait for all tasks completion
+#define MGC_OP_WAIT_EVENT			0xF4 // ee					Wait for a given event
 #define MGC_OP_F5					0xF5
 #define MGC_OP_F6					0xF6
 #define MGC_OP_F7					0xF7

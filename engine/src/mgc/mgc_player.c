@@ -10,17 +10,13 @@
 // INCLUDES
 //=============================================================================
 #include "msxgl.h"
+#include "mgc_player.h"
 #include "memory.h"
 #include "debug.h"
-
 #include "localize.h"
-
-#include "mgc_player.h"
-
 #include "compress/pletter.h"
-#if (MGC_MUSIC_PLAYER == MGC_MUSIC_PLAYER_AKY_6CH)
 #include "arkos/aky_6ch_player.h"
-#endif
+#include "mgv/mgv_player.h"
 
 //=============================================================================
 // DEFINES
@@ -38,6 +34,7 @@ bool MGC_UpdateBitmap(u8 op);
 bool MGC_UpdatePalette(u8 op);
 bool MGC_UpdatePawn(u8 op);
 bool MGC_UpdateAudio(u8 op);
+bool MGC_UpdateMovie(u8 op);
 bool MGC_UpdateWait(u8 op);
 bool MGC_UpdateSystem(u8 op);
 bool MGC_UpdateDummy(u8 op);
@@ -45,7 +42,11 @@ bool MGC_UpdateDummy(u8 op);
 // Helper functions template
 bool MGC_RegisterTask();
 void MGC_LoadtileBank(u8 asset, u16 destLow, u8 destHigh, u8 bank);
+u8 MGC_GetFreeTask();
+bool MGC_HasPendingTask(u8 id);
+u8 MGC_GetPendingTaskNumber();
 
+void MovieEventCallback(u8 cmd);
 
 //=============================================================================
 // READ-ONLY DATA
@@ -67,7 +68,7 @@ const MGC_UpdateFunc g_MGC_UpdateCB[16] =
 	MGC_UpdateDummy,   // 7x - 
 	MGC_UpdateAudio,   // 8x - AUDIO
 	MGC_UpdateDummy,   // 9x - 
-	MGC_UpdateDummy,   // Ax - 
+	MGC_UpdateMovie,   // Ax - MOVIE
 	MGC_UpdateDummy,   // Bx - 
 	MGC_UpdateDummy,   // Cx - 
 	MGC_UpdateDummy,   // Dx - 
@@ -86,6 +87,7 @@ const u8* g_MGC_Pointer = NULL;
 const u8* g_MGC_Return = NULL;
 MGC_EventCB g_MGC_EventCB = NULL;
 MGC_Task g_MGC_Task[MGC_TASK_MAX];
+MGC_Task* g_MGC_CurTask = NULL;
 
 #if (MGC_MUSIC_PLAYER != MGC_MUSIC_PLAYER_NONE)
 u8 g_MGC_MusicSeg = 0xFF;
@@ -113,6 +115,10 @@ bool MGC_Initialize(const u8* data)
 	g_MGC_Pointer = data + sizeof(MGC_Header) + g_MGC_Header->AssetNumber * sizeof(MGC_Asset);
 	g_MGC_Wait = 0;
 	Mem_Set(0, g_MGC_Task, sizeof(MGC_Task) * MGC_TASK_MAX);
+
+	// Initialize movie replayer
+	MGV_Initialize(MovieEventCallback);
+
 	return TRUE;
 }
 
@@ -133,6 +139,8 @@ void MGC_InterruptHandler()
 		SET_BANK_SEGMENT(MGC_DATA_BANK, seg);
 	}
 #endif
+
+	MGV_VBlankHandler();
 }
 
 //-----------------------------------------------------------------------------
@@ -184,7 +192,7 @@ void MGC_LoadtileBank(u8 asset, u16 destLow, u8 destHigh, u8 bank)
 }
 
 //-----------------------------------------------------------------------------
-// 
+// Return the first free task index
 u8 MGC_GetFreeTask()
 {
 	loop (i, MGC_TASK_MAX)
@@ -194,8 +202,18 @@ u8 MGC_GetFreeTask()
 }
 
 //-----------------------------------------------------------------------------
-// 
-u8 MGC_ActiveTaskNumber()
+// Check if a given type of task is pending
+bool MGC_HasPendingTask(u8 id)
+{
+	loop (i, MGC_TASK_MAX)
+		if ((g_MGC_Task[i].Timer > 0) && (g_MGC_Task[i].Id == id))
+			return TRUE;
+	return FALSE;
+}
+
+//-----------------------------------------------------------------------------
+// Get the number of pending task
+u8 MGC_GetPendingTaskNumber()
 {
 	u8 ret = 0;
 	loop (i, MGC_TASK_MAX)
@@ -205,44 +223,73 @@ u8 MGC_ActiveTaskNumber()
 }
 
 //-----------------------------------------------------------------------------
+// Default event callback
+void MovieEventCallback(u8 cmd)
+{
+	switch(cmd)
+	{
+		case MGV_CMD_END_VIDEO:
+		{
+			g_MGC_CurTask->Timer = 0;
+			break;			
+		}
+
+		case MGV_CMD_END_SEGMENT:
+		{
+			SET_BANK_SEGMENT(MGC_DATA_BANK, ++g_MGC_CurTask->MoviePlay.Segment);
+			MGV_Jump((const u8*)MGC_DATA_ADDR);
+			break;
+		}
+	}
+}
+
+//-----------------------------------------------------------------------------
 // Update pending tasks
 bool MGC_UpdateTask()
 {
 	bool bContinue = TRUE;
 	loop (i, MGC_TASK_MAX)
 	{
-		if (g_MGC_Task[i].Timer != 0)
+		g_MGC_CurTask = &g_MGC_Task[i]; 
+		if (g_MGC_CurTask->Timer != 0)
 		{
-			g_MGC_Task[i].Timer--;
+			g_MGC_CurTask->Timer--;
 
-			switch (g_MGC_Task[i].Id)
+			switch (g_MGC_CurTask->Id)
 			{
 				case MGC_TASK_SPRITE_MOVE:
 				{
-					g_MGC_Task[i].SpriteMoveData.X += g_MGC_Task[i].SpriteMoveData.DX; 
-					g_MGC_Task[i].SpriteMoveData.Y += g_MGC_Task[i].SpriteMoveData.DY;
-					VDP_SetSpritePosition(g_MGC_Task[i].SpriteMoveData.Sprite, (u8)(g_MGC_Task[i].SpriteMoveData.X >> 4), (u8)(g_MGC_Task[i].SpriteMoveData.Y >> 4));
+					g_MGC_CurTask->SpriteMoveData.X += g_MGC_CurTask->SpriteMoveData.DX; 
+					g_MGC_CurTask->SpriteMoveData.Y += g_MGC_CurTask->SpriteMoveData.DY;
+					VDP_SetSpritePosition(g_MGC_CurTask->SpriteMoveData.Sprite, (u8)(g_MGC_CurTask->SpriteMoveData.X >> 4), (u8)(g_MGC_CurTask->SpriteMoveData.Y >> 4));
 					break;
 				}
 
 				case MGC_TASK_PRINT_SEQ:
 				{
-					c8 chr = *g_MGC_Task[i].PrintSeqData.Text;
-					if ((g_MGC_Task[i].Timer == 0) && ( chr != 0))
+					c8 chr = *g_MGC_CurTask->PrintSeqData.Text;
+					if ((g_MGC_CurTask->Timer == 0) && ( chr != 0))
 					{
 						if (chr == '\n')
 							Print_Return();
 						else if (chr == '\f')
-							g_MGC_Task[i].Timer = *++g_MGC_Task[i].PrintSeqData.Text;
+							g_MGC_CurTask->Timer = *++g_MGC_CurTask->PrintSeqData.Text;
 #if (PRINT_SKIP_SPACE)
 						else if (chr == ' ')
 							Print_Space();
 #endif
 						else
 							Print_DrawChar(chr);
-						g_MGC_Task[i].Timer += g_MGC_Task[i].PrintSeqData.Wait;
-						g_MGC_Task[i].PrintSeqData.Text++;
+						g_MGC_CurTask->Timer += g_MGC_CurTask->PrintSeqData.Wait;
+						g_MGC_CurTask->PrintSeqData.Text++;
 					}
+					break;
+				}
+
+				case MGC_TASK_MOVIE_PLAY:
+				{
+					g_MGC_CurTask->Timer = 1;
+					MGV_Decode();
 					break;
 				}
 			}
@@ -592,7 +639,33 @@ bool MGC_UpdateBitmap(u8 op)
 // 5 - Palette operators handler
 bool MGC_UpdatePalette(u8 op)
 {
-	op;
+	switch (op)
+	{
+
+		case MGC_OP_PAL_SET_FULL: // aa					Set a full palette (15 or 16 colors according to VDP_USE_PALETTE16)
+		{
+			u8 asset = *++g_MGC_Pointer;
+			SET_BANK_SEGMENT(MGC_DATA_BANK, MGC_GetAssetSegment(asset));
+			VDP_SetPalette((const u8*)MGC_GetAssetAddress(asset));
+			break;
+		}
+
+		case MGC_OP_PAL_SET_PART: // aa					Set a partial palette (color number and start index are in asset 'size' parameter)
+		{
+			break;
+		}
+
+		case MGC_OP_PAL_FADE_BLACK: // tt
+		{
+			break;
+		}
+
+		case MGC_OP_PAL_FADE_WHITE: // tt
+		{
+			break;
+		}
+	}
+
 	g_MGC_Pointer++;
 	return TRUE;
 }
@@ -647,6 +720,35 @@ bool MGC_UpdateAudio(u8 op)
 }
 
 //-----------------------------------------------------------------------------
+// A - Movie operators handler
+bool MGC_UpdateMovie(u8 op)
+{
+	switch (op)
+	{
+		case MGC_OP_MOVIE_PLAY:			// aa					Play the given movie
+		{
+			u8 asset = *++g_MGC_Pointer;
+			u8 task = MGC_GetFreeTask();
+			DEBUG_ASSERT(task == MGC_TASK_INVALID);
+			g_MGC_Task[task].Id = MGC_TASK_MOVIE_PLAY;
+			g_MGC_Task[task].Timer = 1;
+			g_MGC_Task[task].MoviePlay.Segment = MGC_GetAssetSegment(asset);
+			SET_BANK_SEGMENT(MGC_DATA_BANK, MGC_GetAssetSegment(asset));
+			MGV_SetFrameDuration(5);
+			MGV_Play(MGC_GetAssetAddress(asset));
+			break;
+		}
+
+		case MGC_OP_MOVIE_STOP:			// -					Stop current movie
+		{
+			break;
+		}
+	}
+	g_MGC_Pointer++;
+	return TRUE;
+}
+
+//-----------------------------------------------------------------------------
 // E - Wait operators handler
 bool MGC_UpdateWait(u8 op)
 {
@@ -662,18 +764,24 @@ bool MGC_UpdateSystem(u8 op)
 	switch (op)
 	{
 		case MGC_OP_WAIT8:
-			g_MGC_Wait = *++g_MGC_Pointer;
+			g_MGC_Wait += *++g_MGC_Pointer;
 			g_MGC_Pointer++;
 			return FALSE;
 
 		case MGC_OP_WAIT16:
-			g_MGC_Wait = *++g_MGC_Pointer;
-			g_MGC_Wait |= (*++g_MGC_Pointer << 8);
+			g_MGC_Wait += *++g_MGC_Pointer;
+			g_MGC_Wait += (*++g_MGC_Pointer << 8);
 			g_MGC_Pointer++;
 			return FALSE;
 
 		case MGC_OP_WAIT_TASK:
-			if (MGC_ActiveTaskNumber())
+			if (MGC_HasPendingTask(*(g_MGC_Pointer + 1)))
+				return FALSE;
+			g_MGC_Pointer++;
+			break;
+
+		case MGC_OP_WAIT_ALL_TASK:
+			if (MGC_GetPendingTaskNumber())
 				return FALSE;
 			break;
 
