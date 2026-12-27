@@ -230,7 +230,6 @@ void MovieEventCallback(u8 cmd)
 	{
 		case MGV_CMD_END_VIDEO:
 		{
-			g_MGC_CurTask->Timer = 0;
 			break;			
 		}
 
@@ -288,8 +287,8 @@ bool MGC_UpdateTask()
 
 				case MGC_TASK_MOVIE_PLAY:
 				{
-					g_MGC_CurTask->Timer = 1;
 					MGV_Decode();
+					g_MGC_CurTask->Timer = MGV_IsPlaying() ? 1 : 0;
 					break;
 				}
 			}
@@ -736,11 +735,13 @@ bool MGC_UpdateMovie(u8 op)
 			SET_BANK_SEGMENT(MGC_DATA_BANK, MGC_GetAssetSegment(asset));
 			MGV_SetFrameDuration(5);
 			MGV_Play(MGC_GetAssetAddress(asset));
+			MGV_SetLoop(FALSE);
 			break;
 		}
 
 		case MGC_OP_MOVIE_STOP:			// -					Stop current movie
 		{
+			MGV_Stop();
 			break;
 		}
 	}

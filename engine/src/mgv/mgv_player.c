@@ -30,12 +30,12 @@ bool MGV_DecodeFrame();
 #if (MGV_HAS_HEADER)
 const MGV_Header* g_MGV_Header;
 #endif
-const u8* g_MGV_Start;
-const u8* g_MGV_Pointer;
+const u8* g_MGV_Start;		// Start address of the video
+const u8* g_MGV_Pointer;	// Opcode pointer
 MGV_EventCallback g_MGV_EventCallback = MGV_DefaultEventCallback;
-u8 g_MGV_Counter;
-u8 g_MGV_Timer = 5;
-u8 g_MGV_Flag = 0;			// Player flags (MGV_FLAG_LOOP, MGV_FLAG_READY)
+u8 g_MGV_Counter;			// Screen frame counter
+u8 g_MGV_Timer = 5;			// Number of screen frames between 2 video frames
+u8 g_MGV_Flag = 0;			// Player flags
 #if (MGV_USE_DOUBLE_BUFFER)
 u8 g_MGV_Page14;			// R#14 bits of the page where the next frame is decoded (hidden page)
 #endif
@@ -116,12 +116,15 @@ __endasm;
 
 //-----------------------------------------------------------------------------
 // Function to be called in the interruption handler
-// The decoder is stopped while the ready flag is set: the movie data can be safely read here.
+// The decoder is stopped while the ready flag is set: the video data can be safely read here.
 void MGV_VBlankHandler()
 {
+	if (!(g_MGV_Flag & MGV_FLAG_PLAY))
+		return;
+
 	g_MGV_Counter++;
 
-	if (!(g_MGV_Flag & MGV_FLAG_READY)) // No decoded frame waiting
+	if (!(g_MGV_Flag & MGV_FLAG_PENDING)) // No decoded frame waiting
 		return;
 
 #if (MGV_USE_DOUBLE_BUFFER)
@@ -132,11 +135,11 @@ void MGV_VBlankHandler()
 #endif
 
 	MGV_ApplyPalette(); // Palette of the frame that has just been displayed (double buffer) or decoded (single buffer)
-	g_MGV_Flag &= ~MGV_FLAG_READY;
+	g_MGV_Flag &= ~MGV_FLAG_PENDING;
 }
 
 //-----------------------------------------------------------------------------
-// Start movie playback.
+// Start video playback.
 bool MGV_Play(const void* addr)
 {
 	g_MGV_Start = (const u8*)addr;
@@ -166,6 +169,7 @@ bool MGV_Play(const void* addr)
 #endif
 
 	g_MGV_Flag &= MGV_FLAG_LOOP; // Keep only the loop flag
+	g_MGV_Flag |= MGV_FLAG_PLAY;
 	g_MGV_Pointer = g_MGV_Start;
 	g_MGV_Counter = g_MGV_Timer;
 
@@ -178,10 +182,13 @@ bool MGV_Play(const void* addr)
 }
 
 //-----------------------------------------------------------------------------
-// Decode a frame of movie
+// Decode a frame of video
 void MGV_Decode()
 {
-	if (g_MGV_Flag & MGV_FLAG_READY) // Previous frame not handled by MGV_VBlankHandler yet
+	if (!(g_MGV_Flag & MGV_FLAG_PLAY))
+		return;
+
+	if (g_MGV_Flag & MGV_FLAG_PENDING) // Previous frame not handled by MGV_VBlankHandler yet
 		return;
 
 #if (!MGV_USE_DOUBLE_BUFFER)
@@ -191,19 +198,19 @@ void MGV_Decode()
 #endif
 
 	if (MGV_DecodeFrame())
-		g_MGV_Flag |= MGV_FLAG_READY;
+		g_MGV_Flag |= MGV_FLAG_PENDING;
 }
 
 //-----------------------------------------------------------------------------
-// Decode one frame of movie data
+// Decode one frame of video data
 //
 // Registers usage in the decoding loop:
-//   HL - Movie data pointer
+//   HL - Video data pointer
 //   DE - VRAM address of the next byte to write (A15~A0 in the current page)
 //   C  - VDP data port
 //
 // Return:
-//   A - TRUE if a frame has been decoded, FALSE if the end of the movie has been reached (without loop)
+//   A - TRUE if a frame has been decoded, FALSE if the end of the video has been reached (without loop)
 bool MGV_DecodeFrame() __NAKED
 {
 __asm
@@ -468,7 +475,7 @@ mgv_cmd_end_frame:
 	ret									// 11
 
 	//.........................................................................
-	// FF: End of movie
+	// FF: End of video
 mgv_cmd_end_video:
 	ld		a, (_g_MGV_Flag)
 	bit		MGV_FLAG_LOOP_BIT, a
@@ -477,6 +484,8 @@ mgv_cmd_end_video:
 	ld		a, #0xFF					// MGV_CMD_END_VIDEO
 	jp		mgv_event
 mgv_end_video_stop:
+	res		MGV_FLAG_PLAY_BIT, a		// Stop playback
+	ld		(_g_MGV_Flag), a
 	dec		hl							// Stay on the end command
 	ld		(_g_MGV_Pointer), hl
 	xor		a, a						// FALSE
@@ -574,7 +583,7 @@ mgv_ext_table:
 	.db		0
 	jp		mgv_cmd_end_frame			// FE	End of frame
 	.db		0
-	jp		mgv_cmd_end_video			// FF	End of movie
+	jp		mgv_cmd_end_video			// FF	End of video
 	.db		0
 
 	//.........................................................................
