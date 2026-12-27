@@ -219,6 +219,14 @@ inline void MGV_Initialize(MGV_EventCallback cb) { g_MGV_EventCallback = cb; }
 //   TRUE if initialization is successful; FALSE if the header signature or the file format version is wrong (only checked with MGV_HAS_HEADER)
 bool MGV_Play(const void* addr);
 
+// Function: MGV_Reset
+// Reset movie playback.
+inline void MGV_Reset() { g_MGV_Pointer = g_MGV_Start; }
+
+// Function: MGV_Jump
+// Jump playback pointer to a given address (must point to a valid opcode). Used for segment switching.
+inline void MGV_Jump(const u8* addr) { g_MGV_Pointer = addr; }
+
 // Function: MGV_VBlankHandler
 // Function to be called in the interruption handler.
 // The palette of an end of frame command is applied here, read from the movie data
